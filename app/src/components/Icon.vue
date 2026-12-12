@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Small inline icon set (stroke icons, 24px grid). */
 defineProps<{
-  name: 'search' | 'close' | 'locate' | 'layers' | 'spinner' | 'stop' | 'pin' | 'chevron' | 'follow'
+  name: 'search' | 'close' | 'locate' | 'layers' | 'spinner' | 'stop' | 'pin' | 'chevron' | 'follow' | 'map' | 'clock'
 }>()
 </script>
 
@@ -39,6 +39,14 @@ defineProps<{
       <circle cx="12" cy="12" r="3" fill="currentColor" />
       <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
       <circle cx="12" cy="12" r="7" />
+    </template>
+    <template v-else-if="name === 'map'">
+      <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" />
+      <path d="M9 4v14M15 6v14" />
+    </template>
+    <template v-else-if="name === 'clock'">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
     </template>
   </svg>
 </template>

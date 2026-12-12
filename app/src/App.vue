@@ -2,8 +2,9 @@
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppNav from './components/AppNav.vue'
 import LiveStatus from './components/LiveStatus.vue'
 import MapControls from './components/MapControls.vue'
 import MapView from './components/MapView.vue'
@@ -15,6 +16,7 @@ import { syncClock } from './lib/clock'
 
 const route = useRoute()
 const router = useRouter()
+const onMap = computed(() => route.name === 'home' || route.name === 'trip')
 
 // the URL is the source of truth for which vehicle is selected
 watch(
@@ -32,7 +34,7 @@ onMounted(async () => {
   if (!Capacitor.isNativePlatform()) return
   await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
   await CapApp.addListener('backButton', () => {
-    if (route.name === 'trip') void router.push({ name: 'home' })
+    if (route.name !== 'home') void router.push({ name: 'home' })
     else void CapApp.exitApp()
   })
   await CapApp.addListener('resume', resync)
@@ -45,28 +47,49 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MapView />
+  <div class="shell">
+    <main class="main">
+      <MapView />
 
-  <div class="top">
-    <SearchBar class="search" />
+      <div v-show="onMap" class="top">
+        <SearchBar class="search" />
+      </div>
+
+      <div v-show="onMap" class="controls-slot">
+        <MapControls />
+      </div>
+
+      <div class="toast-slot">
+        <Toast />
+      </div>
+
+      <div v-show="onMap" class="status" :class="{ 'with-sheet': route.name === 'trip' }">
+        <LiveStatus />
+      </div>
+
+      <RouterView />
+    </main>
+
+    <AppNav />
   </div>
-
-  <div class="controls-slot">
-    <MapControls />
-  </div>
-
-  <div class="toast-slot">
-    <Toast />
-  </div>
-
-  <div class="status" :class="{ 'with-sheet': route.name === 'trip' }">
-    <LiveStatus />
-  </div>
-
-  <RouterView />
 </template>
 
 <style scoped>
+/* main area on top/bottom of the nav; the nav already covers the safe area on its side */
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  --safe-bottom: 0px;
+}
+
 .top {
   position: absolute;
   top: calc(var(--safe-top) + 12px);
@@ -107,6 +130,11 @@ onBeforeUnmount(() => {
 }
 
 @media (min-width: 768px) {
+  .main {
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: 0px;
+  }
+
   .top {
     right: auto;
     width: 380px;
