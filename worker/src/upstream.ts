@@ -3,6 +3,8 @@
  * Only the fields we actually use are typed.
  */
 
+import { SUPPORTED_UPSTREAM_MODES } from '../../shared/modes'
+
 export interface UpPlace {
   name: string
   stopId?: string
@@ -50,6 +52,31 @@ export interface UpLeg {
 
 export interface UpItinerary {
   legs: UpLeg[]
+}
+
+export interface UpPlanLeg extends UpLeg {
+  startTime: string
+  endTime: string
+  scheduledStartTime?: string
+  scheduledEndTime?: string
+  distance?: number
+  /** first / last stop of the vehicle's whole run */
+  tripFrom?: UpPlace
+  tripTo?: UpPlace
+}
+
+export interface UpPlanItinerary {
+  startTime: string
+  endTime: string
+  transfers: number
+  legs: UpPlanLeg[]
+}
+
+export interface UpPlan {
+  itineraries: UpPlanItinerary[]
+  direct?: UpPlanItinerary[]
+  previousPageCursor?: string
+  nextPageCursor?: string
 }
 
 export interface UpMatch {
@@ -193,6 +220,22 @@ export class Upstream {
 
   trip(tripId: string): Promise<UpItinerary> {
     return this.get('/api/v6/trip', { tripId, language: 'de' })
+  }
+
+  /** Connections between two places (stop id or "lat,lon"). */
+  plan(opts: { from: string; to: string; time: number; arriveBy: boolean; cursor?: string }): Promise<UpPlan> {
+    const params: Record<string, string | number> = {
+      fromPlace: opts.from,
+      toPlace: opts.to,
+      time: new Date(opts.time * 1000).toISOString(),
+      arriveBy: String(opts.arriveBy),
+      transitModes: SUPPORTED_UPSTREAM_MODES.join(','),
+      detailedTransfers: 'false',
+      numItineraries: 5,
+      language: 'de',
+    }
+    if (opts.cursor) params.pageCursor = opts.cursor
+    return this.get('/api/v6/plan', params, 15_000)
   }
 
   geocode(text: string, lat?: number, lon?: number): Promise<UpMatch[]> {

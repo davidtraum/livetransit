@@ -18,6 +18,9 @@ const MODE_TO_GROUP: Record<string, ModeGroup> = {
   COACH: 'coach',
 }
 
+/** Upstream modes we can show, e.g. to restrict a connection search to them. */
+export const SUPPORTED_UPSTREAM_MODES: readonly string[] = Object.keys(MODE_TO_GROUP)
+
 export function toModeGroup(mode: string | undefined | null): ModeGroup | null {
   if (!mode) return null
   return MODE_TO_GROUP[mode] ?? null

@@ -1,6 +1,7 @@
 import { currentBucket, isValidTile, TILE_BUCKET_SECONDS, TILE_WINDOW_SECONDS } from '../../shared/tiles'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { toPlaceMatches } from './geocode'
+import { buildJourneyPlan } from './plan'
 import { buildTripDetails } from './trip'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
 import { loadTile } from './vehicles'
@@ -96,6 +97,40 @@ async function handleGeocode(url: URL, env: Env, ctx: ExecutionContext): Promise
   return json(body, { maxAge: 3600, source })
 }
 
+/** A stop id from the geocoder or "lat,lon". */
+const isPlace = (p: string) => p.length > 0 && p.length <= 200
+const CURSOR = /^[A-Z]{1,12}\|\d{1,12}$/
+
+async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const from = (url.searchParams.get('from') ?? '').trim()
+  const to = (url.searchParams.get('to') ?? '').trim()
+  if (!isPlace(from) || !isPlace(to)) return error(400, 'missing from/to')
+  if (from === to) return error(400, 'from and to are the same')
+  const cursor = url.searchParams.get('cursor') || undefined
+  if (cursor && !CURSOR.test(cursor)) return error(400, 'invalid cursor')
+  const timeParam = url.searchParams.get('time')
+  const requested = timeParam ? Number(timeParam) : nowSeconds()
+  if (!Number.isFinite(requested) || requested <= 0) return error(400, 'invalid time')
+  // whole minutes: everyone searching "now" within the same minute shares one upstream call
+  const time = requested - (requested % 60)
+  const arriveBy = url.searchParams.get('arriveBy') === '1'
+
+  // a cursor carries its own time
+  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}`
+  try {
+    const { body, source } = await cached(key, 60, ctx, async () =>
+      JSON.stringify(buildJourneyPlan(await new Upstream(env).plan({ from, to, time, arriveBy, cursor }))),
+    )
+    return json(body, { maxAge: 30, source })
+  } catch (e) {
+    // unknown place, time outside the timetable, …
+    if (e instanceof UpstreamError && (e.status === 400 || e.status === 404 || e.status === 422)) {
+      return error(422, e.message)
+    }
+    throw e
+  }
+}
+
 export default {
   async fetch(req, env, ctx): Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
@@ -112,6 +147,7 @@ export default {
 
       if (path === '/api/trip') return await handleTrip(url.searchParams.get('id'), env, ctx)
       if (path === '/api/geocode') return await handleGeocode(url, env, ctx)
+      if (path === '/api/plan') return await handlePlan(url, env, ctx)
 
       if (path.startsWith('/api/')) return error(404, 'not found')
       // anything else is the web app

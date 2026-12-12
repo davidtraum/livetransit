@@ -27,3 +27,32 @@ export function delayMinutes(actual: number | null, scheduled: number | null): n
   if (actual == null || scheduled == null) return null
   return Math.round((actual - scheduled) / 60)
 }
+
+/** "42 min", "1 h 9 min" */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds / 60))
+  if (total < 60) return `${total} min`
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  return m ? `${h} h ${m} min` : `${h} h`
+}
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+
+/** "Heute", "Morgen", "Sonntag, 13. Dezember" */
+export function formatDay(epochSeconds: number, now = serverNow()): string {
+  const d = new Date(epochSeconds * 1000)
+  const today = new Date(now * 1000)
+  if (dayKey(d) === dayKey(today)) return 'Heute'
+  const tomorrow = new Date(today)
+  tomorrow.setDate(today.getDate() + 1)
+  if (dayKey(d) === dayKey(tomorrow)) return 'Morgen'
+  const yesterday = new Date(today)
+  yesterday.setDate(today.getDate() - 1)
+  if (dayKey(d) === dayKey(yesterday)) return 'Gestern'
+  return d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+export function sameDay(a: number, b: number): boolean {
+  return dayKey(new Date(a * 1000)) === dayKey(new Date(b * 1000))
+}

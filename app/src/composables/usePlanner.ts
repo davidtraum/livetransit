@@ -1,0 +1,164 @@
+import type { Journey, PlaceMatch } from '@shared/types'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { ApiError, fetchPlan, type PlanQuery } from '@/lib/api'
+import { serverNow } from '@/lib/clock'
+import { locate } from './useGeolocation'
+
+/**
+ * State of the connection search. Lives outside the view, so the form and the
+ * results survive a trip to the live map and back.
+ */
+
+export type PlannerPlace = Pick<PlaceMatch, 'id' | 'name' | 'type' | 'lat' | 'lon' | 'area'> & {
+  /** the user's own position, located again for every search */
+  mine?: boolean
+}
+
+const PLACES_KEY = 'livetransit.planner.places'
+const RECENT_KEY = 'livetransit.planner.recent'
+const MAX_RECENT = 6
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    return (JSON.parse(localStorage.getItem(key) ?? 'null') as T) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+const saved = readJson<{ from: PlannerPlace | null; to: PlannerPlace | null }>(PLACES_KEY, { from: null, to: null })
+
+export const fromPlace = ref<PlannerPlace | null>(saved.from)
+export const toPlace = ref<PlannerPlace | null>(saved.to)
+export const arriveBy = ref(false)
+/** epoch seconds; null = now */
+export const when = ref<number | null>(null)
+
+watch([fromPlace, toPlace], ([from, to]) => localStorage.setItem(PLACES_KEY, JSON.stringify({ from, to })))
+
+export const recentPlaces = ref<PlannerPlace[]>(readJson<PlannerPlace[]>(RECENT_KEY, []))
+
+export function rememberPlace(p: PlannerPlace) {
+  if (p.mine) return
+  recentPlaces.value = [p, ...recentPlaces.value.filter((r) => r.id !== p.id)].slice(0, MAX_RECENT)
+  localStorage.setItem(RECENT_KEY, JSON.stringify(recentPlaces.value))
+}
+
+export function swapPlaces() {
+  ;[fromPlace.value, toPlace.value] = [toPlace.value, fromPlace.value]
+}
+
+// ---- results ----
+
+export const journeys = shallowRef<Journey[]>([])
+export const searching = ref(false)
+export const paging = ref<'earlier' | 'later' | null>(null)
+export const planError = ref<string | null>(null)
+/** server time of the last successful search, null = nothing searched yet */
+export const searchedAt = ref<number | null>(null)
+/** the places the shown results belong to (names for walks from/to an address) */
+export const resultPlaces = shallowRef<{ from: PlannerPlace; to: PlannerPlace } | null>(null)
+
+const cursors = ref<{ earlier: string | null; later: string | null }>({ earlier: null, later: null })
+export const canPageEarlier = computed(() => !!cursors.value.earlier)
+export const canPageLater = computed(() => !!cursors.value.later)
+
+let lastQuery: PlanQuery | null = null
+let controller: AbortController | null = null
+
+function placeParam(p: PlannerPlace): string {
+  return p.type === 'STOP' && !p.mine ? p.id : `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`
+}
+
+const journeyKey = (j: Journey) =>
+  `${j.dep}|${j.arr}|${j.legs.map((l) => (l.kind === 'transit' ? l.tripId : 'walk')).join(',')}`
+
+function merge(a: Journey[], b: Journey[]): Journey[] {
+  const seen = new Set<string>()
+  const out: Journey[] = []
+  for (const j of [...a, ...b]) {
+    const k = journeyKey(j)
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(j)
+  }
+  return out.sort((x, y) => x.dep - y.dep || x.arr - y.arr)
+}
+
+/** Problems with the request itself; the message is meant for the user. */
+class PlannerInputError extends Error {}
+
+function messageFor(e: unknown): string {
+  if (e instanceof PlannerInputError) return e.message
+  if (e instanceof ApiError) {
+    if (e.status === 503) return 'Der Fahrplandienst ist gerade ausgelastet. Bitte gleich noch einmal versuchen.'
+    if (e.status === 422) return 'Für diese Anfrage gibt es keine Verbindung. Prüfe Start, Ziel und Zeit.'
+    if (e.status === 504) return 'Die Suche hat zu lange gedauert. Bitte noch einmal versuchen.'
+  }
+  return 'Verbindungen konnten nicht geladen werden.'
+}
+
+async function resolve(p: PlannerPlace): Promise<PlannerPlace> {
+  if (!p.mine) return p
+  const pos = await locate()
+  return { ...p, lat: pos.lat, lon: pos.lon }
+}
+
+export async function search() {
+  const from = fromPlace.value
+  const to = toPlace.value
+  if (!from || !to) return
+  controller?.abort()
+  const ctrl = (controller = new AbortController())
+  searching.value = true
+  paging.value = null
+  planError.value = null
+  try {
+    let a: PlannerPlace
+    let b: PlannerPlace
+    try {
+      ;[a, b] = await Promise.all([resolve(from), resolve(to)])
+    } catch {
+      throw new PlannerInputError('Dein Standort ist nicht verfügbar. Erlaube den Standortzugriff oder wähle eine Haltestelle.')
+    }
+    const query: PlanQuery = {
+      from: placeParam(a),
+      to: placeParam(b),
+      arriveBy: arriveBy.value,
+      time: when.value ?? undefined,
+    }
+    if (query.from === query.to) throw new PlannerInputError('Start und Ziel sind gleich.')
+    const plan = await fetchPlan(query, ctrl.signal)
+    if (ctrl.signal.aborted) return
+    lastQuery = query
+    journeys.value = plan.journeys
+    cursors.value = { earlier: plan.earlier, later: plan.later }
+    resultPlaces.value = { from: a, to: b }
+    searchedAt.value = serverNow()
+    rememberPlace(from)
+    rememberPlace(to)
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return
+    planError.value = messageFor(e)
+  } finally {
+    if (controller === ctrl) searching.value = false
+  }
+}
+
+export async function page(dir: 'earlier' | 'later') {
+  const cursor = cursors.value[dir]
+  if (!cursor || !lastQuery || paging.value || searching.value) return
+  const ctrl = (controller = new AbortController())
+  paging.value = dir
+  planError.value = null
+  try {
+    const plan = await fetchPlan({ ...lastQuery, cursor }, ctrl.signal)
+    journeys.value = dir === 'earlier' ? merge(plan.journeys, journeys.value) : merge(journeys.value, plan.journeys)
+    // only move the cursor of the side we paged; the other end stays where it was
+    cursors.value = { ...cursors.value, [dir]: plan[dir] }
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') planError.value = messageFor(e)
+  } finally {
+    if (controller === ctrl) paging.value = null
+  }
+}

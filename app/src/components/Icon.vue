@@ -1,7 +1,22 @@
 <script setup lang="ts">
 /** Small inline icon set (stroke icons, 24px grid). */
 defineProps<{
-  name: 'search' | 'close' | 'locate' | 'layers' | 'spinner' | 'stop' | 'pin' | 'chevron' | 'follow' | 'map' | 'clock'
+  name:
+    | 'search'
+    | 'close'
+    | 'locate'
+    | 'layers'
+    | 'spinner'
+    | 'stop'
+    | 'pin'
+    | 'chevron'
+    | 'follow'
+    | 'map'
+    | 'clock'
+    | 'route'
+    | 'swap'
+    | 'walk'
+    | 'history'
 }>()
 </script>
 
@@ -47,6 +62,22 @@ defineProps<{
     <template v-else-if="name === 'clock'">
       <circle cx="12" cy="12" r="8.5" />
       <path d="M12 7.5V12l3 2" />
+    </template>
+    <template v-else-if="name === 'route'">
+      <circle cx="6" cy="5.5" r="2.5" />
+      <circle cx="18" cy="18.5" r="2.5" />
+      <path d="M8.5 5.5H15a3.5 3.5 0 0 1 0 7H9a3.5 3.5 0 0 0 0 7h6.5" />
+    </template>
+    <template v-else-if="name === 'swap'">
+      <path d="M8 20V4M4.5 7.5 8 4l3.5 3.5M16 4v16M12.5 16.5 16 20l3.5-3.5" />
+    </template>
+    <template v-else-if="name === 'walk'">
+      <circle cx="13.5" cy="4.5" r="1.8" fill="currentColor" />
+      <path d="M12.5 8.5 11 14l-2.2 6.5M11 14l3 3v3.5M7.5 12.5l2.2-3.8 2.8-.4 2.3 3.2h2.2" />
+    </template>
+    <template v-else-if="name === 'history'">
+      <path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" />
+      <path d="M4 4v4.5h4.5M12 8v4l2.5 2" />
     </template>
   </svg>
 </template>

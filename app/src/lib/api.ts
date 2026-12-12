@@ -1,4 +1,4 @@
-import type { PlaceMatch, TripDetails, VehicleTile } from '@shared/types'
+import type { JourneyPlan, PlaceMatch, TripDetails, VehicleTile } from '@shared/types'
 
 /** Empty in dev (Vite proxies /api), absolute worker URL for native builds. */
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
@@ -49,4 +49,22 @@ export function geocode(q: string, near?: { lat: number; lon: number }, signal?:
     params.set('lon', near.lon.toFixed(2))
   }
   return getJson(`/api/geocode?${params}`, signal)
+}
+
+export interface PlanQuery {
+  /** stop id or "lat,lon" */
+  from: string
+  to: string
+  /** epoch seconds, omitted = now */
+  time?: number
+  arriveBy?: boolean
+  cursor?: string
+}
+
+export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPlan> {
+  const params = new URLSearchParams({ from: q.from, to: q.to })
+  if (q.time !== undefined) params.set('time', String(Math.floor(q.time)))
+  if (q.arriveBy) params.set('arriveBy', '1')
+  if (q.cursor) params.set('cursor', q.cursor)
+  return getJson(`/api/plan?${params}`, signal)
 }

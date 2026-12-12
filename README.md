@@ -5,6 +5,8 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 - **Hauptbildschirm:** Vollbildkarte mit allen Fahrzeugen, Suchzeile (Haltestellen, Orte, Linien) und GPS-Button
 - **Live-Tracking:** Fahrzeug antippen → Sheet mit Ziel, Verspätung, Halteliste; „Live verfolgen“ hält die Kamera auf dem Fahrzeug
 - **Filter:** Verkehrsmittel ein-/ausblenden (wird gespeichert)
+- **Verbindungen (zweiter Tab):** Start und Ziel eingeben wie in der Bahn-App, Verbindungen mit Echtzeit, Gleisen und
+  Umstiegen; Züge, die schon unterwegs sind, öffnen mit einem Tipp die Live-Ansicht auf der Karte
 
 ## Aufbau
 
@@ -33,6 +35,7 @@ entlang der echten Streckengeometrie). Es sind keine GPS-Positionen der Fahrzeug
 | `GET /api/vehicles/{z}/{x}/{y}` | Fahrzeuge einer Kachel (z = 5, 7 oder 10) für die nächsten 4 Minuten | 60-s-Zeitfenster |
 | `GET /api/trip?id=…` | Eine Fahrt mit allen Halten und Streckenabschnitten (Live-Tracking) | 15–30 s |
 | `GET /api/geocode?q=…&lat=…&lon=…` | Haltestellen/Orte, Haltestellen zuerst, Dubletten entfernt | 1 Tag |
+| `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`); `cursor` blättert früher/später | 60 s, minutengenau |
 | `GET /api/health` | Serverzeit (die App korrigiert damit falsch gehende Geräteuhren) | – |
 
 **Wie das Caching funktioniert:** Fahrzeuge werden pro Slippy-Map-Kachel und 60-Sekunden-Zeitfenster abgefragt. Alle

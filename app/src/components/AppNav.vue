@@ -20,11 +20,11 @@ watch(
 const tabs = computed(() => [
   { id: 'map', label: 'Karte', icon: 'map' as const, active: onMap.value, to: lastMapPath.value },
   {
-    id: 'departures',
-    label: 'Abfahrten',
-    icon: 'clock' as const,
-    active: route.name === 'departures',
-    to: '/abfahrten',
+    id: 'planner',
+    label: 'Verbindungen',
+    icon: 'route' as const,
+    active: route.name === 'planner',
+    to: '/verbindungen',
   },
 ])
 

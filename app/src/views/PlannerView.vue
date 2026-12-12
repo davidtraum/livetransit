@@ -1,0 +1,532 @@
+<script setup lang="ts">
+import type { Journey } from '@shared/types'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import Icon from '@/components/Icon.vue'
+import JourneyCard from '@/components/JourneyCard.vue'
+import StationInput from '@/components/StationInput.vue'
+import {
+  arriveBy,
+  canPageEarlier,
+  canPageLater,
+  fromPlace,
+  journeys,
+  page,
+  paging,
+  planError,
+  resultPlaces,
+  search,
+  searchedAt,
+  searching,
+  swapPlaces,
+  toPlace,
+  when,
+} from '@/composables/usePlanner'
+import { following } from '@/composables/useTrip'
+import { formatDay, formatTime, sameDay, serverNow } from '@/lib/clock'
+
+/** Second tab: connection search from A to B, like a railway app. */
+const router = useRouter()
+const now = ref(serverNow())
+const nowTimer = setInterval(() => (now.value = serverNow()), 15_000)
+onBeforeUnmount(() => clearInterval(nowTimer))
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+function toLocalInput(epochSeconds: number): string {
+  const d = new Date(epochSeconds * 1000)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** The picker shows the current time while searching "now". */
+const whenInput = computed({
+  get: () => toLocalInput(when.value ?? now.value),
+  set: (v: string) => {
+    const ms = new Date(v).getTime() // no offset in the string = local time
+    when.value = Number.isFinite(ms) ? Math.floor(ms / 1000) : null
+  },
+})
+
+const canSearch = computed(() => !!fromPlace.value && !!toPlace.value && !searching.value)
+
+function submit() {
+  if (canSearch.value) void search()
+}
+
+function openLive(tripId: string) {
+  void router.push({ name: 'trip', params: { id: tripId } })
+  following.value = true
+}
+
+/** Journeys with a day heading wherever the date changes (and first, unless it is today). */
+const rows = computed(() => {
+  const out: { journey: Journey; day: string | null }[] = []
+  let prev: number | null = null
+  for (const j of journeys.value) {
+    const first = prev === null
+    const changed = prev !== null && !sameDay(prev, j.dep)
+    const isToday = sameDay(j.dep, now.value)
+    out.push({ journey: j, day: changed || (first && !isToday) ? formatDay(j.dep, now.value) : null })
+    prev = j.dep
+  }
+  return out
+})
+
+const showSkeleton = computed(() => searching.value && journeys.value.length === 0)
+</script>
+
+<template>
+  <section class="page" aria-label="Verbindungen">
+    <div class="inner">
+      <h1>Verbindungen</h1>
+
+      <form class="form" @submit.prevent="submit">
+        <div class="places">
+          <div class="markers" aria-hidden="true">
+            <span class="m-start" />
+            <span class="m-line" />
+            <span class="m-end"><Icon name="pin" /></span>
+          </div>
+          <div class="fields">
+            <StationInput v-model="fromPlace" label="Von" allow-mine />
+            <span class="divider" />
+            <StationInput v-model="toPlace" label="Nach" />
+          </div>
+          <button class="icon-btn swap" type="button" aria-label="Start und Ziel tauschen" @click="swapPlaces">
+            <Icon name="swap" />
+          </button>
+        </div>
+
+        <div class="when">
+          <div class="segmented" role="radiogroup" aria-label="Zeit gilt für">
+            <button type="button" role="radio" :aria-checked="!arriveBy" :class="{ on: !arriveBy }" @click="arriveBy = false">
+              Abfahrt
+            </button>
+            <button type="button" role="radio" :aria-checked="arriveBy" :class="{ on: arriveBy }" @click="arriveBy = true">
+              Ankunft
+            </button>
+          </div>
+          <label class="time-field">
+            <Icon name="clock" />
+            <input v-model="whenInput" type="datetime-local" aria-label="Datum und Uhrzeit" />
+          </label>
+          <button class="now" type="button" :class="{ on: when === null }" @click="when = null">Jetzt</button>
+        </div>
+
+        <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
+          <Icon v-if="searching" name="spinner" />
+          <Icon v-else name="search" />
+          Verbindungen suchen
+        </button>
+      </form>
+
+      <div class="results" aria-live="polite">
+        <p v-if="planError" class="error">
+          {{ planError }}
+          <button type="button" class="link" @click="submit">Erneut versuchen</button>
+        </p>
+
+        <div v-if="showSkeleton" class="skeleton">
+          <span v-for="n in 3" :key="n" />
+        </div>
+
+        <template v-else-if="searchedAt !== null && resultPlaces">
+          <div class="result-head">
+            <span class="route-name">{{ resultPlaces.from.name }} → {{ resultPlaces.to.name }}</span>
+            <button type="button" class="link" :disabled="searching" @click="submit">
+              <Icon :name="searching ? 'spinner' : 'history'" />
+              Stand {{ formatTime(searchedAt) }}
+            </button>
+          </div>
+
+          <p v-if="journeys.length === 0 && !planError" class="empty">
+            Keine Verbindung gefunden. Versuch eine andere Zeit oder Haltestelle.
+          </p>
+
+          <template v-else>
+            <button v-if="canPageEarlier" class="btn page-btn" type="button" :disabled="!!paging" @click="page('earlier')">
+              <Icon v-if="paging === 'earlier'" name="spinner" />
+              Früher
+            </button>
+
+            <template v-for="r in rows" :key="`${r.journey.dep}-${r.journey.arr}-${r.journey.legs.length}`">
+              <h2 v-if="r.day" class="day">{{ r.day }}</h2>
+              <JourneyCard
+                :journey="r.journey"
+                :now="now"
+                :from-label="resultPlaces.from.name"
+                :to-label="resultPlaces.to.name"
+                @live="openLive"
+              />
+            </template>
+
+            <button v-if="canPageLater" class="btn page-btn" type="button" :disabled="!!paging" @click="page('later')">
+              <Icon v-if="paging === 'later'" name="spinner" />
+              Später
+            </button>
+          </template>
+        </template>
+
+        <div v-else-if="!searching && !planError" class="intro">
+          <span class="intro-icon"><Icon name="route" /></span>
+          <p>
+            Start und Ziel eingeben – Züge, die schon unterwegs sind, kannst du direkt
+            <b>live auf der Karte</b> verfolgen.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.page {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface-soft);
+}
+
+.inner {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) 24px calc(var(--safe-left) + 12px);
+}
+
+h1 {
+  margin: 6px 4px 12px;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+/* ---- search form ---- */
+.form {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 14px 14px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+}
+
+.places {
+  display: grid;
+  grid-template-columns: 32px 1fr 48px;
+  align-items: center;
+  gap: 12px;
+}
+
+.markers {
+  position: relative;
+  height: 106px;
+}
+
+.m-start {
+  position: absolute;
+  left: 9px;
+  top: 19px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 4px solid var(--ink-soft);
+  background: var(--surface);
+}
+
+.m-line {
+  position: absolute;
+  left: 14.5px;
+  top: 36px;
+  height: 36px;
+  border-left: 3px dotted var(--line-dark);
+}
+
+.m-end {
+  position: absolute;
+  left: 4px;
+  top: 67px;
+  color: var(--red);
+}
+
+.m-end svg {
+  width: 24px;
+  height: 24px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.divider {
+  height: 2px;
+  background: var(--line);
+}
+
+.swap {
+  width: 48px;
+  height: 48px;
+}
+
+.swap svg {
+  width: 22px;
+  height: 22px;
+}
+
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.segmented {
+  display: flex;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  border: 2px solid var(--line);
+}
+
+.segmented button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.segmented button.on {
+  background: var(--surface);
+  color: var(--blue-dark);
+  box-shadow: 0 1px 0 2px var(--line);
+}
+
+.time-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 190px;
+  min-height: 46px;
+  padding: 0 10px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+}
+
+.time-field:focus-within {
+  border-color: var(--blue);
+}
+
+.time-field svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.time-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.now {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.now.on {
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+  color: var(--blue-dark);
+}
+
+.search-btn {
+  width: 100%;
+}
+
+.search-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.search-btn:disabled {
+  filter: grayscale(0.6) opacity(0.6);
+  cursor: default;
+  transform: none;
+}
+
+/* ---- results ---- */
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.route-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--blue-dark);
+}
+
+.link svg {
+  width: 16px;
+  height: 16px;
+}
+
+.link:hover {
+  background: var(--blue-soft);
+}
+
+.day {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+
+.page-btn {
+  min-height: 42px;
+  font-size: 13px;
+}
+
+.page-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--red-soft);
+  font-weight: 700;
+  color: var(--red-dark);
+}
+
+.error .link {
+  color: var(--red-dark);
+}
+
+.empty {
+  margin: 8px 4px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.intro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 6px;
+  color: var(--ink-soft);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.intro p {
+  margin: 0;
+}
+
+.intro b {
+  color: var(--green-dark);
+}
+
+.intro-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+.intro-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton span {
+  height: 118px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, var(--surface), var(--line), var(--surface));
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (min-width: 768px) {
+  .inner {
+    padding-top: 24px;
+  }
+}
+</style>

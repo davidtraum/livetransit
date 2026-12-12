@@ -1,0 +1,140 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import worker from '../worker/src/index'
+import { buildJourneyPlan } from '../worker/src/plan'
+import { resetUpstreamState, type UpPlace, type UpPlanLeg } from '../worker/src/upstream'
+
+const iso = (s: number) => new Date(s * 1000).toISOString()
+
+function place(name: string, over: Partial<UpPlace> = {}): UpPlace {
+  return { name, lat: 50, lon: 8, ...over }
+}
+
+function ride(over: Partial<UpPlanLeg> & { dep: number; arr: number }): UpPlanLeg {
+  const { dep, arr, ...rest } = over
+  return {
+    mode: 'HIGHSPEED_RAIL',
+    tripId: 'trip-ice',
+    displayName: 'ICE 316',
+    headsign: 'Bruxelles Midi',
+    agencyName: 'DB Fernverkehr AG',
+    realTime: true,
+    startTime: iso(dep),
+    endTime: iso(arr),
+    from: place('Frankfurt Hbf', { departure: iso(dep), scheduledDeparture: iso(dep), track: '1' }),
+    to: place('Köln Hbf', { arrival: iso(arr), scheduledArrival: iso(arr - 120), track: '5', scheduledTrack: '4' }),
+    tripFrom: place('Frankfurt Hbf', { departure: iso(dep - 600), scheduledDeparture: iso(dep - 600) }),
+    tripTo: place('Bruxelles Midi', { arrival: iso(arr + 3600), scheduledArrival: iso(arr + 3600) }),
+    ...rest,
+  }
+}
+
+function walk(dep: number, arr: number, from: string, to: string, distance?: number): UpPlanLeg {
+  return { mode: 'WALK', startTime: iso(dep), endTime: iso(arr), from: place(from), to: place(to), distance }
+}
+
+describe('buildJourneyPlan', () => {
+  it('turns legs into rides and walks with realtime, tracks and the run of the vehicle', () => {
+    const plan = buildJourneyPlan({
+      itineraries: [
+        {
+          startTime: iso(1000),
+          endTime: iso(5200),
+          transfers: 0,
+          legs: [
+            walk(1000, 1060, 'START', 'Frankfurt Hbf', 80),
+            ride({ dep: 1060, arr: 5140 }),
+            walk(5140, 5140, 'Köln Hbf', 'Köln Hbf'),
+            walk(5140, 5200, 'Köln Hbf', 'END'),
+          ],
+        },
+      ],
+      previousPageCursor: 'EARLIER|100',
+      nextPageCursor: 'LATER|200',
+    })
+    expect(plan.earlier).toBe('EARLIER|100')
+    expect(plan.later).toBe('LATER|200')
+    const [j] = plan.journeys
+    expect(j).toMatchObject({ dep: 1000, arr: 5200, transfers: 0 })
+    // the zero-length walk is dropped, placeholder names become null
+    expect(j.legs.map((l) => l.kind)).toEqual(['walk', 'transit', 'walk'])
+    expect(j.legs[0]).toMatchObject({ kind: 'walk', from: null, to: 'Frankfurt Hbf', distance: 80 })
+    expect(j.legs[2]).toMatchObject({ kind: 'walk', from: 'Köln Hbf', to: null })
+    expect(j.legs[1]).toMatchObject({
+      kind: 'transit',
+      tripId: 'trip-ice',
+      line: 'ICE 316',
+      mode: 'longdistance',
+      headsign: 'Bruxelles Midi',
+      from: { name: 'Frankfurt Hbf', time: 1060, scheduled: 1060, track: '1', trackChanged: false },
+      to: { name: 'Köln Hbf', time: 5140, scheduled: 5020, track: '5', trackChanged: true },
+      runStart: 460,
+      runEnd: 8740,
+    })
+  })
+
+  it('drops connections with vehicles the app cannot show and sorts by departure', () => {
+    const plan = buildJourneyPlan({
+      itineraries: [
+        { startTime: iso(3000), endTime: iso(4000), transfers: 0, legs: [ride({ dep: 3000, arr: 4000 })] },
+        { startTime: iso(2000), endTime: iso(3000), transfers: 0, legs: [ride({ dep: 2000, arr: 3000, mode: 'FERRY' })] },
+        { startTime: iso(1000), endTime: iso(4500), transfers: 0, legs: [ride({ dep: 1000, arr: 4500, tripId: 'trip-2' })] },
+      ],
+    })
+    expect(plan.journeys.map((j) => j.dep)).toEqual([1000, 3000])
+    expect(plan.earlier).toBeNull()
+  })
+
+  it('falls back to the direct walk when there is no ride', () => {
+    const plan = buildJourneyPlan({
+      itineraries: [],
+      direct: [{ startTime: iso(0), endTime: iso(600), transfers: 0, legs: [walk(0, 600, 'START', 'END', 700)] }],
+    })
+    expect(plan.journeys).toHaveLength(1)
+    expect(plan.journeys[0].legs[0]).toMatchObject({ kind: 'walk', distance: 700 })
+  })
+})
+
+describe('GET /api/plan', () => {
+  const env = { UPSTREAM_BASE: 'https://upstream.test', USER_AGENT: 'test' } as Env
+  const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext
+  const get = (path: string) =>
+    worker.fetch(new Request(`https://api.test${path}`) as Parameters<typeof worker.fetch>[0], env, ctx)
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    resetUpstreamState()
+  })
+
+  it('asks the upstream for supported modes at a whole minute and passes cursors through', async () => {
+    const calls: URL[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (u: URL) => {
+        calls.push(new URL(u))
+        return Response.json({ itineraries: [], nextPageCursor: 'LATER|5' })
+      }),
+    )
+    const res = await get('/api/plan?from=stop-a&to=50.1,8.6&time=1797063325&arriveBy=1')
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { later: string }).later).toBe('LATER|5')
+    const q = calls[0].searchParams
+    expect(calls[0].pathname).toBe('/api/v6/plan')
+    expect(q.get('fromPlace')).toBe('stop-a')
+    expect(q.get('toPlace')).toBe('50.1,8.6')
+    expect(q.get('time')).toBe(new Date(1797063300 * 1000).toISOString())
+    expect(q.get('arriveBy')).toBe('true')
+    expect(q.get('transitModes')).toContain('HIGHSPEED_RAIL')
+    expect(q.get('transitModes')).not.toContain('FERRY')
+
+    await get('/api/plan?from=stop-a&to=50.1,8.6&cursor=LATER%7C5')
+    expect(calls[1].searchParams.get('pageCursor')).toBe('LATER|5')
+  })
+
+  it('rejects bad input and reports unknown places as 422', async () => {
+    expect((await get('/api/plan?from=a')).status).toBe(400)
+    expect((await get('/api/plan?from=a&to=a')).status).toBe(400)
+    expect((await get('/api/plan?from=a&to=b&cursor=../x')).status).toBe(400)
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'unknown feed id' }, { status: 404 })))
+    expect((await get('/api/plan?from=nope&to=b')).status).toBe(422)
+  })
+})

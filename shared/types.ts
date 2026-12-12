@@ -97,3 +97,69 @@ export interface PlaceMatch {
 export interface ApiError {
   error: string
 }
+
+/** A stop as seen by a journey: one time (departure or arrival, depending on where it is used). */
+export interface JourneyStop {
+  name: string
+  /** realtime if available, otherwise scheduled */
+  time: number | null
+  scheduled: number | null
+  track: string | null
+  /** true if the platform differs from the timetable */
+  trackChanged: boolean
+  cancelled: boolean
+}
+
+/** Riding one vehicle from `from` to `to`. */
+export interface JourneyTransitLeg {
+  kind: 'transit'
+  /** same id as Vehicle.id / TripDetails.id, so the leg can open the live view */
+  tripId: string
+  line: string
+  mode: ModeGroup
+  headsign: string | null
+  operator: string | null
+  realtime: boolean
+  cancelled: boolean
+  /** departure at the boarding stop */
+  from: JourneyStop
+  /** arrival at the alighting stop */
+  to: JourneyStop
+  /** stops in between (arrival times) */
+  intermediate: JourneyStop[]
+  /** when the vehicle leaves the first stop of its whole run; it is on its way from then on */
+  runStart: number | null
+  /** when the vehicle reaches the last stop of its whole run */
+  runEnd: number | null
+}
+
+/** Walking between stops, or from/to an address. */
+export interface JourneyWalkLeg {
+  kind: 'walk'
+  /** null = the place the user searched from / to (an address or their position) */
+  from: string | null
+  to: string | null
+  dep: number
+  arr: number
+  /** metres, if known */
+  distance: number | null
+}
+
+export type JourneyLeg = JourneyTransitLeg | JourneyWalkLeg
+
+export interface Journey {
+  dep: number
+  scheduledDep: number
+  arr: number
+  scheduledArr: number
+  transfers: number
+  legs: JourneyLeg[]
+}
+
+/** Result of a connection search. */
+export interface JourneyPlan {
+  journeys: Journey[]
+  /** opaque cursors for the next page of connections, null = none */
+  earlier: string | null
+  later: string | null
+}
