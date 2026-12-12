@@ -3,6 +3,7 @@ import '@fontsource/nunito/700.css'
 import '@fontsource/nunito/800.css'
 import '@fontsource/nunito/900.css'
 import './styles/main.css'
+import { Capacitor } from '@capacitor/core'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { router } from './router'
@@ -17,3 +18,10 @@ async function boot() {
 }
 
 void boot()
+
+// installable as a PWA in the browser; the native apps bundle everything themselves
+if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}
