@@ -150,6 +150,8 @@ describe('GET /api/plan', () => {
     expect(q.get('arriveBy')).toBe('true')
     expect(q.get('transitModes')).toContain('HIGHSPEED_RAIL')
     expect(q.get('transitModes')).not.toContain('FERRY')
+    // the Wuppertal Schwebebahn and other monorails come as OTHER
+    expect(q.get('transitModes')!.split(',')).toEqual(expect.arrayContaining(['OTHER', 'AERIAL_LIFT']))
 
     await get('/api/plan?from=stop-a&to=50.1,8.6&cursor=LATER%7C5')
     expect(calls[1].searchParams.get('pageCursor')).toBe('LATER|5')

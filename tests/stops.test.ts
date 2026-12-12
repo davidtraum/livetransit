@@ -25,6 +25,17 @@ describe('buildStopMarkers', () => {
     ])
     expect(out.map((s) => s.id)).toEqual(['a', 'b'])
   })
+
+  it('keeps stations served only by a monorail or a cable car', () => {
+    const out = buildStopMarkers([
+      { name: 'Wuppertal Ohligsmühle', stopId: 'ohl', lat: 51.2554, lon: 7.1465, importance: 0.001, modes: ['OTHER'] },
+      { name: 'Köln Seilbahn Zoo', stopId: 'zoo', lat: 50.9601, lon: 6.9758, importance: 0.0001, modes: ['AERIAL_LIFT'] },
+    ])
+    expect(out.map((s) => [s.id, s.modes])).toEqual([
+      ['ohl', ['subway']],
+      ['zoo', ['tram']],
+    ])
+  })
 })
 
 describe('buildStopInfo', () => {

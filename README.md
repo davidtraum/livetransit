@@ -159,3 +159,6 @@ auf der Karte, im Badge und in der Halteliste gleich:
 | Fernverkehr | Regio | S-Bahn | U-Bahn | Tram | Bus | Fernbus |
 | --- | --- | --- | --- | --- | --- | --- |
 | rot | hellblau | grün | blau | orange | lila | gelb |
+
+Einschienenbahnen wie die Wuppertaler Schwebebahn, die H-Bahn in Dortmund oder der SkyTrain in Düsseldorf zählen als
+U-Bahn, Seil- und Standseilbahnen als Tram.

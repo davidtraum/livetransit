@@ -11,8 +11,18 @@ const MODE_TO_GROUP: Record<string, ModeGroup> = {
   SUBURBAN: 'suburban',
   SUBWAY: 'subway',
   METRO: 'subway',
+  /*
+   * Monorails (GTFS 12 / 405) end up as OTHER upstream: Transitous sets the Wuppertal
+   * Schwebebahn, the Dortmund H-Bahn and the Düsseldorf SkyTrain to 405 on purpose.
+   * They run like a subway on their own track. Upstream OTHER also holds rarities
+   * such as elevators; those show up as subway too.
+   */
+  OTHER: 'subway',
   TRAM: 'tram',
   FUNICULAR: 'tram',
+  /** cable cars and gondolas */
+  AERIAL_LIFT: 'tram',
+  /** deprecated upstream name, the v6 API sends AERIAL_LIFT */
   CABLE_CAR: 'tram',
   BUS: 'bus',
   COACH: 'coach',
