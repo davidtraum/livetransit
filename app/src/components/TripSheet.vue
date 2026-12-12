@@ -228,10 +228,11 @@ onBeforeUnmount(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 20;
+  /* above the map controls, below the search bar */
+  z-index: 27;
   display: flex;
   flex-direction: column;
-  max-height: 34vh;
+  max-height: 34%;
   padding: 0 16px calc(16px + var(--safe-bottom));
   border-radius: 26px 26px 0 0;
   border: 2px solid var(--line);
@@ -245,7 +246,7 @@ onBeforeUnmount(() => {
 }
 
 .sheet.expanded {
-  max-height: 78vh;
+  max-height: 78%;
 }
 
 .sheet.dragging {
