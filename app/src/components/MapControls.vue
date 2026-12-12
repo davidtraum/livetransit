@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ALL_MODE_GROUPS } from '@shared/modes'
 import type { ModeGroup } from '@shared/types'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { locate, locating, userPosition } from '@/composables/useGeolocation'
 import { flyTo } from '@/composables/useMap'
 import { toast } from '@/composables/useToast'
@@ -11,6 +11,21 @@ import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 
 const filterOpen = ref(false)
+const layersBtn = ref<HTMLButtonElement>()
+const filterPanel = ref<HTMLDivElement>()
+
+// close the filter on any pointerdown outside the panel and its toggle button
+// (capture phase, so the map can't swallow the event)
+function onOutsidePointer(e: PointerEvent) {
+  const t = e.target as Node | null
+  if (t && (layersBtn.value?.contains(t) || filterPanel.value?.contains(t))) return
+  filterOpen.value = false
+}
+watch(filterOpen, (open) => {
+  if (open) document.addEventListener('pointerdown', onOutsidePointer, true)
+  else document.removeEventListener('pointerdown', onOutsidePointer, true)
+})
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePointer, true))
 
 // only shown while some modes are filtered out
 const visibleCount = computed(() => ALL_MODE_GROUPS.filter((m) => !hiddenModes.has(m)).length)
@@ -35,6 +50,7 @@ function toggleMode(m: ModeGroup) {
 <template>
   <div class="controls">
     <button
+      ref="layersBtn"
       class="icon-btn layers"
       :class="{ active: filterOpen }"
       type="button"
@@ -58,7 +74,7 @@ function toggleMode(m: ModeGroup) {
       <Icon :name="locating ? 'spinner' : 'locate'" />
     </button>
 
-    <div v-if="filterOpen" class="filter">
+    <div v-if="filterOpen" ref="filterPanel" class="filter">
       <p class="filter-title">Was willst du sehen?</p>
       <button
         v-for="m in ALL_MODE_GROUPS"
