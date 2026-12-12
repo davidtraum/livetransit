@@ -3,10 +3,12 @@ import { createI18n } from 'vue-i18n'
 import de from './de'
 import { detectLocale, preferredLanguages, type Locale } from './detect'
 import en from './en'
+import pl from './pl'
+import { polishPlural } from './plural'
 
 /**
- * App texts in German and English. The language follows the browser / device
- * setting; German is the source language and fills any gap in a translation.
+ * App texts in German, English and Polish. The language follows the browser /
+ * device setting; German is the source language and fills any gap in a translation.
  */
 export const locale: Locale = detectLocale(preferredLanguages())
 
@@ -15,7 +17,8 @@ export const i18n = createI18n({
   globalInjection: true,
   locale,
   fallbackLocale: 'de',
-  messages: { de, en },
+  messages: { de, en, pl },
+  pluralRules: { pl: polishPlural },
 })
 
 if (typeof document !== 'undefined') document.documentElement.lang = locale
@@ -23,8 +26,10 @@ if (typeof document !== 'undefined') document.documentElement.lang = locale
 /** Translation for code outside components (composables, helpers). */
 export const t = i18n.global.t
 
+const INTL_LOCALES: Record<Locale, string> = { de: 'de-DE', en: 'en-GB', pl: 'pl-PL' }
+
 /** Locale for Intl formatting of times, dates and numbers. */
-export const intlLocale = locale === 'de' ? 'de-DE' : 'en-GB'
+export const intlLocale = INTL_LOCALES[locale]
 
 export function modeLabel(mode: ModeGroup): string {
   return t(`modes.${mode}`)

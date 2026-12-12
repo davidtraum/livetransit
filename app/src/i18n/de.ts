@@ -1,5 +1,6 @@
 /**
- * German texts, the source language. English (en.ts) must have the same keys.
+ * German texts, the source language. English (en.ts) and Polish (pl.ts) must
+ * have the same keys.
  * vue-i18n syntax: {name} inserts a value, "a | b" picks by count, and the
  * characters @ { } | $ need escaping as {'@'} etc.
  */
