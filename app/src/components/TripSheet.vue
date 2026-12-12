@@ -3,6 +3,7 @@ import type { TripStop } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { isDesktop } from '@/composables/useLayout'
+import { rememberStop } from '@/composables/useStops'
 import { following, selectedId, trip, tripError, tripLoading, tripProgress } from '@/composables/useTrip'
 import { getVehicle } from '@/composables/useVehicles'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
@@ -61,6 +62,13 @@ function stopState(i: number): 'past' | 'current' | 'future' {
   if (!p) return 'future'
   if (p.finished || i < p.index) return 'past'
   return i === p.index ? 'current' : 'future'
+}
+
+/** Opens the departure board of a stop on the route. */
+function openStop(s: TripStop) {
+  if (!s.id) return
+  rememberStop({ id: s.id, name: s.name, lat: s.lat, lon: s.lon, modes: [], importance: 0 })
+  void router.push({ name: 'stop', params: { id: s.id } })
 }
 
 function close() {
@@ -134,20 +142,27 @@ onBeforeUnmount(() => clearInterval(nowTimer))
         :class="[stopState(i), { cancelled: s.cancelled }]"
       >
         <span class="node" />
-        <div class="stop-main">
-          <span class="stop-name">{{ s.name }}</span>
-          <span v-if="s.track" class="track">Gl. {{ s.track }}</span>
-        </div>
-        <div class="stop-time">
-          <template v-for="t in [stopTimes(s, i, trip.stops.length - 1)]" :key="i">
-            <span v-if="s.cancelled" class="rt late">entfällt</span>
-            <template v-else-if="t.delay !== null && t.delay !== 0">
-              <span class="sched strike">{{ formatTime(t.scheduled) }}</span>
-              <span class="rt" :class="t.delay > 0 ? 'late' : 'early'">{{ formatTime(t.actual) }}</span>
+        <component
+          :is="s.id ? 'button' : 'div'"
+          class="stop-link"
+          v-bind="s.id ? { type: 'button', title: 'Abfahrten an diesem Halt' } : {}"
+          @click="openStop(s)"
+        >
+          <span class="stop-main">
+            <span class="stop-name">{{ s.name }}</span>
+            <span v-if="s.track" class="track">Gl. {{ s.track }}</span>
+          </span>
+          <span class="stop-time">
+            <template v-for="t in [stopTimes(s, i, trip.stops.length - 1)]" :key="i">
+              <span v-if="s.cancelled" class="rt late">entfällt</span>
+              <template v-else-if="t.delay !== null && t.delay !== 0">
+                <span class="sched strike">{{ formatTime(t.scheduled) }}</span>
+                <span class="rt" :class="t.delay > 0 ? 'late' : 'early'">{{ formatTime(t.actual) }}</span>
+              </template>
+              <span v-else class="sched" :class="{ ontime: t.delay === 0 }">{{ formatTime(t.scheduled) }}</span>
             </template>
-            <span v-else class="sched" :class="{ ontime: t.delay === 0 }">{{ formatTime(t.scheduled) }}</span>
-          </template>
-        </div>
+          </span>
+        </component>
       </li>
     </ol>
     <div v-else-if="tripLoading" class="skeleton">
@@ -337,6 +352,28 @@ header {
     transform: scale(1.3);
     opacity: 0;
   }
+}
+
+.stop-link {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 2px 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+button.stop-link:hover,
+button.stop-link:focus-visible {
+  background: var(--surface-soft);
+  outline: none;
 }
 
 .stop-main {
