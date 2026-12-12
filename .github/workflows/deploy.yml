@@ -33,4 +33,6 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # wrangler.jsonc lives in the worker workspace; it also serves app/dist as assets
+          workingDirectory: worker
           command: deploy
