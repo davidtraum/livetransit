@@ -1,13 +1,13 @@
-export const LOCALES = ['de', 'en', 'pl'] as const
+export const LOCALES = ['de', 'en', 'pl', 'it'] as const
 export type Locale = (typeof LOCALES)[number]
 
-/** For languages the app does not speak: English is understood more widely than German or Polish. */
+/** For languages the app does not speak: English is understood more widely than German, Polish or Italian. */
 export const DEFAULT_LOCALE: Locale = 'en'
 
 /**
  * Picks the app language from the user's preferred languages (most preferred
  * first, as in `navigator.languages`): the first one we have wins, regional
- * variants included ("de-AT" → de, "en-US" → en, "pl-PL" → pl).
+ * variants included ("de-AT" → de, "en-US" → en, "pl-PL" → pl, "it-CH" → it).
  */
 export function detectLocale(preferred: readonly string[]): Locale {
   for (const tag of preferred) {

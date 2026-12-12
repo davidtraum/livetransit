@@ -3,6 +3,7 @@ import { createI18n } from 'vue-i18n'
 import de from '../app/src/i18n/de'
 import { detectLocale } from '../app/src/i18n/detect'
 import en from '../app/src/i18n/en'
+import italian from '../app/src/i18n/it'
 import pl from '../app/src/i18n/pl'
 import { polishPlural } from '../app/src/i18n/plural'
 
@@ -11,6 +12,7 @@ describe('detectLocale', () => {
     expect(detectLocale(['de-DE', 'en-US'])).toBe('de')
     expect(detectLocale(['en-US', 'de-DE'])).toBe('en')
     expect(detectLocale(['pl-PL', 'en-US'])).toBe('pl')
+    expect(detectLocale(['it-IT', 'de-DE'])).toBe('it')
   })
 
   it('understands regional variants and odd spellings', () => {
@@ -18,11 +20,14 @@ describe('detectLocale', () => {
     expect(detectLocale(['de_CH'])).toBe('de')
     expect(detectLocale(['EN-gb'])).toBe('en')
     expect(detectLocale(['PL_pl'])).toBe('pl')
+    expect(detectLocale(['it-CH'])).toBe('it')
+    expect(detectLocale(['IT_it'])).toBe('it')
   })
 
   it('skips languages it does not have', () => {
     expect(detectLocale(['fr-FR', 'de'])).toBe('de')
     expect(detectLocale(['cs-CZ', 'pl'])).toBe('pl')
+    expect(detectLocale(['es-ES', 'it'])).toBe('it')
   })
 
   it('falls back to English', () => {
@@ -50,6 +55,7 @@ const choices = (text: string) => text.split(' | ').length
 const translations = [
   { name: 'English', texts: flatten(en), extraForms: 0 },
   { name: 'Polish', texts: flatten(pl), extraForms: 1 },
+  { name: 'Italian', texts: flatten(italian), extraForms: 0 },
 ]
 
 describe('translations', () => {
@@ -120,5 +126,27 @@ describe('Polish in vue-i18n', () => {
 
   it('fills in values', () => {
     expect(t('planner.clearField', { field: 'Skąd' })).toBe('Wyczyść pole „Skąd”')
+  })
+})
+
+describe('Italian in vue-i18n', () => {
+  const i18n = createI18n({ legacy: false, locale: 'it', messages: { it: italian } })
+  const t = i18n.global.t
+
+  it('picks the right plural form', () => {
+    expect([0, 1, 2, 5].map((n) => t('chat.unread', n))).toEqual([
+      'Nessun nuovo messaggio',
+      'Un nuovo messaggio',
+      '2 nuovi messaggi',
+      '5 nuovi messaggi',
+    ])
+    expect([0, 1, 3].map((n) => t('journey.transfers', n))).toEqual(['Diretto', '1 cambio', '3 cambi'])
+    expect(t('trip.gpsTitle', 1)).toBe('Posizione GPS da una persona a bordo')
+    expect(t('trip.gpsTitle', 4)).toBe('Posizione GPS da 4 persone a bordo')
+  })
+
+  it('fills in values and keeps apostrophes', () => {
+    expect(t('planner.clearField', { field: 'Da' })).toBe('Cancella il campo “Da”')
+    expect(t('planner.timeMode')).toBe('L’orario si riferisce a')
   })
 })

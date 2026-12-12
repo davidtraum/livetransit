@@ -92,10 +92,10 @@ cd worker && npx wrangler secret put TYPESAFE_API_KEY
 
 ### Sprachen (i18n)
 
-Die App spricht Deutsch, Englisch und Polnisch ([vue-i18n](https://vue-i18n.intlify.dev)). Die Sprache folgt automatisch
-der Browser- bzw. Gerätesprache (`navigator.languages`, erste passende gewinnt); alle anderen Sprachen bekommen Englisch.
+Die App spricht Deutsch, Englisch, Polnisch und Italienisch ([vue-i18n](https://vue-i18n.intlify.dev)). Die Sprache folgt
+automatisch der Browser- bzw. Gerätesprache (`navigator.languages`, erste passende gewinnt); alle anderen Sprachen bekommen Englisch.
 
-- Texte: `app/src/i18n/de.ts` (Quelle), `en.ts` und `pl.ts` (gleiche Schlüssel, per Typ und Test erzwungen)
+- Texte: `app/src/i18n/de.ts` (Quelle), `en.ts`, `pl.ts` und `it.ts` (gleiche Schlüssel, per Typ und Test erzwungen)
 - Polnisch hat eine Pluralform mehr (`app/src/i18n/plural.ts`): „1 przesiadka | 2 przesiadki | 5 przesiadek“ statt
   „1 Umstieg | 2 Umstiege“, mit eigenem Text für null davor
 - In Komponenten `const { t } = useI18n()`, in Composables/Helfern `t` aus `@/i18n`
