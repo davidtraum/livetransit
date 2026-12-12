@@ -82,6 +82,23 @@ export function isValidStopTile(z: number, x: number, y: number): boolean {
   return z === STOP_TILE_ZOOM && inTileRange(z, x, y)
 }
 
+const METERS_PER_DEGREE_LAT = 111_320
+
+/** Tiles of zoom `z` covering the square of `radius` meters around a point, the point's own tile first. */
+export function tilesAround(lon: number, lat: number, radius: number, z: number): { x: number; y: number }[] {
+  const dLat = radius / METERS_PER_DEGREE_LAT
+  const dLon = radius / (METERS_PER_DEGREE_LAT * Math.max(0.01, Math.cos((lat * Math.PI) / 180)))
+  const nw = lonLatToTile(lon - dLon, lat + dLat, z)
+  const se = lonLatToTile(lon + dLon, lat - dLat, z)
+  const center = lonLatToTile(lon, lat, z)
+  const out: { x: number; y: number }[] = []
+  for (let x = nw.x; x <= se.x; x++) {
+    for (let y = nw.y; y <= se.y; y++) out.push({ x, y })
+  }
+  const d = (t: { x: number; y: number }) => (t.x - center.x) ** 2 + (t.y - center.y) ** 2
+  return out.sort((a, b) => d(a) - d(b))
+}
+
 /**
  * Time buckets: every client in the same bucket gets the same cached tile.
  * One upstream call per tile and minute keeps us well inside the fair use of

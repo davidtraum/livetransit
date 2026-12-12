@@ -22,6 +22,7 @@ defineProps<{
     | 'trash'
     | 'chat'
     | 'send'
+    | 'nearby'
 }>()
 </script>
 
@@ -103,6 +104,11 @@ defineProps<{
     <template v-else-if="name === 'send'">
       <path d="M21 3 3 10.2l7.2 3.6L13.8 21 21 3Z" fill="currentColor" fill-opacity="0.15" />
       <path d="m21 3-10.8 10.8" />
+    </template>
+    <template v-else-if="name === 'nearby'">
+      <rect x="9" y="7" width="6" height="7" rx="1.8" />
+      <path d="M10.2 17.5 11 14M13.8 17.5 13 14" />
+      <path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
     </template>
   </svg>
 </template>

@@ -1,5 +1,6 @@
 import { RAIL_MODE_GROUPS } from '@shared/modes'
-import { lonLatToTile, MIN_STOP_ZOOM, STOP_TILE_ZOOM } from '@shared/tiles'
+import { nearestStops, type NearbyStop } from '@shared/nearby'
+import { lonLatToTile, MIN_STOP_ZOOM, STOP_TILE_ZOOM, tilesAround } from '@shared/tiles'
 import type { ModeGroup, StopMarker } from '@shared/types'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { watch } from 'vue'
@@ -36,6 +37,35 @@ export function getStop(id: string): StopMarker | undefined {
 /** Lets the map and the sheet show a station before its tile or details have loaded (e.g. picked in the search). */
 export function rememberStop(stop: StopMarker) {
   if (!known.has(stop.id)) known.set(stop.id, stop)
+}
+
+/**
+ * Stations within `radius` meters of a point, nearest first. Takes the tiles the
+ * map already has; the others come from the worker (and the browser cache).
+ * Rejects only when not a single tile could be loaded.
+ */
+export async function findNearbyStops(
+  pos: { lat: number; lon: number },
+  radius: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<NearbyStop[]> {
+  const loaded = await Promise.allSettled(
+    tilesAround(pos.lon, pos.lat, radius, STOP_TILE_ZOOM).map(async ({ x, y }) => {
+      const have = tiles.get(`${x}/${y}`)?.stops
+      if (have) return have
+      const tile = await fetchStopTile(STOP_TILE_ZOOM, x, y, signal)
+      for (const s of tile.stops) known.set(s.id, s)
+      return tile.stops
+    }),
+  )
+  if (loaded.every((r) => r.status === 'rejected')) throw (loaded[0] as PromiseRejectedResult).reason
+  return nearestStops(
+    loaded.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])),
+    pos,
+    radius,
+    limit,
+  )
 }
 
 export const isRailStop = (modes: readonly ModeGroup[]) => modes.some((m) => RAIL_MODE_GROUPS.has(m))

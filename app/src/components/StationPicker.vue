@@ -1,17 +1,23 @@
 <script setup lang="ts">
-import type { PlaceMatch } from '@shared/types'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { NearbyStop } from '@shared/nearby'
+import type { PlaceMatch, StopMarker } from '@shared/types'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { userPosition } from '@/composables/useGeolocation'
+import { locate, userPosition } from '@/composables/useGeolocation'
 import { clearRecentPlaces, recentPlaces, type PlannerPlace } from '@/composables/usePlanner'
-import { modeLabel } from '@/i18n'
+import { findNearbyStops } from '@/composables/useStops'
+import { formatDistance, formatNumber, modeLabel } from '@/i18n'
 import { geocode } from '@/lib/api'
 import { onBack } from '@/lib/back'
 import { matchRecents } from '@/lib/recents'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 
-/** Full-screen dialog to pick a station or address (a centered panel on wide screens). */
+/**
+ * Full-screen dialog to pick a station or address (a centered panel on wide
+ * screens). Besides the search it offers "Mein Standort" and, like the DB
+ * Navigator, the stations around the user.
+ */
 const props = defineProps<{
   title: string
   /** the place picked so far, left out of the history */
@@ -84,98 +90,192 @@ function clearText() {
   input.value?.focus()
 }
 
+/* ---- stations nearby ---- */
+
+/** how far "Haltestellen in der Nähe" looks (meters) and how many stations it lists */
+const NEARBY_RADIUS = 2000
+const NEARBY_LIMIT = 15
+
+const view = ref<'search' | 'nearby'>('search')
+const nearbyState = ref<'locating' | 'loading' | 'list' | 'denied' | 'failed'>('locating')
+const nearby = shallowRef<NearbyStop[]>([])
+let nearbyController: AbortController | null = null
+let releaseNearbyBack: (() => void) | null = null
+
+function showNearby() {
+  view.value = 'nearby'
+  releaseNearbyBack ??= onBack(leaveNearby)
+  void loadNearby()
+}
+
+async function loadNearby() {
+  nearbyController?.abort()
+  const ctl = (nearbyController = new AbortController())
+  nearby.value = []
+  nearbyState.value = 'locating'
+  let pos
+  try {
+    // the position is kept up to date once it has been located
+    pos = userPosition.value ?? (await locate())
+  } catch {
+    if (!ctl.signal.aborted) nearbyState.value = 'denied'
+    return
+  }
+  if (ctl.signal.aborted) return
+  nearbyState.value = 'loading'
+  try {
+    nearby.value = await findNearbyStops(pos, NEARBY_RADIUS, NEARBY_LIMIT, ctl.signal)
+    nearbyState.value = 'list'
+  } catch {
+    if (!ctl.signal.aborted) nearbyState.value = 'failed'
+  }
+}
+
+function leaveNearby() {
+  nearbyController?.abort()
+  releaseNearbyBack?.()
+  releaseNearbyBack = null
+  view.value = 'search'
+  void nextTick(() => input.value?.focus())
+}
+
+function pickStop(s: StopMarker) {
+  pick({ id: s.id, name: s.name, type: 'STOP', lat: s.lat, lon: s.lon, area: null })
+}
+
+const modeNames = (s: StopMarker) => s.modes.map(modeLabel).join(' · ')
+
 const close = () => emit('close')
+/** header button and Escape: out of the nearby list first, then out of the dialog */
+const back = () => (view.value === 'nearby' ? leaveNearby() : close())
 const releaseBack = onBack(close)
 
 onMounted(() => void nextTick(() => input.value?.focus()))
 
 onBeforeUnmount(() => {
   releaseBack()
+  releaseNearbyBack?.()
   clearTimeout(debounce)
   controller?.abort()
+  nearbyController?.abort()
 })
 </script>
 
 <template>
-  <div class="backdrop" @click.self="close" @keydown.esc="close">
+  <div class="backdrop" @click.self="close" @keydown.esc="back">
     <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <header>
-        <button class="close" type="button" :aria-label="t('common.close')" @click="close"><Icon name="close" /></button>
-        <h2 id="picker-title">{{ title }}</h2>
+        <button v-if="view === 'nearby'" class="close" type="button" :aria-label="t('common.back')" @click="leaveNearby">
+          <Icon name="chevron" class="back-icon" />
+        </button>
+        <button v-else class="close" type="button" :aria-label="t('common.close')" @click="close"><Icon name="close" /></button>
+        <h2 id="picker-title">{{ view === 'nearby' ? t('planner.nearby.title') : title }}</h2>
       </header>
 
-      <div class="search">
-        <Icon name="pin" class="lead" />
-        <input
-          ref="input"
-          v-model="text"
-          type="search"
-          :placeholder="t('planner.placeSearch')"
-          :aria-label="t('planner.placeSearch')"
-          autocomplete="off"
-          autocorrect="off"
-          spellcheck="false"
-          enterkeyhint="search"
-          @keydown.enter.prevent="pickFirst"
-        />
-        <Icon v-if="loading" name="spinner" class="trail" />
-        <button v-else-if="text" class="clear" type="button" :aria-label="t('planner.clearField', { field: t('planner.placeSearch') })" @click="clearText">
-          <Icon name="close" />
-        </button>
+      <div v-if="view === 'nearby'" class="list nearby" aria-live="polite">
+        <p v-if="nearbyState === 'locating' || nearbyState === 'loading'" class="status">
+          <Icon name="spinner" />
+          {{ t(nearbyState === 'locating' ? 'planner.nearby.locating' : 'planner.nearby.loading') }}
+        </p>
+        <div v-else-if="nearbyState === 'denied' || nearbyState === 'failed'" class="status-block">
+          <p>{{ t(nearbyState === 'denied' ? 'planner.nearby.denied' : 'planner.nearby.failed') }}</p>
+          <button class="btn" type="button" @click="loadNearby">{{ t('planner.retry') }}</button>
+        </div>
+        <template v-else>
+          <button v-for="n in nearby" :key="n.stop.id" class="row" type="button" @click="pickStop(n.stop)">
+            <span class="place-icon stop"><Icon name="stop" /></span>
+            <span class="row-text">
+              <span class="row-title">{{ n.stop.name }}</span>
+              <span class="row-sub">
+                <span v-for="m in n.stop.modes.slice(0, 5)" :key="m" class="mode-dot" :style="{ background: MODE_STYLE[m].color }" />
+                <span class="row-modes">{{ modeNames(n.stop) }}</span>
+              </span>
+            </span>
+            <span class="row-distance">{{ formatDistance(n.distance) }}</span>
+          </button>
+          <p v-if="nearby.length === 0" class="empty">{{ t('planner.nearby.none', { km: formatNumber(NEARBY_RADIUS / 1000) }) }}</p>
+        </template>
       </div>
 
-      <div class="list" role="listbox">
-        <template v-if="!searching">
-          <button v-if="allowMine" class="row" type="button" @click="pickMine">
-            <span class="place-icon mine"><Icon name="locate" /></span>
-            <span class="row-text"><span class="row-title">{{ t('common.myLocation') }}</span></span>
+      <template v-else>
+        <div class="search">
+          <Icon name="pin" class="lead" />
+          <input
+            ref="input"
+            v-model="text"
+            type="search"
+            :placeholder="t('planner.placeSearch')"
+            :aria-label="t('planner.placeSearch')"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="search"
+            @keydown.enter.prevent="pickFirst"
+          />
+          <Icon v-if="loading" name="spinner" class="trail" />
+          <button v-else-if="text" class="clear" type="button" :aria-label="t('planner.clearField', { field: t('planner.placeSearch') })" @click="clearText">
+            <Icon name="close" />
           </button>
-          <template v-if="recents.length">
-            <div class="section">
-              <h3>{{ t('planner.history') }}</h3>
-              <button class="section-action" type="button" :aria-label="t('planner.clearHistory')" :title="t('planner.clearHistory')" @click="clearRecentPlaces">
-                <Icon name="trash" />
+        </div>
+
+        <div class="list" role="listbox">
+          <template v-if="!searching">
+            <button v-if="allowMine" class="row" type="button" @click="pickMine">
+              <span class="place-icon mine"><Icon name="locate" /></span>
+              <span class="row-text"><span class="row-title">{{ t('common.myLocation') }}</span></span>
+            </button>
+            <button class="row" type="button" @click="showNearby">
+              <span class="place-icon mine"><Icon name="nearby" /></span>
+              <span class="row-text"><span class="row-title">{{ t('planner.nearby.title') }}</span></span>
+              <Icon name="chevron" class="row-chevron" />
+            </button>
+            <template v-if="recents.length">
+              <div class="section">
+                <h3>{{ t('planner.history') }}</h3>
+                <button class="section-action" type="button" :aria-label="t('planner.clearHistory')" :title="t('planner.clearHistory')" @click="clearRecentPlaces">
+                  <Icon name="trash" />
+                </button>
+              </div>
+              <button v-for="p in recents" :key="p.id" class="row" type="button" @click="pick(p)">
+                <span class="place-icon"><Icon name="history" /></span>
+                <span class="row-text">
+                  <span class="row-title">{{ p.name }}</span>
+                  <span v-if="p.area" class="row-sub">{{ p.area }}</span>
+                </span>
               </button>
-            </div>
-            <button v-for="p in recents" :key="p.id" class="row" type="button" @click="pick(p)">
+            </template>
+          </template>
+
+          <template v-else>
+            <button v-for="p in recentMatches" :key="`recent-${p.id}`" class="row" type="button" @click="pick(p)">
               <span class="place-icon"><Icon name="history" /></span>
               <span class="row-text">
                 <span class="row-title">{{ p.name }}</span>
                 <span v-if="p.area" class="row-sub">{{ p.area }}</span>
               </span>
             </button>
-          </template>
-        </template>
-
-        <template v-else>
-          <button v-for="p in recentMatches" :key="`recent-${p.id}`" class="row" type="button" @click="pick(p)">
-            <span class="place-icon"><Icon name="history" /></span>
-            <span class="row-text">
-              <span class="row-title">{{ p.name }}</span>
-              <span v-if="p.area" class="row-sub">{{ p.area }}</span>
-            </span>
-          </button>
-          <button v-for="p in otherResults" :key="p.id" class="row" type="button" @click="pick(p)">
-            <span class="place-icon" :class="{ stop: p.type === 'STOP' }">
-              <Icon :name="p.type === 'STOP' ? 'stop' : 'pin'" />
-            </span>
-            <span class="row-text">
-              <span class="row-title">{{ p.name }}</span>
-              <span class="row-sub">
-                <span
-                  v-for="m in p.modes.slice(0, 5)"
-                  :key="m"
-                  class="mode-dot"
-                  :style="{ background: MODE_STYLE[m].color }"
-                  :title="modeLabel(m)"
-                />
-                {{ p.area ?? '' }}
+            <button v-for="p in otherResults" :key="p.id" class="row" type="button" @click="pick(p)">
+              <span class="place-icon" :class="{ stop: p.type === 'STOP' }">
+                <Icon :name="p.type === 'STOP' ? 'stop' : 'pin'" />
               </span>
-            </span>
-          </button>
-          <p v-if="empty" class="empty">{{ t('common.nothingFound') }}</p>
-        </template>
-      </div>
+              <span class="row-text">
+                <span class="row-title">{{ p.name }}</span>
+                <span class="row-sub">
+                  <span
+                    v-for="m in p.modes.slice(0, 5)"
+                    :key="m"
+                    class="mode-dot"
+                    :style="{ background: MODE_STYLE[m].color }"
+                    :title="modeLabel(m)"
+                  />
+                  {{ p.area ?? '' }}
+                </span>
+              </span>
+            </button>
+            <p v-if="empty" class="empty">{{ t('common.nothingFound') }}</p>
+          </template>
+        </div>
+      </template>
     </section>
   </div>
 </template>
@@ -399,6 +499,7 @@ h3 {
 .mode-dot {
   width: 9px;
   height: 9px;
+  flex-shrink: 0;
   border-radius: 50%;
 }
 
@@ -428,6 +529,67 @@ h3 {
   margin: 16px 18px;
   font-weight: 700;
   color: var(--ink-soft);
+}
+
+.back-icon {
+  transform: rotate(180deg);
+}
+
+.row-chevron {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.row-modes {
+  min-width: 0;
+  margin-left: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-distance {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.status svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.status-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 18px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.status-block p {
+  margin: 0;
+}
+
+/* without the search field the list starts right below the title */
+.list.nearby {
+  margin-top: 8px;
 }
 
 @keyframes slide-up {

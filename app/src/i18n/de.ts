@@ -12,6 +12,7 @@ const de = {
   },
   common: {
     close: 'Schließen',
+    back: 'Zurück',
     cancel: 'Abbrechen',
     later: 'Später',
     earlier: 'Früher',
@@ -194,6 +195,14 @@ const de = {
     placeSearch: 'Haltestelle, Adresse suchen',
     history: 'Verlauf',
     clearHistory: 'Verlauf löschen',
+    nearby: {
+      title: 'Haltestellen in der Nähe',
+      locating: 'Suche deinen Standort …',
+      loading: 'Suche Haltestellen …',
+      none: 'Keine Haltestellen im Umkreis von {km} km.',
+      denied: 'Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.',
+      failed: 'Haltestellen konnten nicht geladen werden.',
+    },
     swap: 'Start und Ziel tauschen',
     timeMode: 'Zeit gilt für',
     departure: 'Abfahrt',

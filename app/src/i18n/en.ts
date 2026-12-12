@@ -8,6 +8,7 @@ const en: Messages = {
   },
   common: {
     close: 'Close',
+    back: 'Back',
     cancel: 'Cancel',
     later: 'Later',
     earlier: 'Earlier',
@@ -190,6 +191,14 @@ const en: Messages = {
     placeSearch: 'Search stop or address',
     history: 'History',
     clearHistory: 'Clear history',
+    nearby: {
+      title: 'Stops nearby',
+      locating: 'Finding your location …',
+      loading: 'Finding stops …',
+      none: 'No stops within {km} km.',
+      denied: 'This needs your location. Allow access to your location and try again.',
+      failed: 'Could not load stops.',
+    },
     swap: 'Swap start and destination',
     timeMode: 'Time applies to',
     departure: 'Departure',

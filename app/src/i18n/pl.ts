@@ -13,6 +13,7 @@ const pl: Messages = {
   },
   common: {
     close: 'Zamknij',
+    back: 'Wstecz',
     cancel: 'Anuluj',
     later: 'Później',
     earlier: 'Wcześniej',
@@ -199,6 +200,14 @@ const pl: Messages = {
     placeSearch: 'Szukaj przystanku lub adresu',
     history: 'Historia',
     clearHistory: 'Wyczyść historię',
+    nearby: {
+      title: 'Przystanki w pobliżu',
+      locating: 'Szukam twojej lokalizacji …',
+      loading: 'Szukam przystanków …',
+      none: 'Brak przystanków w promieniu {km} km.',
+      denied: 'Bez lokalizacji to niestety nie zadziała. Zezwól na dostęp do lokalizacji i spróbuj ponownie.',
+      failed: 'Nie udało się wczytać przystanków.',
+    },
     swap: 'Zamień start i cel',
     timeMode: 'Czas dotyczy',
     departure: 'Odjazd',
