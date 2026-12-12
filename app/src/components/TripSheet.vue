@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
             <template v-if="trip?.operator"> · {{ trip.operator }}</template>
           </div>
         </div>
-        <button class="icon-btn close" type="button" aria-label="Schließen" @pointerdown.stop @click="close">
+        <button v-if="expanded || isDesktop" class="icon-btn close" type="button" aria-label="Schließen" @pointerdown.stop @click="close">
           <Icon name="close" />
         </button>
       </header>

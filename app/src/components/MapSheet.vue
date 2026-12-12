@@ -14,8 +14,8 @@ const props = withDefaults(
 const emit = defineEmits<{ close: [] }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
 
-/** height while expanded on phones, as a fraction of the map */
-const EXPANDED = 0.78
+/** height while expanded on phones, as a fraction of the map: all of it */
+const EXPANDED = 1
 
 const sheet = ref<HTMLElement>()
 
@@ -45,6 +45,8 @@ function onPointerDown(e: PointerEvent) {
   minHeight = Math.min(startHeight, peekPx)
   maxHeight = Math.max(startHeight, area.clientHeight * EXPANDED)
   el.style.transition = 'none'
+  // above the search bar while it may reach the top
+  el.style.zIndex = '31'
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
 }
 
@@ -73,6 +75,7 @@ function onPointerUp() {
   el.style.transition = ''
   el.style.maxHeight = ''
   el.style.transform = ''
+  el.style.zIndex = ''
   if (Math.abs(dy) < 6) expanded.value = !expanded.value
   else if (dy < -40) expanded.value = true
   else if (dy > 40) {
@@ -144,11 +147,20 @@ onBeforeUnmount(() => {
   animation: sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
   transition:
     max-height 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 200ms ease;
+    transform 200ms ease,
+    padding-top 260ms ease,
+    /* stay above the search bar until it has shrunk back */
+    z-index 0s linear 260ms;
 }
 
-.sheet.expanded {
-  max-height: var(--expanded);
+/* full height on phones: covers the search bar, clear of the notch */
+@media (max-width: 767px) {
+  .sheet.expanded {
+    max-height: var(--expanded);
+    z-index: 31;
+    padding-top: var(--safe-top);
+    transition-delay: 0s;
+  }
 }
 
 /* sheet surface continuing below the edge, so lifting it never shows the map underneath */
