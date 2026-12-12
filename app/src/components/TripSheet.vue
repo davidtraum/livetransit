@@ -82,6 +82,11 @@ const currentDelay = computed<number | null>(() => {
 })
 
 // ---- GPS check-in ----
+/** People checked in on this vehicle right now (this device included). */
+const riders = computed(() => gps.value?.count ?? 0)
+const ridersTitle = computed(() =>
+  riders.value === 1 ? 'Eine Person eingecheckt' : `${riders.value} Personen eingecheckt`,
+)
 const picking = ref(false)
 const checkedInHere = computed(() => !!checkin.value && checkin.value.tripId === selectedId.value)
 /** a check-in on another vehicle; checking in here ends it (one vehicle per device) */
@@ -216,20 +221,31 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="actions">
-      <button class="btn follow" :class="following ? 'btn-blue' : 'btn-primary'" type="button" @click="toggleFollow">
-        <Icon name="follow" class="btn-icon" />
-        {{ following ? 'Verfolgung läuft' : 'Live verfolgen' }}
-      </button>
       <button
         class="btn checkin-btn"
-        :class="{ on: checkedInHere, 'btn-blue': picking }"
+        :class="checkedInHere ? 'on' : picking ? 'btn-blue' : 'btn-primary'"
         type="button"
         :disabled="!checkedInHere && (!trip || progress?.finished)"
         :aria-expanded="picking"
         @click="onCheckinButton"
       >
         <Icon name="checkin" class="btn-icon" />
-        {{ checkedInHere ? 'Auschecken' : 'Einchecken' }}
+        <span class="checkin-label">{{ checkedInHere ? 'Auschecken' : 'Einchecken' }}</span>
+        <span class="riders" :title="ridersTitle" :aria-label="ridersTitle">
+          <Icon name="person" class="riders-icon" />
+          {{ riders }}
+        </span>
+      </button>
+      <button
+        class="btn follow"
+        :class="{ on: following }"
+        type="button"
+        :aria-pressed="following"
+        :title="following ? 'Verfolgung läuft' : 'Live verfolgen'"
+        @click="toggleFollow"
+      >
+        <Icon name="follow" class="btn-icon" />
+        <span class="follow-label">{{ following ? 'Verfolgt' : 'Verfolgen' }}</span>
       </button>
     </div>
 
@@ -404,25 +420,72 @@ header {
     font-size: 13px;
     letter-spacing: 0;
   }
+
+  /* too narrow for two labels: following keeps its icon, check-in its text */
+  .follow-label {
+    display: none;
+  }
 }
 
-.follow {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+/* the check-in is the main action here; following is secondary */
 .checkin-btn {
-  flex: 0 0 auto;
+  flex: 1 0 auto;
+}
+
+.checkin-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .checkin-btn.on {
+  background: var(--red-soft);
+  border-color: var(--red);
   color: var(--red-dark);
-  border-color: var(--red-soft);
 }
 
 .checkin-btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.riders {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 2px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkin-btn.on .riders {
+  background: rgb(255 255 255 / 0.7);
+}
+
+.riders-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+.follow {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.actions .follow {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.follow.on {
+  border-color: var(--blue);
+  color: var(--blue-dark);
+  background: var(--blue-soft);
 }
 
 .btn-icon {
