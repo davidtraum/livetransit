@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { isDesktop } from '@/composables/useLayout'
 import { rememberStop } from '@/composables/useStops'
-import { following, selectedId, trip, tripError, tripLoading, tripProgress } from '@/composables/useTrip'
+import { following, selectedId, selectedPosition, trip, tripError, tripLoading, tripProgress } from '@/composables/useTrip'
 import { getVehicle } from '@/composables/useVehicles'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
@@ -19,6 +19,16 @@ const expanded = ref(false)
 const now = ref(serverNow())
 
 const nowTimer = setInterval(() => (now.value = serverNow()), 5000)
+
+/** km/h on the current hop, null while standing or when the timetable is too coarse to tell. */
+const speed = ref<number | null>(null)
+function updateSpeed() {
+  const p = selectedPosition()
+  speed.value = p?.moving && p.speed !== null ? Math.round(p.speed * 3.6) : null
+}
+// own, faster timer: the value jumps at every stop and should not lag behind the map
+const speedTimer = setInterval(updateSpeed, 1000)
+watch([selectedId, trip], updateSpeed, { immediate: true })
 
 /** Basic info from the map data, shown until the full trip arrives. */
 const live = computed(() => (selectedId.value ? getVehicle(selectedId.value) : undefined))
@@ -93,7 +103,10 @@ watch(
 )
 watch(expanded, (v) => v && scrollToCurrent())
 
-onBeforeUnmount(() => clearInterval(nowTimer))
+onBeforeUnmount(() => {
+  clearInterval(nowTimer)
+  clearInterval(speedTimer)
+})
 </script>
 
 <template>
@@ -120,6 +133,9 @@ onBeforeUnmount(() => clearInterval(nowTimer))
 
     <div class="status-row">
       <DelayChip :delay="currentDelay" :cancelled="trip?.cancelled" />
+      <span v-if="speed !== null && !trip?.cancelled" class="speed" title="Durchschnitt bis zum nächsten Halt">
+        {{ speed }} km/h
+      </span>
       <span v-if="nextStop" class="next">
         {{ progress?.atStop ? 'Hält in' : 'Nächster Halt' }}
         <b>{{ nextStop.name }}</b>
@@ -222,6 +238,17 @@ header {
   gap: 10px;
   margin-bottom: 12px;
   min-width: 0;
+}
+
+.speed {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .next {

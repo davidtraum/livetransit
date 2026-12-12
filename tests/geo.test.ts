@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { distance, positionAt, prepareSegment, sliceShape } from '../shared/geo'
+import { distance, hopSpeed, positionAt, prepareSegment, sliceShape } from '../shared/geo'
 import { decodePolyline, encodePolyline, type LonLat } from '../shared/polyline'
 import { currentBucket, dataZoomFor, lonLatToTile, tileBounds } from '../shared/tiles'
 
@@ -62,6 +62,28 @@ describe('positionAt', () => {
   it('lingers briefly at the end, then disappears', () => {
     expect(positionAt(segs, 1300)?.pos[0]).toBeCloseTo(8.2, 5)
     expect(positionAt(segs, 1400)).toBeNull()
+  })
+
+  it('reports the average speed of the hop while moving', () => {
+    const p = positionAt(segs, 1050)!
+    // 0.1° of longitude at 50° N is about 7.15 km, covered in 100 s
+    expect(p.speed! * 3.6).toBeCloseTo(257, -1)
+    expect(p.speed).toBeCloseTo(segs[0].length / 100, 6)
+  })
+
+  it('reports zero speed while standing', () => {
+    expect(positionAt(segs, 900)!.speed).toBe(0)
+    expect(positionAt(segs, 1130)!.speed).toBe(0)
+    expect(positionAt(segs, 1300)!.speed).toBe(0)
+  })
+
+  it('gives no speed when the hop times are too coarse or implausible', () => {
+    const instant = prepareSegment({ dep: 1000, arr: 1000, from: 'A', to: 'B', poly: encodePolyline([a, b]) }, 5)
+    expect(hopSpeed(instant)).toBeNull()
+    expect(positionAt([instant], 1000)!.speed).toBeNull()
+    // 7 km in 40 s would be over 600 km/h
+    const tooFast = prepareSegment({ dep: 1000, arr: 1040, from: 'A', to: 'B', poly: encodePolyline([a, b]) }, 5)
+    expect(hopSpeed(tooFast)).toBeNull()
   })
 
   it('slices a shape by distance', () => {

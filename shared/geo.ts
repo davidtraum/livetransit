@@ -84,6 +84,24 @@ export interface VehiclePosition {
   moving: boolean
   /** index of the segment the position belongs to */
   segment: number
+  /** m/s, 0 while standing; null when the hop's times are too coarse to tell */
+  speed: number | null
+}
+
+/** Hops this short have too coarse times (often whole minutes, or none at all) for a speed. */
+const MIN_SPEED_DURATION = 30
+/** Anything faster is a data error, e.g. a delay caught up within one hop. */
+const MAX_SPEED = 400 / 3.6
+
+/**
+ * Average speed on a hop. Vehicles are moved along a hop at constant speed,
+ * so this is exactly how fast the vehicle travels on the map.
+ */
+export function hopSpeed(seg: PreparedSegment): number | null {
+  const dur = seg.arr - seg.dep
+  if (dur < MIN_SPEED_DURATION) return null
+  const v = seg.length / dur
+  return v <= MAX_SPEED ? v : null
 }
 
 /** How long a vehicle stays visible at its last known stop after the data runs out. */
@@ -99,23 +117,23 @@ export function positionAt(segs: PreparedSegment[], t: number): VehiclePosition 
   if (t < first.dep) {
     // waiting at the first known stop
     const p = pointAlong(first, 0)
-    return { ...p, moving: false, segment: 0 }
+    return { ...p, moving: false, segment: 0, speed: 0 }
   }
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i]
     if (t <= s.arr) {
       if (t < s.dep) {
         // dwelling at the end of the previous segment (= start of this one)
-        return { ...pointAlong(s, 0), moving: false, segment: i }
+        return { ...pointAlong(s, 0), moving: false, segment: i, speed: 0 }
       }
       const dur = s.arr - s.dep
       const f = dur > 0 ? (t - s.dep) / dur : 1
-      return { ...pointAlong(s, f * s.length), moving: true, segment: i }
+      return { ...pointAlong(s, f * s.length), moving: true, segment: i, speed: hopSpeed(s) }
     }
   }
   const last = segs[segs.length - 1]
   if (t - last.arr > LINGER_AFTER_LAST_ARRIVAL) return null
-  return { ...pointAlong(last, last.length), moving: false, segment: segs.length - 1 }
+  return { ...pointAlong(last, last.length), moving: false, segment: segs.length - 1, speed: 0 }
 }
 
 /** Closest point on segment ab to p, as fraction along ab and distance in meters. */
