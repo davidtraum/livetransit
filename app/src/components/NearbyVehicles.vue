@@ -124,7 +124,7 @@ const distanceText = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10
 <template>
   <button v-if="!checkin" class="badge" type="button" @click="show">
     <Icon name="locate" />
-    Fahrzeuge in der Nähe
+    Hier Einchecken
   </button>
 
   <Teleport to="body">
@@ -132,7 +132,7 @@ const distanceText = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10
       <div v-if="open" class="backdrop" @click.self="close">
         <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="nearby-title">
           <header>
-            <h2 id="nearby-title">Fahrzeuge in der Nähe</h2>
+            <h2 id="nearby-title">Hier Einchecken</h2>
             <button class="close" type="button" aria-label="Schließen" @click="close"><Icon name="close" /></button>
           </header>
 
