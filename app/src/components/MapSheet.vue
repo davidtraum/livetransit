@@ -7,40 +7,79 @@ import { overlayInset } from '@/composables/useMap'
  * Detail panel on top of the map: a draggable bottom sheet on phones, a
  * floating side panel on tablets & desktop. Keeps the map camera clear of it.
  */
-withDefaults(defineProps<{ label: string; /** height while collapsed on phones */ peek?: string }>(), { peek: '34%' })
+const props = withDefaults(
+  defineProps<{ label: string; /** height while collapsed on phones, in % of the map */ peek?: string }>(),
+  { peek: '34%' },
+)
 const emit = defineEmits<{ close: [] }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
+
+/** height while expanded on phones, as a fraction of the map */
+const EXPANDED = 0.78
 
 const sheet = ref<HTMLElement>()
 
 // --- drag the sheet up / down on phones ---
+// The sheet grows and shrinks with the finger (bottom edge stays put), so the
+// content fills it right away. Styles are set directly: a drag is per frame.
 let dragStartY = 0
 let dragging = false
-const dragOffset = ref(0)
+let dragOffset = 0
+let startHeight = 0
+/** below this height the sheet slides down instead of shrinking */
+let minHeight = 0
+let maxHeight = 0
+
+/** soft resistance past the top: approaches 60px however far you pull */
+const rubber = (px: number) => (60 * px) / (px + 120)
 
 function onPointerDown(e: PointerEvent) {
-  if (isDesktop.value) return
+  const el = sheet.value
+  const area = el?.offsetParent as HTMLElement | null
+  if (isDesktop.value || !el || !area) return
   dragging = true
   dragStartY = e.clientY
+  dragOffset = 0
+  startHeight = el.offsetHeight
+  const peekPx = props.peek.endsWith('%') ? (parseFloat(props.peek) / 100) * area.clientHeight : startHeight
+  minHeight = Math.min(startHeight, peekPx)
+  maxHeight = Math.max(startHeight, area.clientHeight * EXPANDED)
+  el.style.transition = 'none'
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
 }
 
 function onPointerMove(e: PointerEvent) {
-  if (!dragging) return
-  dragOffset.value = e.clientY - dragStartY
+  const el = sheet.value
+  if (!dragging || !el) return
+  dragOffset = e.clientY - dragStartY
+  const wanted = startHeight - dragOffset
+  if (wanted <= minHeight) {
+    el.style.maxHeight = `${minHeight}px`
+    el.style.transform = `translateY(${minHeight - wanted}px)`
+    return
+  }
+  el.style.maxHeight = `${Math.min(wanted, maxHeight)}px`
+  // content too short (or already at the top): lift it a little, the filler below covers the gap
+  const overshoot = wanted - el.offsetHeight
+  el.style.transform = overshoot > 0 ? `translateY(${-rubber(overshoot)}px)` : ''
 }
 
 function onPointerUp() {
-  if (!dragging) return
+  const el = sheet.value
+  if (!dragging || !el) return
   dragging = false
-  const dy = dragOffset.value
-  dragOffset.value = 0
+  const dy = dragOffset
+  // clearing the inline styles lets the sheet ease into its resting height
+  el.style.transition = ''
+  el.style.maxHeight = ''
+  el.style.transform = ''
   if (Math.abs(dy) < 6) expanded.value = !expanded.value
   else if (dy < -40) expanded.value = true
   else if (dy > 40) {
     if (expanded.value) expanded.value = false
     else if (dy > 110) emit('close')
   }
+  reportInset()
 }
 
 // --- keep the map camera clear of the sheet ---
@@ -48,7 +87,8 @@ let observer: ResizeObserver | null = null
 
 function reportInset() {
   const el = sheet.value
-  if (!el) return
+  // not on every frame of a drag: the map re-pads once the sheet settles
+  if (!el || dragging) return
   overlayInset.value = isDesktop.value
     ? { bottom: 0, left: el.offsetWidth + 16 }
     : { bottom: Math.min(el.offsetHeight, window.innerHeight * 0.5), left: 0 }
@@ -72,8 +112,8 @@ onBeforeUnmount(() => {
   <aside
     ref="sheet"
     class="sheet"
-    :class="{ expanded: expanded || isDesktop, dragging: dragOffset !== 0 }"
-    :style="{ '--peek': peek, transform: dragOffset ? `translateY(${Math.max(-80, dragOffset)}px)` : undefined }"
+    :class="{ expanded: expanded || isDesktop }"
+    :style="{ '--peek': peek, '--expanded': `${EXPANDED * 100}%` }"
     :aria-label="label"
   >
     <div class="grab" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="onPointerUp">
@@ -108,11 +148,22 @@ onBeforeUnmount(() => {
 }
 
 .sheet.expanded {
-  max-height: 78%;
+  max-height: var(--expanded);
 }
 
-.sheet.dragging {
-  transition: none;
+/* sheet surface continuing below the edge, so lifting it never shows the map underneath */
+.sheet::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: -2px;
+  right: -2px;
+  height: 80px;
+  border: 2px solid var(--line);
+  border-top: 0;
+  border-bottom: 0;
+  background: var(--surface);
+  pointer-events: none;
 }
 
 @keyframes sheet-in {
@@ -151,6 +202,10 @@ onBeforeUnmount(() => {
     border-bottom: 2px solid var(--line);
     box-shadow: var(--shadow-float);
     animation: pop-in 180ms ease-out;
+  }
+
+  .sheet::after {
+    display: none;
   }
 
   .handle {
