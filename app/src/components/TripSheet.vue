@@ -4,6 +4,7 @@ import type { TripStop } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { chatUnread } from '@/composables/useChat'
 import { checkin, checkinState, checkinStateText, endCheckin, startCheckin } from '@/composables/useCheckin'
 import { isDesktop } from '@/composables/useLayout'
 import { rememberStop } from '@/composables/useStops'
@@ -156,6 +157,10 @@ function close() {
   void router.push({ name: 'home' })
 }
 
+function openChat() {
+  void router.push({ name: 'chat' })
+}
+
 function toggleFollow() {
   following.value = !following.value
   if (following.value && !isDesktop.value) expanded.value = false
@@ -256,6 +261,17 @@ onBeforeUnmount(() => {
         <b>{{ checkinStateText(checkinState) }}</b>
         <span>{{ t('trip.checkinInfo', { stop: checkin.alightName, time: formatTime(checkin.deadline) }) }}</span>
       </span>
+      <button
+        class="btn btn-blue chat-btn"
+        type="button"
+        :title="t('chat.openTitle')"
+        :aria-label="chatUnread ? `${t('chat.openTitle')} (${t('chat.unread', chatUnread)})` : t('chat.openTitle')"
+        @click="openChat"
+      >
+        <Icon name="chat" class="btn-icon" />
+        {{ t('chat.open') }}
+        <span v-if="chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
+      </button>
     </div>
 
     <p v-if="tripError && !trip" class="error">{{ tripError }}</p>
@@ -563,6 +579,43 @@ header {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.checkin-text {
+  flex: 1;
+}
+
+.chat-btn {
+  position: relative;
+  flex-shrink: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  gap: 6px;
+}
+
+.chat-btn .btn-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.unread {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 2px solid var(--surface);
+  background: var(--red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 16px;
+  letter-spacing: 0;
+  text-align: center;
 }
 
 .picker {

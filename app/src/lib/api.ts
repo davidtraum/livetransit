@@ -1,4 +1,7 @@
 import type {
+  ChatFeed,
+  ChatField,
+  ChatMessage,
   CheckinReport,
   GpsFeed,
   JourneyPlan,
@@ -20,23 +23,30 @@ export class ApiError extends Error {
     message: string,
     /** seconds the server asked us to wait (429/503), if any */
     public retryAfter: number | null = null,
+    /** what the chat turned down as offensive (422) */
+    public fields: ChatField[] = [],
   ) {
     super(message)
   }
 }
 
+async function toApiError(res: Response): Promise<ApiError> {
+  let msg = `HTTP ${res.status}`
+  let fields: ChatField[] = []
+  try {
+    const body = (await res.json()) as { error?: string; fields?: ChatField[] }
+    msg = body.error ?? msg
+    if (Array.isArray(body.fields)) fields = body.fields
+  } catch {
+    /* not JSON */
+  }
+  const retryAfter = Number(res.headers.get('retry-after'))
+  return new ApiError(res.status, msg, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null, fields)
+}
+
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(BASE + path, { signal, headers: { Accept: 'application/json' } })
-  if (!res.ok) {
-    let msg = `HTTP ${res.status}`
-    try {
-      msg = ((await res.json()) as { error?: string }).error ?? msg
-    } catch {
-      /* not JSON */
-    }
-    const retryAfter = Number(res.headers.get('retry-after'))
-    throw new ApiError(res.status, msg, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null)
-  }
+  if (!res.ok) throw await toApiError(res)
   return (await res.json()) as T
 }
 
@@ -117,4 +127,31 @@ export function sendCheckin(report: CheckinReport): Promise<void> {
 
 export function sendCheckout(trip: string, device: string): Promise<void> {
   return postJson('/api/checkin/end', { trip, device }, true)
+}
+
+/* ---- chat ---- */
+
+async function postForJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(BASE + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw await toApiError(res)
+  return (await res.json()) as T
+}
+
+/** Messages of a vehicle's chat after message number `after` (0 = all the server keeps). */
+export function fetchChat(trip: string, after: number, signal?: AbortSignal): Promise<ChatFeed> {
+  return getJson(`/api/chat?${new URLSearchParams({ trip, after: String(after) })}`, signal)
+}
+
+/** Posts a message; rejects with ApiError 422 (`fields`) when Jev finds it or the name offensive. */
+export async function sendChatMessage(body: { trip: string; device: string; name: string; text: string }): Promise<ChatMessage> {
+  return (await postForJson<{ message: ChatMessage }>('/api/chat', body)).message
+}
+
+/** Has the server check a display name; resolves to the name as the server tidied it up. */
+export async function checkChatName(device: string, name: string): Promise<string> {
+  return (await postForJson<{ name: string }>('/api/chat/name', { device, name })).name
 }

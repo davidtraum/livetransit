@@ -10,6 +10,8 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 - **Filter:** Verkehrsmittel ein-/ausblenden (wird gespeichert)
 - **Verbindungen (zweiter Tab):** Start und Ziel eingeben wie in der Bahn-App, Verbindungen mit Echtzeit, Gleisen und
   Umstiegen; Züge, die schon unterwegs sind, öffnen mit einem Tipp die Live-Ansicht auf der Karte
+- **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
+  lehnt der Server ab (geprüft mit Jev von TypeSafe)
 
 ## Aufbau
 
@@ -43,6 +45,9 @@ entlang der echten Streckengeometrie). Es sind keine GPS-Positionen der Fahrzeug
 | `GET /api/stoptimes?id=…&kind=departures\|arrivals&cursor=…` | Nächste 40 Abfahrten bzw. Ankünfte; `cursor` blättert weiter | 30-s-Zeitfenster |
 | `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`); `cursor` blättert früher/später | 60 s, minutengenau |
 | `GET /api/health` | Serverzeit (die App korrigiert damit falsch gehende Geräteuhren) | – |
+| `GET /api/chat?trip=…&after=…` | Chat eines Fahrzeugs: Nachrichten nach Nummer `after` (höchstens die letzten 100) | – |
+| `POST /api/chat` | Nachricht senden (`trip`, `device`, `name`, `text`); 422 mit `fields`, wenn Name oder Text anstößig ist | – |
+| `POST /api/chat/name` | Anzeigenamen vorab prüfen lassen | – |
 
 **Wie das Caching funktioniert:** Fahrzeuge werden pro Slippy-Map-Kachel und 60-Sekunden-Zeitfenster abgefragt. Alle
 Clients, die im selben Fenster dieselbe Gegend ansehen, bekommen dieselbe Antwort. Zwei Stufen: In-Memory pro Isolate
@@ -57,6 +62,31 @@ So bewegen sich die Fahrzeuge flüssig, obwohl nur einmal pro Minute geladen wir
 HTTP 429. Der Worker ruft deshalb höchstens 3 Anfragen gleichzeitig ab, pausiert nach einem 429 (Dauer aus
 `Retry-After`, sonst 20 s), merkt sich Fehler 10 s lang und liefert währenddessen die letzte gute Kachel aus. Die
 App lädt höchstens 4 Kacheln parallel, Bildmitte zuerst, und hält bei `503 + Retry-After` komplett inne.
+
+### Chat an Bord
+
+Wer in ein Fahrzeug eingecheckt ist, kann mit den anderen Eingecheckten chatten: über das Sprechblasen-Symbol im Badge
+„Mein Zug“ oder den Button „Chat“ im Fahrzeug-Sheet.
+
+- **Name:** Beim ersten Öffnen fragt die App nach einem Anzeigenamen (2–24 Zeichen). Der Server prüft ihn, die App
+  speichert ihn mit Capacitor Preferences (im Browser landet das im localStorage). „Name ändern“ fragt neu.
+- **Moderation:** Jeder Name und jede Nachricht geht vor dem Speichern an **Jev**, das Entscheidungsmodell von
+  [TypeSafe](https://typesafe.ai) (`@typesafe-ai/sdk`, Modell `jev-latest`). Gefragt wird per Ja/Nein-Frage, ob der
+  Text anstößig ist (Beleidigung, Hetze, Sexuelles, Gewalt, Extremismus, derbe Ausdrücke). Ab einer Wahrscheinlichkeit
+  von 50 % wird abgelehnt (`REJECT_FROM` in `worker/src/moderation.ts`). Gibt es keine Antwort von Jev (kein API-Key,
+  Dienst nicht erreichbar), wird nichts gepostet.
+- **Speicher:** Ein Durable Object (`ChatRoom`) pro Fahrt hält die letzten 100 Nachrichten und löscht alles einen Tag
+  nach der letzten Nachricht. Pro Absender höchstens 8 Versuche pro Minute, mindestens 2 s Abstand.
+- **Privatsphäre:** Andere sehen statt der Geräte-ID nur ein Kürzel, das pro Fahrt anders ist.
+- **Abruf:** Bei offenem Chat holt die App alle 3 s neue Nachrichten, sonst alle 15 s (für den Zähler am Badge).
+- **Grenze:** Ob jemand wirklich an Bord ist, kann der Server nicht prüfen (auch die GPS-Positionen meldet die App
+  selbst). Den Chat zeigt nur die App erst nach dem Check-in an.
+
+Den TypeSafe-API-Key einmal als Secret beim Worker hinterlegen (lokal: `TYPESAFE_API_KEY=…` in `worker/.dev.vars`):
+
+```bash
+cd worker && npx wrangler secret put TYPESAFE_API_KEY
+```
 
 ### Sprachen (i18n)
 

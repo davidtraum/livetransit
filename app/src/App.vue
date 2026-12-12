@@ -12,7 +12,8 @@ import MyTripBadge from './components/MyTripBadge.vue'
 import NearbyVehicles from './components/NearbyVehicles.vue'
 import SearchBar from './components/SearchBar.vue'
 import Toast from './components/Toast.vue'
-import { resumeCheckin } from './composables/useCheckin'
+import { loadChat } from './composables/useChat'
+import { checkin, resumeCheckin } from './composables/useCheckin'
 import { startGpsFeed } from './composables/useGps'
 import { selectedStopId } from './composables/useStation'
 import { selectedId } from './composables/useTrip'
@@ -22,15 +23,16 @@ import { syncClock } from './lib/clock'
 
 const route = useRoute()
 const router = useRouter()
-const onMap = computed(() => route.name === 'home' || route.name === 'trip' || route.name === 'stop')
-const withSheet = computed(() => route.name === 'trip' || route.name === 'stop')
+const onMap = computed(() => route.name === 'home' || route.name === 'trip' || route.name === 'stop' || route.name === 'chat')
+const withSheet = computed(() => route.name === 'trip' || route.name === 'stop' || route.name === 'chat')
 
-// the URL is the source of truth for which vehicle or station is selected
+// the URL is the source of truth for which vehicle or station is selected;
+// the chat shows the vehicle you are checked in to
 watch(
-  () => [route.name, route.params.id] as const,
-  ([name, param]) => {
+  () => [route.name, route.params.id, checkin.value?.tripId] as const,
+  ([name, param, checkedIn]) => {
     const id = typeof param === 'string' && param ? param : null
-    selectedId.value = name === 'trip' ? id : null
+    selectedId.value = name === 'trip' ? id : name === 'chat' ? (checkedIn ?? null) : null
     selectedStopId.value = name === 'stop' ? id : null
   },
   { immediate: true },
@@ -43,6 +45,7 @@ let stopGpsFeed: (() => void) | null = null
 onMounted(async () => {
   resync()
   stopGpsFeed = startGpsFeed()
+  void loadChat()
   resumeCheckin()
   document.addEventListener('visibilitychange', onVisibility)
   if (!Capacitor.isNativePlatform()) return

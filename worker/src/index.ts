@@ -1,14 +1,18 @@
 import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_WINDOW_SECONDS, tileBounds } from '../../shared/tiles'
 import type { StopEventKind, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
+import { authorTag, parseAfter, parseChatPost, parseNameCheck, RateLimiter } from './chat'
+import type { PostResult } from './chatRoom'
 import { parseEnd, parseReport } from './checkins'
 import { searchOrigin, toPlaceMatches } from './geocode'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan } from './plan'
 import { buildTripDetails } from './trip'
+import { jevAsk, moderate, ModerationUnavailable } from './moderation'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
 import { loadTile } from './vehicles'
 
+export { ChatRoom } from './chatRoom'
 export { CheckinHub } from './checkinHub'
 
 const CORS: Record<string, string> = {
@@ -187,11 +191,11 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
 /* ---- GPS check-in ---- */
 
 const hub = (env: Env) => env.CHECKIN_HUB.get(env.CHECKIN_HUB.idFromName('global'))
-const MAX_BODY_BYTES = 2048
+const MAX_BODY_CHARS = 2048
 
-async function readJson(req: Request): Promise<unknown> {
+async function readJson(req: Request, maxChars = MAX_BODY_CHARS): Promise<unknown> {
   const text = await req.text()
-  if (text.length > MAX_BODY_BYTES) return null
+  if (text.length > maxChars) return null
   try {
     return JSON.parse(text)
   } catch {
@@ -228,6 +232,58 @@ async function handleGps(env: Env, ctx: ExecutionContext): Promise<Response> {
   return json(body, { maxAge: 2, source })
 }
 
+/* ---- chat among the people checked in on a vehicle ---- */
+
+const chatRoom = (env: Env, trip: string) => env.CHAT_ROOMS.get(env.CHAT_ROOMS.idFromName(trip))
+/** a message may be 300 characters, but sent with up to four times as many (spaces, emoji) */
+const MAX_CHAT_BODY_CHARS = 4096
+/** name checks per device; the real limit for messages sits in each chat */
+const nameChecks = new RateLimiter(1, 10, 60)
+
+function retryLater(status: number, message: string, seconds: number): Response {
+  const res = error(status, message)
+  res.headers.set('retry-after', String(seconds))
+  return res
+}
+
+/** GET /api/chat?trip=…&after=…: the messages of a vehicle's chat after message `after`. */
+async function handleChatFeed(url: URL, env: Env): Promise<Response> {
+  const trip = url.searchParams.get('trip')
+  if (!trip || trip.length > 300) return error(400, 'missing trip id')
+  const after = parseAfter(url.searchParams.get('after'))
+  if (after === null) return error(400, 'invalid after')
+  return json(JSON.stringify(await chatRoom(env, trip).feed(trip, after)))
+}
+
+/** POST /api/chat: posts a message, if Jev finds neither it nor the name offensive. */
+async function handleChatPost(req: Request, env: Env): Promise<Response> {
+  const post = parseChatPost(await readJson(req, MAX_CHAT_BODY_CHARS))
+  if (!post) return error(400, 'invalid message')
+  const author = await authorTag(post.trip, post.device)
+  const result: PostResult = await chatRoom(env, post.trip).post({ trip: post.trip, author, name: post.name, text: post.text })
+  if (result.ok) return json(JSON.stringify({ ok: true, message: result.message }))
+  if (result.reason === 'rejected') return json(JSON.stringify({ error: 'rejected', fields: result.fields }), { status: 422 })
+  if (result.reason === 'rate-limited') return retryLater(429, 'too many messages', result.retryAfter)
+  return retryLater(503, 'moderation unavailable', 10)
+}
+
+/** POST /api/chat/name: checks a display name with Jev before the app keeps it. */
+async function handleChatName(req: Request, env: Env): Promise<Response> {
+  const body = parseNameCheck(await readJson(req))
+  if (!body) return error(400, 'invalid name')
+  const wait = nameChecks.take(body.device, Date.now() / 1000)
+  if (wait > 0) return retryLater(429, 'too many attempts', wait)
+  try {
+    const rejected = await moderate(jevAsk(env.TYPESAFE_API_KEY), { name: body.name })
+    if (rejected.length) return json(JSON.stringify({ error: 'rejected', fields: rejected }), { status: 422 })
+    return json(JSON.stringify({ ok: true, name: body.name }))
+  } catch (e) {
+    if (!(e instanceof ModerationUnavailable)) throw e
+    console.error('chat moderation unavailable:', e.message, e.cause ?? '')
+    return retryLater(503, 'moderation unavailable', 10)
+  }
+}
+
 export default {
   async fetch(req, env, ctx): Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
@@ -238,6 +294,8 @@ export default {
       try {
         if (path === '/api/checkin') return await handleCheckin(req, env)
         if (path === '/api/checkin/end') return await handleCheckinEnd(req, env)
+        if (path === '/api/chat') return await handleChatPost(req, env)
+        if (path === '/api/chat/name') return await handleChatName(req, env)
       } catch (e) {
         console.error(e)
         return error(500, 'internal error')
@@ -261,6 +319,7 @@ export default {
       if (path === '/api/stoptimes') return await handleStopTimes(url, env, ctx)
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
       if (path === '/api/gps') return await handleGps(env, ctx)
+      if (path === '/api/chat') return await handleChatFeed(url, env)
 
       if (path.startsWith('/api/')) return error(404, 'not found')
       // anything else is the web app

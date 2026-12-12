@@ -13,14 +13,24 @@
     "run_worker_first": ["/api/*"]
   },
   // GPS check-in: one object holds the latest position of every checked-in device (memory only).
+  // Chat: one object per vehicle (trip id) keeps the last messages of the people checked in on it.
   "durable_objects": {
-    "bindings": [{ "name": "CHECKIN_HUB", "class_name": "CheckinHub" }]
+    "bindings": [
+      { "name": "CHECKIN_HUB", "class_name": "CheckinHub" },
+      { "name": "CHAT_ROOMS", "class_name": "ChatRoom" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CheckinHub"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["CheckinHub"] },
+    { "tag": "v2", "new_sqlite_classes": ["ChatRoom"] }
+  ],
   "vars": {
     // Public MOTIS instance with Europe-wide timetable + realtime data.
     "UPSTREAM_BASE": "https://api.transitous.org",
     // Transitous asks API users to identify themselves. Put a contact URL here before deploying.
     "USER_AGENT": "livetransit/0.1 (open-source live transit map)"
   }
+  // Secret (not in this file): TYPESAFE_API_KEY, for checking chat names and messages with Jev.
+  //   npx wrangler secret put TYPESAFE_API_KEY      (locally: TYPESAFE_API_KEY=… in worker/.dev.vars)
+  // Without it the chat turns every message down, the rest of the app works as before.
 }

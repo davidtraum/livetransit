@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import ChatSheet from './components/ChatSheet.vue'
 import StopSheet from './components/StopSheet.vue'
 import TripSheet from './components/TripSheet.vue'
 import PlannerView from './views/PlannerView.vue'
@@ -10,6 +11,7 @@ export const router = createRouter({
     { path: '/', name: 'home', component: { render: () => null } },
     { path: '/trip/:id', name: 'trip', component: TripSheet },
     { path: '/stop/:id', name: 'stop', component: StopSheet },
+    { path: '/chat', name: 'chat', component: ChatSheet },
     { path: '/verbindungen', name: 'planner', component: PlannerView },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

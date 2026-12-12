@@ -20,6 +20,8 @@ defineProps<{
     | 'checkin'
     | 'person'
     | 'trash'
+    | 'chat'
+    | 'send'
 }>()
 </script>
 
@@ -93,6 +95,14 @@ defineProps<{
     </template>
     <template v-else-if="name === 'trash'">
       <path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 13.5h10l1-13.5M10 10.5v6M14 10.5v6" />
+    </template>
+    <template v-else-if="name === 'chat'">
+      <path d="M6 4.5h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-4.5 3.5v-3.5H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3Z" />
+      <path d="M8 10h8M8 13.5h5" />
+    </template>
+    <template v-else-if="name === 'send'">
+      <path d="M21 3 3 10.2l7.2 3.6L13.8 21 21 3Z" fill="currentColor" fill-opacity="0.15" />
+      <path d="m21 3-10.8 10.8" />
     </template>
   </svg>
 </template>

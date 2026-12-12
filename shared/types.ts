@@ -269,3 +269,27 @@ export interface GpsFeed {
   generatedAt: number
   vehicles: GpsVehicle[]
 }
+
+/** A chat message among the people checked in on one vehicle. */
+export interface ChatMessage {
+  /** running number within the vehicle's chat, from 1 */
+  seq: number
+  /** the same for every message of one device in this chat, tells nothing else about it */
+  author: string
+  name: string
+  text: string
+  /** epoch seconds (server clock) */
+  time: number
+}
+
+/** GET /api/chat */
+export interface ChatFeed {
+  trip: string
+  /** oldest first, only those after the requested `after` */
+  messages: ChatMessage[]
+  /** seq of the newest message in the chat, 0 when there is none */
+  latest: number
+}
+
+/** Why the server turned a name or message down. */
+export type ChatField = 'name' | 'text'

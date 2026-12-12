@@ -3,6 +3,7 @@ import type { ModeGroup } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { chatUnread } from '@/composables/useChat'
 import { checkin, checkinState, checkinStateText, endCheckin } from '@/composables/useCheckin'
 import { serverNow } from '@/lib/clock'
 import Icon from './Icon.vue'
@@ -56,6 +57,10 @@ const elapsed = computed(() => {
 function open() {
   if (shown.value) void router.push({ name: 'trip', params: { id: shown.value.tripId } })
 }
+
+const chatLabel = computed(() =>
+  chatUnread.value ? `${t('chat.openTitle')} (${t('chat.unread', chatUnread.value)})` : t('chat.openTitle'),
+)
 </script>
 
 <template>
@@ -70,6 +75,17 @@ function open() {
         <Icon name="clock" />
         {{ elapsed }}
       </span>
+    </button>
+    <button
+      v-if="route.name !== 'chat'"
+      class="chat"
+      type="button"
+      :aria-label="chatLabel"
+      :title="t('chat.openTitle')"
+      @click="router.push({ name: 'chat' })"
+    >
+      <Icon name="chat" />
+      <span v-if="chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
     </button>
     <button class="end" type="button" :aria-label="t('trip.checkOut')" :title="t('trip.checkOut')" @click="endCheckin('user')">
       <Icon name="close" />
@@ -187,6 +203,40 @@ function open() {
     transform: scale(1.4);
     opacity: 0;
   }
+}
+
+.chat {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-left: 2px solid var(--line);
+  background: none;
+  color: var(--blue-dark);
+}
+
+.chat svg {
+  width: 20px;
+  height: 20px;
+}
+
+.unread {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 2px solid var(--surface);
+  background: var(--red);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
 }
 
 .end {
