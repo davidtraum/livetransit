@@ -297,6 +297,8 @@ export interface VehicleFeatureProps {
   line: string
   icon: string
   prio: number
+  /** placed by the GPS of people checked in on board */
+  live: boolean
 }
 
 /** Current positions as GeoJSON, limited to the (padded) viewport. */
@@ -314,26 +316,27 @@ export function vehicleFeatures(
 
   const features: GeoJSON.Feature<GeoJSON.Point, VehicleFeatureProps>[] = []
   let inView = 0
-  const add = (id: string, mode: ModeGroup, line: string, pos: [number, number]) => {
+  const add = (id: string, mode: ModeGroup, line: string, pos: [number, number], live: boolean) => {
     const [lon, lat] = pos
     if (lon < west || lon > east || lat < south || lat > north) return
     if (bounds.contains(pos)) inView++
     features.push({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: pos },
-      properties: { id, mode, line, icon: pillImageId(mode, line), prio: MODE_PRIORITY[mode] },
+      properties: { id, mode, line, icon: pillImageId(mode, line), prio: MODE_PRIORITY[mode], live },
     })
   }
   for (const v of vehicles.values()) {
     if (v.id === excludeId || !isModeShown(v.mode)) continue
-    const p = currentPosition(v, now)
-    if (p) add(v.id, v.mode, v.line, p.pos)
+    const gps = gpsPosition(v.id, v.segments, now)
+    const p = gps ?? positionAt(v.segments, now)
+    if (p) add(v.id, v.mode, v.line, p.pos, !!gps)
   }
   // shared GPS of vehicles the timetable data has lost (e.g. running late past its last known stop)
   for (const g of gpsVehicles()) {
     if (g.trip === excludeId || vehicles.has(g.trip) || !isModeShown(g.mode)) continue
     const p = gpsPosition(g.trip, NO_ROUTE, now)
-    if (p) add(g.trip, g.mode, g.line, p.pos)
+    if (p) add(g.trip, g.mode, g.line, p.pos, true)
   }
   visibleCount.value = inView + (excludeId && (vehicles.has(excludeId) || gpsPosition(excludeId, NO_ROUTE, now)) ? 1 : 0)
   return { type: 'FeatureCollection', features }

@@ -11,7 +11,15 @@ import { mapInstance, overlayInset, searchPin } from '@/composables/useMap'
 import { selectedStopId, stopInfo } from '@/composables/useStation'
 import { getStop, startStopLoading } from '@/composables/useStops'
 import { toast } from '@/composables/useToast'
-import { following, selectedId, selectedPosition, trip, tripProgress, tripSegments } from '@/composables/useTrip'
+import {
+  following,
+  selectedGps,
+  selectedId,
+  selectedPosition,
+  trip,
+  tripProgress,
+  tripSegments,
+} from '@/composables/useTrip'
 import { getVehicle, hiddenModes, startVehicleLoading, vehicleFeatures } from '@/composables/useVehicles'
 import { BASE_STYLE_URL, brightenBaseStyle, LABEL_FONT } from '@/lib/mapStyle'
 import { drawPill, parsePillImageId, pillImageId } from '@/lib/pills'
@@ -36,6 +44,9 @@ let routeTimer: ReturnType<typeof setInterval> | undefined
 let forceVehicleRender = true
 let lastVehicleRender = 0
 let selectedShown = false
+/** vehicles with shared GPS in the last render: only then the live rings need animating */
+let liveShown = 0
+let lastLivePulse = 0
 let focusPending = false
 let followEaseUntil = 0
 let tripSelectedAt = 0
@@ -49,6 +60,9 @@ const REFOCUS_MS = 3000
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const INK = '#4b4b4b'
+const LIVE = '#58cc02'
+/** one live pulse, in ms */
+const LIVE_PERIOD = 2000
 
 const VEHICLE_LAYERS = ['vehicle-dot', 'vehicle-pill', 'selected-pill']
 const STOP_LAYERS = ['stops-rail', 'stops-local', 'stop-labels-rail', 'stop-labels-local', 'selected-stop']
@@ -71,6 +85,13 @@ function readView(): { center: [number, number]; zoom: number } {
   }
   return DEFAULT_VIEW
 }
+
+/** Radius of the live ring: hugs a dot when zoomed out, peeks out behind a badge when zoomed in. */
+function liveRadius(scale: number): ExpressionSpecification {
+  return ['interpolate', ['linear'], ['zoom'], 5, 6 * scale, 9, 8 * scale, PILL_ZOOM - 0.01, 11 * scale, PILL_ZOOM, 17 * scale, 16, 20 * scale]
+}
+
+const LIVE_FILTER = ['==', ['get', 'live'], true] as unknown as ExpressionSpecification
 
 function addLayers(m: MapLibreMap) {
   for (const id of ['stops', 'selected-stop', 'route', 'route-stops', 'vehicles', 'search-pin', 'me', 'selected']) {
@@ -223,6 +244,28 @@ function addLayers(m: MapLibreMap) {
     paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2.5 },
   })
 
+  // --- vehicles with GPS from people on board: a pulsing live ring behind them ---
+  m.addLayer({
+    id: 'vehicle-live-pulse',
+    type: 'circle',
+    source: 'vehicles',
+    filter: LIVE_FILTER,
+    paint: { 'circle-radius': liveRadius(1), 'circle-color': LIVE, 'circle-opacity': 0 },
+  })
+  m.addLayer({
+    id: 'vehicle-live',
+    type: 'circle',
+    source: 'vehicles',
+    filter: LIVE_FILTER,
+    paint: {
+      'circle-radius': liveRadius(1),
+      'circle-color': LIVE,
+      'circle-opacity': 0.3,
+      'circle-stroke-color': LIVE,
+      'circle-stroke-width': 2,
+    },
+  })
+
   // --- vehicles: chunky dots when zoomed out ---
   m.addLayer({
     id: 'vehicle-edge',
@@ -320,6 +363,19 @@ function addLayers(m: MapLibreMap) {
 
   // --- selected vehicle on top of everything ---
   m.addLayer({
+    id: 'selected-live',
+    type: 'circle',
+    source: 'selected',
+    filter: LIVE_FILTER,
+    paint: {
+      'circle-radius': 22,
+      'circle-color': LIVE,
+      'circle-opacity': 0.3,
+      'circle-stroke-color': LIVE,
+      'circle-stroke-width': 2,
+    },
+  })
+  m.addLayer({
     id: 'selected-pulse',
     type: 'circle',
     source: 'selected',
@@ -349,7 +405,20 @@ function renderVehicles(ts: number) {
   if (!forceVehicleRender && ts - lastVehicleRender < interval) return
   forceVehicleRender = false
   lastVehicleRender = ts
-  void source('vehicles')?.setData(vehicleFeatures(map.getBounds(), selectedId.value))
+  const data = vehicleFeatures(map.getBounds(), selectedId.value)
+  const live = data.features.reduce((n, f) => n + (f.properties.live ? 1 : 0), 0)
+  if (!live && liveShown) map.setPaintProperty('vehicle-live-pulse', 'circle-opacity', 0)
+  liveShown = live
+  void source('vehicles')?.setData(data)
+}
+
+/** Lets the live rings pulse outwards; costs a repaint, so only while there are any. */
+function renderLivePulse(ts: number) {
+  if (!map || !liveShown || ts - lastLivePulse < 50) return
+  lastLivePulse = ts
+  const t = (ts % LIVE_PERIOD) / LIVE_PERIOD
+  map.setPaintProperty('vehicle-live-pulse', 'circle-radius', liveRadius(1 + t * 0.9))
+  map.setPaintProperty('vehicle-live-pulse', 'circle-opacity', 0.45 * (1 - t))
 }
 
 function renderSelected(ts: number) {
@@ -371,6 +440,7 @@ function renderSelected(ts: number) {
       icon: pillImageId(info.mode, info.line, 'lg'),
       color: MODE_STYLE[info.mode].color,
       pulse: (ts % 1800) / 1800,
+      live: !!selectedGps(),
     },
   })
 
@@ -389,6 +459,7 @@ function loop(ts: number) {
   raf = requestAnimationFrame(loop)
   if (!map || document.hidden) return
   renderVehicles(ts)
+  renderLivePulse(ts)
   renderSelected(ts)
   if (stopFocusPending) focusSelectedStop()
 }
