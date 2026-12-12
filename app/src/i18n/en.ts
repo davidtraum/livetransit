@@ -112,7 +112,7 @@ const en: Messages = {
     arrivalsFailed: 'Arrivals could not be loaded.',
   },
   nearby: {
-    button: 'Check in here',
+    button: 'Check in now',
     locating: 'Finding your location …',
     denied: 'This does not work without your location. Allow access to your location and try again.',
     hint: 'Already on board? Pick your vehicle and check in.',

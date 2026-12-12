@@ -115,7 +115,7 @@ const de = {
     arrivalsFailed: 'Ankünfte konnten nicht geladen werden.',
   },
   nearby: {
-    button: 'Hier Einchecken',
+    button: 'Jetzt einchecken',
     locating: 'Suche deinen Standort …',
     denied: 'Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.',
     hint: 'Sitzt du schon drin? Wähl dein Fahrzeug und check ein.',
