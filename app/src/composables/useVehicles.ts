@@ -1,0 +1,313 @@
+import { positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
+import { MODE_PRIORITY } from '@shared/modes'
+import { currentBucket, dataZoomFor, lonLatToTile, MODES_AT_DATA_ZOOM, TILE_BUCKET_SECONDS } from '@shared/tiles'
+import type { ModeGroup, VehicleTile } from '@shared/types'
+import type { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl'
+import { reactive, ref, watch } from 'vue'
+import { ApiError, fetchTile } from '@/lib/api'
+import { serverNow } from '@/lib/clock'
+import { pillImageId } from '@/lib/pills'
+
+export interface LiveVehicle {
+  id: string
+  line: string
+  mode: ModeGroup
+  color: string | null
+  delay: number | null
+  segments: PreparedSegment[]
+  /** window start of the newest tile data we have for it */
+  windowStart: number
+}
+
+interface TileState {
+  key: string
+  z: number
+  x: number
+  y: number
+  /** bucket of the last successful load, 0 = never */
+  bucket: number
+  controller: AbortController | null
+  failures: number
+  retryAt: number
+}
+
+/** Hard cap on tiles per viewport; far-away ones are skipped on huge screens. */
+const MAX_TILES = 24
+/** Tiles loading at the same time. Keeps bursts (e.g. at every new time bucket) small. */
+const MAX_PARALLEL = 4
+/** Set when the server says the data source is busy: no tile requests until then. */
+let pausedUntil = 0
+/** Drop vehicles whose data was not refreshed for this long (left the viewport). */
+const STALE_AFTER = TILE_BUCKET_SECONDS * 4
+
+// Plain (non-reactive) maps: they change many times per second.
+const vehicles = new Map<string, LiveVehicle>()
+const tiles = new Map<string, TileState>()
+
+export const visibleCount = ref(0)
+export const loadingCount = ref(0)
+export const loadError = ref(false)
+/** The data source is rate limiting us; vehicles keep moving on the data we have. */
+export const serverBusy = ref(false)
+export const currentDataZoom = ref<number | null>(null)
+
+const FILTER_KEY = 'livetransit.hiddenModes'
+export const hiddenModes = reactive(new Set<ModeGroup>(readHiddenModes()))
+watch(hiddenModes, () => localStorage.setItem(FILTER_KEY, JSON.stringify([...hiddenModes])))
+
+function readHiddenModes(): ModeGroup[] {
+  try {
+    return JSON.parse(localStorage.getItem(FILTER_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+
+export function getVehicle(id: string): LiveVehicle | undefined {
+  return vehicles.get(id)
+}
+
+/** Tiles covering the viewport (+ a margin), nearest to the center first. */
+function wantedTiles(map: MapLibreMap): { key: string; z: number; x: number; y: number }[] {
+  const z = dataZoomFor(map.getZoom())
+  currentDataZoom.value = z
+  if (z === null) return []
+  const b = map.getBounds()
+  const padLon = (b.getEast() - b.getWest()) * 0.15
+  const padLat = (b.getNorth() - b.getSouth()) * 0.15
+  const tl = lonLatToTile(b.getWest() - padLon, b.getNorth() + padLat, z)
+  const br = lonLatToTile(b.getEast() + padLon, b.getSouth() - padLat, z)
+  const c = map.getCenter()
+  const center = lonLatToTile(c.lng, c.lat, z)
+
+  const out: { key: string; z: number; x: number; y: number; d: number }[] = []
+  for (let x = tl.x; x <= br.x; x++) {
+    for (let y = tl.y; y <= br.y; y++) {
+      out.push({ key: `${z}/${x}/${y}`, z, x, y, d: (x - center.x) ** 2 + (y - center.y) ** 2 })
+    }
+  }
+  out.sort((a, b2) => a.d - b2.d)
+  return out.slice(0, MAX_TILES)
+}
+
+function ingest(tile: VehicleTile) {
+  for (const v of tile.vehicles) {
+    const existing = vehicles.get(v.id)
+    if (existing && existing.windowStart > tile.windowStart) continue
+    const segments = v.segments.map((s) => prepareSegment(s, tile.precision))
+    if (existing && existing.windowStart === tile.windowStart) {
+      // same time window from a neighbouring tile: add the hops we did not have yet
+      for (const s of segments) {
+        if (!existing.segments.some((e) => e.dep === s.dep && e.arr === s.arr)) existing.segments.push(s)
+      }
+      existing.segments.sort((a, b) => a.dep - b.dep)
+      if (v.delay !== null) existing.delay = v.delay
+      continue
+    }
+    vehicles.set(v.id, {
+      id: v.id,
+      line: v.line,
+      mode: v.mode,
+      color: v.color,
+      delay: v.delay,
+      segments,
+      windowStart: tile.windowStart,
+    })
+  }
+}
+
+async function loadTile(st: TileState) {
+  st.controller = new AbortController()
+  loadingCount.value++
+  try {
+    const tile = await fetchTile(st.z, st.x, st.y, st.controller.signal)
+    st.bucket = tile.windowStart
+    st.failures = 0
+    loadError.value = false
+    serverBusy.value = false
+    // an older window means the server fell back to its last good tile: ask again later, not every tick
+    if (tile.windowStart < currentBucket(serverNow())) st.retryAt = Date.now() + 10_000
+    ingest(tile)
+    onDataChanged?.()
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return
+    if (e instanceof ApiError && (e.status === 503 || e.status === 429)) {
+      // busy upstream: everybody waits, not just this tile
+      pausedUntil = Date.now() + (e.retryAfter ?? 20) * 1000
+      serverBusy.value = true
+      return
+    }
+    st.failures++
+    // back off: 2s, 4s, 8s ... max 30s
+    st.retryAt = Date.now() + Math.min(30_000, 1000 * 2 ** st.failures)
+    loadError.value = true
+  } finally {
+    st.controller = null
+    loadingCount.value--
+    // start the next waiting tile right away
+    scheduleTick?.()
+  }
+}
+
+let scheduleTick: (() => void) | null = null
+
+let onDataChanged: (() => void) | null = null
+
+/** Keeps the tiles of the current viewport loaded and fresh. Returns a stop function. */
+export function startVehicleLoading(map: MapLibreMap, onChange: () => void): () => void {
+  onDataChanged = onChange
+
+  const tick = () => {
+    const wanted = wantedTiles(map)
+    const keys = new Set(wanted.map((t) => t.key))
+    for (const [key, st] of tiles) {
+      if (!keys.has(key)) {
+        st.controller?.abort()
+        tiles.delete(key)
+      }
+    }
+    const bucket = currentBucket(serverNow())
+    let inFlight = [...tiles.values()].filter((st) => st.controller).length
+    const paused = Date.now() < pausedUntil
+    // `wanted` is sorted center-first, so the middle of the screen fills in first
+    for (const t of wanted) {
+      let st = tiles.get(t.key)
+      if (!st) {
+        st = { ...t, bucket: 0, controller: null, failures: 0, retryAt: 0 }
+        tiles.set(t.key, st)
+      }
+      if (paused || inFlight >= MAX_PARALLEL) continue
+      if (st.controller || st.bucket >= bucket || Date.now() < st.retryAt) continue
+      inFlight++
+      void loadTile(st)
+    }
+    collectGarbage()
+  }
+  let pending = false
+  scheduleTick = () => {
+    if (pending) return
+    pending = true
+    queueMicrotask(() => {
+      pending = false
+      tick()
+    })
+  }
+
+  let debounce: ReturnType<typeof setTimeout> | undefined
+  const onMove = () => {
+    clearTimeout(debounce)
+    debounce = setTimeout(tick, 150)
+  }
+  map.on('moveend', onMove)
+  const interval = setInterval(tick, 2500)
+  const onVisible = () => document.visibilityState === 'visible' && tick()
+  document.addEventListener('visibilitychange', onVisible)
+  tick()
+
+  return () => {
+    map.off('moveend', onMove)
+    clearInterval(interval)
+    clearTimeout(debounce)
+    document.removeEventListener('visibilitychange', onVisible)
+    scheduleTick = null
+    for (const st of tiles.values()) st.controller?.abort()
+    tiles.clear()
+  }
+}
+
+function collectGarbage() {
+  const now = serverNow()
+  for (const [id, v] of vehicles) {
+    if (now - v.windowStart > STALE_AFTER || positionAt(v.segments, now) === null) vehicles.delete(id)
+  }
+}
+
+export function isModeShown(mode: ModeGroup): boolean {
+  const z = currentDataZoom.value
+  if (z === null || hiddenModes.has(mode)) return false
+  return MODES_AT_DATA_ZOOM[z]?.has(mode) ?? false
+}
+
+export interface VehicleFeatureProps {
+  id: string
+  mode: ModeGroup
+  line: string
+  icon: string
+  prio: number
+}
+
+/** Current positions as GeoJSON, limited to the (padded) viewport. */
+export function vehicleFeatures(
+  bounds: LngLatBounds,
+  excludeId: string | null,
+): GeoJSON.FeatureCollection<GeoJSON.Point, VehicleFeatureProps> {
+  const now = serverNow()
+  const padLon = (bounds.getEast() - bounds.getWest()) * 0.5
+  const padLat = (bounds.getNorth() - bounds.getSouth()) * 0.5
+  const west = bounds.getWest() - padLon
+  const east = bounds.getEast() + padLon
+  const south = bounds.getSouth() - padLat
+  const north = bounds.getNorth() + padLat
+
+  const features: GeoJSON.Feature<GeoJSON.Point, VehicleFeatureProps>[] = []
+  let inView = 0
+  for (const v of vehicles.values()) {
+    if (v.id === excludeId || !isModeShown(v.mode)) continue
+    const p = positionAt(v.segments, now)
+    if (!p) continue
+    const [lon, lat] = p.pos
+    if (lon < west || lon > east || lat < south || lat > north) continue
+    if (bounds.contains(p.pos)) inView++
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: p.pos },
+      properties: {
+        id: v.id,
+        mode: v.mode,
+        line: v.line,
+        icon: pillImageId(v.mode, v.line),
+        prio: MODE_PRIORITY[v.mode],
+      },
+    })
+  }
+  visibleCount.value = inView + (excludeId && vehicles.has(excludeId) ? 1 : 0)
+  return { type: 'FeatureCollection', features }
+}
+
+export function vehiclePosition(id: string): VehiclePosition | null {
+  const v = vehicles.get(id)
+  return v ? positionAt(v.segments, serverNow()) : null
+}
+
+export interface VehicleSearchHit {
+  vehicle: LiveVehicle
+  nextStop: string | null
+  distance: number
+}
+
+const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, '')
+
+/** Finds loaded vehicles by line name, closest to `near` first. */
+export function searchVehicles(query: string, near: { lat: number; lon: number }, limit = 5): VehicleSearchHit[] {
+  const q = normalize(query)
+  if (!q) return []
+  const now = serverNow()
+  const hits: (VehicleSearchHit & { score: number })[] = []
+  for (const v of vehicles.values()) {
+    const line = normalize(v.line)
+    if (!line.startsWith(q)) continue
+    const p = positionAt(v.segments, now)
+    if (!p) continue
+    const dx = (p.pos[0] - near.lon) * Math.cos((near.lat * Math.PI) / 180)
+    const dy = p.pos[1] - near.lat
+    const distance = Math.sqrt(dx * dx + dy * dy) * 111_195
+    hits.push({
+      vehicle: v,
+      nextStop: v.segments[p.segment]?.to ?? null,
+      distance,
+      score: (line === q ? 0 : 1e7) + distance,
+    })
+  }
+  hits.sort((a, b) => a.score - b.score)
+  return hits.slice(0, limit)
+}

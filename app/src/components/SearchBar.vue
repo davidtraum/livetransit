@@ -1,0 +1,341 @@
+<script setup lang="ts">
+import type { PlaceMatch } from '@shared/types'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { flyTo, mapCenter, searchPin } from '@/composables/useMap'
+import { following } from '@/composables/useTrip'
+import { searchVehicles, type VehicleSearchHit } from '@/composables/useVehicles'
+import { geocode } from '@/lib/api'
+import { MODE_STYLE } from '@/lib/theme'
+import Icon from './Icon.vue'
+import LineBadge from './LineBadge.vue'
+
+const router = useRouter()
+const input = ref<HTMLInputElement>()
+const query = ref('')
+const focused = ref(false)
+const places = ref<PlaceMatch[]>([])
+const vehicleHits = ref<VehicleSearchHit[]>([])
+const loading = ref(false)
+const searched = ref('')
+
+let debounce: ReturnType<typeof setTimeout> | undefined
+let controller: AbortController | null = null
+
+const open = computed(() => focused.value && query.value.trim().length > 0)
+const empty = computed(
+  () =>
+    !loading.value &&
+    searched.value === query.value.trim() &&
+    query.value.trim().length >= 2 &&
+    places.value.length === 0 &&
+    vehicleHits.value.length === 0,
+)
+
+watch(query, (raw) => {
+  const q = raw.trim()
+  clearTimeout(debounce)
+  controller?.abort()
+  vehicleHits.value = q ? searchVehicles(q, mapCenter()) : []
+  if (q.length < 2) {
+    places.value = []
+    loading.value = false
+    return
+  }
+  loading.value = true
+  debounce = setTimeout(async () => {
+    controller = new AbortController()
+    try {
+      places.value = await geocode(q, mapCenter(), controller.signal)
+      searched.value = q
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') places.value = []
+    } finally {
+      if (query.value.trim() === q) loading.value = false
+    }
+  }, 250)
+})
+
+function close() {
+  focused.value = false
+  input.value?.blur()
+}
+
+function clear() {
+  query.value = ''
+  searchPin.value = null
+  input.value?.focus()
+}
+
+function pickPlace(p: PlaceMatch) {
+  query.value = p.name
+  close()
+  searchPin.value = { lon: p.lon, lat: p.lat, name: p.name }
+  if (router.currentRoute.value.name !== 'home') void router.push({ name: 'home' })
+  flyTo(p.lon, p.lat, p.type === 'STOP' ? 15.5 : 14)
+}
+
+function pickVehicle(hit: VehicleSearchHit) {
+  query.value = ''
+  close()
+  searchPin.value = null
+  void router.push({ name: 'trip', params: { id: hit.vehicle.id } })
+  following.value = true
+}
+
+function pickFirst() {
+  if (vehicleHits.value[0]) pickVehicle(vehicleHits.value[0])
+  else if (places.value[0]) pickPlace(places.value[0])
+}
+
+function onBlur() {
+  // let clicks on results land before the list disappears
+  setTimeout(() => (focused.value = false), 150)
+}
+
+const distanceLabel = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`)
+
+onBeforeUnmount(() => {
+  clearTimeout(debounce)
+  controller?.abort()
+})
+</script>
+
+<template>
+  <div class="search" :class="{ open }">
+    <label class="field">
+      <Icon name="search" class="lead" />
+      <input
+        ref="input"
+        v-model="query"
+        type="search"
+        placeholder="Haltestelle, Ort oder Linie"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="search"
+        aria-label="Suche"
+        @focus="focused = true"
+        @blur="onBlur"
+        @keydown.esc="close"
+        @keydown.enter.prevent="pickFirst"
+      />
+      <Icon v-if="loading" name="spinner" class="trail" />
+      <button v-else-if="query" class="clear" type="button" aria-label="Suche leeren" @mousedown.prevent @click="clear">
+        <Icon name="close" />
+      </button>
+    </label>
+
+    <div v-if="open && (vehicleHits.length || places.length || empty)" class="results">
+      <section v-if="vehicleHits.length">
+        <h3>Gerade unterwegs</h3>
+        <button v-for="hit in vehicleHits" :key="hit.vehicle.id" class="row" type="button" @click="pickVehicle(hit)">
+          <LineBadge :mode="hit.vehicle.mode" :line="hit.vehicle.line" size="sm" />
+          <span class="row-text">
+            <span class="row-title">{{ hit.nextStop ?? MODE_STYLE[hit.vehicle.mode].label }}</span>
+            <span class="row-sub">
+              {{ hit.nextStop ? 'nächster Halt · ' : '' }}{{ distanceLabel(hit.distance) }} entfernt
+            </span>
+          </span>
+          <Icon name="chevron" class="chev" />
+        </button>
+      </section>
+
+      <section v-if="places.length">
+        <h3>Orte</h3>
+        <button v-for="p in places" :key="p.id" class="row" type="button" @click="pickPlace(p)">
+          <span class="place-icon" :class="{ stop: p.type === 'STOP' }">
+            <Icon :name="p.type === 'STOP' ? 'stop' : 'pin'" />
+          </span>
+          <span class="row-text">
+            <span class="row-title">{{ p.name }}</span>
+            <span class="row-sub">
+              <span v-for="m in p.modes.slice(0, 5)" :key="m" class="mode-dot" :style="{ background: MODE_STYLE[m].color }" :title="MODE_STYLE[m].label" />
+              {{ p.area ?? '' }}
+            </span>
+          </span>
+        </button>
+      </section>
+
+      <p v-if="empty" class="empty">Nichts gefunden. Versuch es mit einem anderen Namen.</p>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.search {
+  position: relative;
+  width: 100%;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 8px 0 16px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  transition: border-color 120ms ease;
+}
+
+.search.open .field,
+.field:focus-within {
+  border-color: var(--blue);
+}
+
+.lead,
+.trail {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.trail {
+  margin-right: 8px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+input::placeholder {
+  color: var(--ink-mute);
+}
+
+input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+}
+
+.clear svg {
+  width: 18px;
+  height: 18px;
+}
+
+.results {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  animation: pop-in 140ms ease-out;
+}
+
+h3 {
+  margin: 8px 10px 4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  text-align: left;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--surface-soft);
+  outline: none;
+}
+
+.row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.row-title {
+  font-weight: 800;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.mode-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.place-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+}
+
+.place-icon.stop {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+.place-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.chev {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-mute);
+}
+
+.empty {
+  margin: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+</style>

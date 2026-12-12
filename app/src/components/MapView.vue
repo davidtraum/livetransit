@@ -1,0 +1,461 @@
+<script setup lang="ts">
+import 'maplibre-gl/dist/maplibre-gl.css'
+import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
+import { Map as MapLibreMap, setWorkerUrl, type GeoJSONSource, type MapMouseEvent, type PointLike } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { ALL_MODE_GROUPS } from '@shared/modes'
+import { userPosition } from '@/composables/useGeolocation'
+import { mapInstance, overlayInset, searchPin } from '@/composables/useMap'
+import { toast } from '@/composables/useToast'
+import { following, selectedId, selectedPosition, trip, tripProgress, tripSegments } from '@/composables/useTrip'
+import { getVehicle, hiddenModes, startVehicleLoading, vehicleFeatures } from '@/composables/useVehicles'
+import { BASE_STYLE_URL, brightenBaseStyle, LABEL_FONT } from '@/lib/mapStyle'
+import { drawPill, parsePillImageId, pillImageId } from '@/lib/pills'
+import { MODE_STYLE } from '@/lib/theme'
+
+setWorkerUrl(workerUrl)
+
+/** From this zoom on vehicles are drawn as line badges instead of dots. */
+const PILL_ZOOM = 12.5
+const VIEW_KEY = 'livetransit.view'
+const DEFAULT_VIEW = { center: [10.45, 51.16] as [number, number], zoom: 5.8 }
+const TOP_INSET = 84 // search bar
+
+const router = useRouter()
+const container = ref<HTMLDivElement>()
+
+let map: MapLibreMap | null = null
+let raf = 0
+let stopLoading: (() => void) | null = null
+let routeTimer: ReturnType<typeof setInterval> | undefined
+let forceVehicleRender = true
+let lastVehicleRender = 0
+let selectedShown = false
+let focusPending = false
+let followEaseUntil = 0
+
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+
+const byMode = (pick: (m: (typeof MODE_STYLE)['bus']) => string) =>
+  ['match', ['get', 'mode'], ...ALL_MODE_GROUPS.flatMap((m) => [m, pick(MODE_STYLE[m])]), '#999999'] as unknown as ExpressionSpecification
+
+function source(id: string): GeoJSONSource | undefined {
+  return map?.getSource(id) as GeoJSONSource | undefined
+}
+
+function readView(): { center: [number, number]; zoom: number } {
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null')
+    if (v && Array.isArray(v.center) && typeof v.zoom === 'number') return v
+  } catch {
+    /* corrupt entry */
+  }
+  return DEFAULT_VIEW
+}
+
+function addLayers(m: MapLibreMap) {
+  for (const id of ['route', 'route-stops', 'vehicles', 'search-pin', 'me', 'selected']) {
+    m.addSource(id, { type: 'geojson', data: EMPTY })
+  }
+
+  // --- route of the selected vehicle ---
+  m.addLayer({
+    id: 'route-casing',
+    type: 'line',
+    source: 'route',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 5, 14, 12] },
+  })
+  m.addLayer({
+    id: 'route-line',
+    type: 'line',
+    source: 'route',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': ['case', ['get', 'past'], '#d4d4d4', ['get', 'color']],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.5, 14, 6.5],
+    },
+  })
+  m.addLayer({
+    id: 'route-stops',
+    type: 'circle',
+    source: 'route-stops',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 5.5],
+      'circle-color': '#ffffff',
+      'circle-stroke-color': ['case', ['get', 'past'], '#c4c4c4', ['get', 'color']],
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 14, 3],
+    },
+  })
+  m.addLayer({
+    id: 'route-stop-labels',
+    type: 'symbol',
+    source: 'route-stops',
+    minzoom: 11,
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': LABEL_FONT,
+      'text-size': 12,
+      'text-anchor': 'left',
+      'text-offset': [0.9, 0],
+      'text-optional': true,
+      'text-max-width': 12,
+    },
+    paint: {
+      'text-color': ['case', ['get', 'past'], '#afafaf', '#4b4b4b'],
+      'text-halo-color': '#ffffff',
+      'text-halo-width': 2,
+    },
+  })
+
+  // --- vehicles: chunky dots when zoomed out ---
+  m.addLayer({
+    id: 'vehicle-edge',
+    type: 'circle',
+    source: 'vehicles',
+    maxzoom: PILL_ZOOM,
+    layout: { 'circle-sort-key': ['get', 'prio'] },
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3.6, 9, 5.2, 12.5, 7.5],
+      'circle-color': byMode((s) => s.dark),
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5, 1, 10, 2],
+      'circle-stroke-color': '#ffffff',
+    },
+  })
+  m.addLayer({
+    id: 'vehicle-dot',
+    type: 'circle',
+    source: 'vehicles',
+    maxzoom: PILL_ZOOM,
+    layout: { 'circle-sort-key': ['get', 'prio'] },
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2.6, 9, 4.1, 12.5, 6.3],
+      'circle-color': byMode((s) => s.color),
+      'circle-translate': [0, -1],
+    },
+  })
+  // --- vehicles: line badges when zoomed in ---
+  m.addLayer({
+    id: 'vehicle-pill',
+    type: 'symbol',
+    source: 'vehicles',
+    minzoom: PILL_ZOOM,
+    layout: {
+      'icon-image': ['get', 'icon'],
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+      'symbol-sort-key': ['get', 'prio'],
+      'icon-size': ['interpolate', ['linear'], ['zoom'], PILL_ZOOM, 0.82, 16, 1],
+    },
+  })
+
+  // --- search result pin ---
+  m.addLayer({
+    id: 'search-pin',
+    type: 'circle',
+    source: 'search-pin',
+    paint: {
+      'circle-radius': 9,
+      'circle-color': '#4b4b4b',
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 3,
+    },
+  })
+  m.addLayer({
+    id: 'search-pin-label',
+    type: 'symbol',
+    source: 'search-pin',
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': LABEL_FONT,
+      'text-size': 13,
+      'text-anchor': 'top',
+      'text-offset': [0, 1.1],
+      'text-max-width': 14,
+    },
+    paint: { 'text-color': '#4b4b4b', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+  })
+
+  // --- own position ---
+  m.addLayer({
+    id: 'me-accuracy',
+    type: 'circle',
+    source: 'me',
+    paint: {
+      'circle-radius': 0,
+      'circle-color': '#1cb0f6',
+      'circle-opacity': 0.12,
+      'circle-stroke-color': '#1cb0f6',
+      'circle-stroke-opacity': 0.35,
+      'circle-stroke-width': 1,
+      'circle-pitch-alignment': 'map',
+    },
+  })
+  m.addLayer({
+    id: 'me-dot',
+    type: 'circle',
+    source: 'me',
+    paint: {
+      'circle-radius': 8,
+      'circle-color': '#1cb0f6',
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 3,
+    },
+  })
+
+  // --- selected vehicle on top of everything ---
+  m.addLayer({
+    id: 'selected-pulse',
+    type: 'circle',
+    source: 'selected',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['get', 'pulse'], 0, 14, 1, 38],
+      'circle-color': ['get', 'color'],
+      'circle-opacity': ['interpolate', ['linear'], ['get', 'pulse'], 0, 0.4, 1, 0],
+    },
+  })
+  m.addLayer({
+    id: 'selected-pill',
+    type: 'symbol',
+    source: 'selected',
+    layout: {
+      'icon-image': ['get', 'icon'],
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+  })
+}
+
+function renderVehicles(ts: number) {
+  if (!map) return
+  const zoom = map.getZoom()
+  // closer zoom = vehicles move more pixels per second = more updates
+  const interval = zoom >= 15 ? 50 : zoom >= 13 ? 140 : zoom >= 11 ? 400 : 900
+  if (!forceVehicleRender && ts - lastVehicleRender < interval) return
+  forceVehicleRender = false
+  lastVehicleRender = ts
+  void source('vehicles')?.setData(vehicleFeatures(map.getBounds(), selectedId.value))
+}
+
+function renderSelected(ts: number) {
+  if (!map) return
+  const id = selectedId.value
+  const pos = id ? selectedPosition() : null
+  const info = id ? (trip.value ?? getVehicle(id)) : null
+  if (!id || !pos || !info) {
+    if (selectedShown) void source('selected')?.setData(EMPTY)
+    selectedShown = false
+    return
+  }
+  selectedShown = true
+  void source('selected')?.setData({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: pos.pos },
+    properties: {
+      id,
+      icon: pillImageId(info.mode, info.line, 'lg'),
+      color: MODE_STYLE[info.mode].color,
+      pulse: (ts % 1800) / 1800,
+    },
+  })
+
+  if (focusPending) {
+    focusPending = false
+    const visible = map.getBounds().contains(pos.pos) && map.getZoom() >= 11
+    if (!visible) {
+      followEaseUntil = performance.now() + 900
+      map.easeTo({ center: pos.pos, zoom: Math.max(map.getZoom(), 13.5), duration: 800 })
+    }
+  }
+  if (following.value && ts > followEaseUntil) map.jumpTo({ center: pos.pos })
+}
+
+function loop(ts: number) {
+  raf = requestAnimationFrame(loop)
+  if (!map || document.hidden) return
+  renderVehicles(ts)
+  renderSelected(ts)
+}
+
+function updateRoute() {
+  const t = trip.value
+  if (!map || !t) {
+    void source('route')?.setData(EMPTY)
+    void source('route-stops')?.setData(EMPTY)
+    return
+  }
+  const progress = tripProgress(t)
+  const color = MODE_STYLE[t.mode].color
+  const pastSegments = progress.finished ? Infinity : progress.atStop ? progress.index : progress.index - 1
+  void source('route')?.setData({
+    type: 'FeatureCollection',
+    features: tripSegments().map((s, i) => ({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: s.coords },
+      properties: { past: i < pastSegments, color },
+    })),
+  })
+  void source('route-stops')?.setData({
+    type: 'FeatureCollection',
+    features: t.stops.map((s, i) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+      properties: { name: s.name, past: progress.finished || i < progress.index, color },
+    })),
+  })
+}
+
+function onMapClick(e: MapMouseEvent) {
+  if (!map) return
+  const pad = 14
+  const box: [PointLike, PointLike] = [
+    [e.point.x - pad, e.point.y - pad],
+    [e.point.x + pad, e.point.y + pad],
+  ]
+  const hits = map.queryRenderedFeatures(box, { layers: ['vehicle-dot', 'vehicle-pill', 'selected-pill'] })
+  let bestId: string | null = null
+  let bestDist = Infinity
+  for (const f of hits) {
+    const coords = (f.geometry as GeoJSON.Point).coordinates as [number, number]
+    const p = map.project(coords)
+    const d = (p.x - e.point.x) ** 2 + (p.y - e.point.y) ** 2
+    if (d < bestDist && f.properties?.id) {
+      bestDist = d
+      bestId = f.properties.id as string
+    }
+  }
+  if (bestId) {
+    if (bestId !== selectedId.value) void router.push({ name: 'trip', params: { id: bestId } })
+    return
+  }
+  if (selectedId.value) void router.push({ name: 'home' })
+}
+
+function setUserPosition() {
+  const p = userPosition.value
+  if (!map || !p) return
+  void source('me')?.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: {} })
+  // radius in pixels doubles with every zoom level: r(z) = r(0) * 2^z
+  const r0 = (p.accuracy * 512) / (40_075_016.686 * Math.cos((p.lat * Math.PI) / 180))
+  map.setPaintProperty('me-accuracy', 'circle-radius', ['interpolate', ['exponential', 2], ['zoom'], 0, r0, 22, r0 * 2 ** 22])
+}
+
+function applyPadding(animate: boolean) {
+  if (!map) return
+  const padding = { top: TOP_INSET, bottom: overlayInset.value.bottom, left: overlayInset.value.left, right: 0 }
+  if (animate) map.easeTo({ padding, duration: 300 })
+  else map.setPadding(padding)
+}
+
+onMounted(() => {
+  const view = readView()
+  const m = new MapLibreMap({
+    container: container.value!,
+    style: BASE_STYLE_URL,
+    center: view.center,
+    zoom: view.zoom,
+    minZoom: 3,
+    maxZoom: 18,
+    maxPitch: 0,
+    dragRotate: false,
+    touchPitch: false,
+    attributionControl: {
+      compact: true,
+      customAttribution: 'Fahrplandaten: <a href="https://transitous.org" target="_blank">Transitous</a>',
+    },
+  })
+  map = m
+  if (import.meta.env.DEV) (window as unknown as { __map: MapLibreMap }).__map = m
+  m.touchZoomRotate.disableRotation()
+  m.keyboard.disableRotation()
+
+  m.setMissingStyleImageResolver((id) => {
+    const pill = parsePillImageId(id)
+    if (!pill || m.hasImage(id)) return
+    const { image, pixelRatio } = drawPill(pill.mode, pill.line, pill.size)
+    m.addImage(id, image, { pixelRatio })
+  })
+
+  let styleFailed = false
+  m.on('error', (e) => {
+    if (!m.isStyleLoaded() && !styleFailed) {
+      styleFailed = true
+      console.error(e.error)
+      toast('Karte konnte nicht geladen werden. Bist du online?')
+    }
+  })
+
+  m.on('load', () => {
+    // the compact attribution starts expanded and would cover the status pill on phones
+    container.value?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+    brightenBaseStyle(m)
+    addLayers(m)
+    applyPadding(false)
+    mapInstance.value = m
+    stopLoading = startVehicleLoading(m, () => (forceVehicleRender = true))
+    setUserPosition()
+    updateRoute()
+    raf = requestAnimationFrame(loop)
+  })
+
+  m.on('click', onMapClick)
+  for (const layer of ['vehicle-dot', 'vehicle-pill', 'selected-pill']) {
+    m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
+    m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''))
+  }
+  m.on('dragstart', () => (following.value = false))
+  m.on('moveend', () => {
+    forceVehicleRender = true
+    const c = m.getCenter()
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ center: [c.lng, c.lat], zoom: m.getZoom() }))
+  })
+
+  routeTimer = setInterval(updateRoute, 10_000)
+})
+
+watch(userPosition, setUserPosition)
+watch(trip, updateRoute)
+watch(hiddenModes, () => (forceVehicleRender = true))
+watch(overlayInset, () => applyPadding(true), { deep: true })
+watch(selectedId, (id) => {
+  forceVehicleRender = true
+  focusPending = !!id
+  updateRoute()
+})
+watch(following, (on) => {
+  if (!on || !map) return
+  const pos = selectedPosition()
+  if (!pos) return
+  followEaseUntil = performance.now() + 900
+  map.easeTo({ center: pos.pos, zoom: Math.max(map.getZoom(), 14), duration: 800 })
+})
+watch(searchPin, (pin) => {
+  void source('search-pin')?.setData(
+    pin
+      ? { type: 'Feature', geometry: { type: 'Point', coordinates: [pin.lon, pin.lat] }, properties: { name: pin.name } }
+      : EMPTY,
+  )
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf)
+  clearInterval(routeTimer)
+  stopLoading?.()
+  mapInstance.value = null
+  map?.remove()
+  map = null
+})
+</script>
+
+<template>
+  <div ref="container" class="map" />
+</template>
+
+<style scoped>
+.map {
+  position: absolute;
+  inset: 0;
+}
+</style>

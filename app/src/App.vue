@@ -1,0 +1,126 @@
+<script setup lang="ts">
+import { App as CapApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
+import { StatusBar, Style } from '@capacitor/status-bar'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import LiveStatus from './components/LiveStatus.vue'
+import MapControls from './components/MapControls.vue'
+import MapView from './components/MapView.vue'
+import SearchBar from './components/SearchBar.vue'
+import Toast from './components/Toast.vue'
+import { selectedId } from './composables/useTrip'
+import { fetchServerTime } from './lib/api'
+import { syncClock } from './lib/clock'
+
+const route = useRoute()
+const router = useRouter()
+
+// the URL is the source of truth for which vehicle is selected
+watch(
+  () => route.params.id,
+  (id) => (selectedId.value = typeof id === 'string' && id ? id : null),
+  { immediate: true },
+)
+
+const resync = () => void syncClock(fetchServerTime).catch(() => undefined)
+const onVisibility = () => document.visibilityState === 'visible' && resync()
+
+onMounted(async () => {
+  resync()
+  document.addEventListener('visibilitychange', onVisibility)
+  if (!Capacitor.isNativePlatform()) return
+  await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
+  await CapApp.addListener('backButton', () => {
+    if (route.name === 'trip') void router.push({ name: 'home' })
+    else void CapApp.exitApp()
+  })
+  await CapApp.addListener('resume', resync)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibility)
+  if (Capacitor.isNativePlatform()) void CapApp.removeAllListeners()
+})
+</script>
+
+<template>
+  <MapView />
+
+  <div class="top">
+    <SearchBar class="search" />
+  </div>
+
+  <div class="controls">
+    <MapControls />
+  </div>
+
+  <div class="toast-slot">
+    <Toast />
+  </div>
+
+  <div class="status" :class="{ 'with-sheet': route.name === 'trip' }">
+    <LiveStatus />
+  </div>
+
+  <RouterView />
+</template>
+
+<style scoped>
+.top {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  left: calc(var(--safe-left) + 12px);
+  right: calc(var(--safe-right) + 12px);
+  z-index: 30;
+}
+
+.controls {
+  position: absolute;
+  top: calc(var(--safe-top) + 80px);
+  right: calc(var(--safe-right) + 12px);
+  z-index: 25;
+}
+
+.toast-slot {
+  position: absolute;
+  top: calc(var(--safe-top) + 80px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+}
+
+.status {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 18px);
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* the sheet covers the bottom on phones */
+.status.with-sheet {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .top {
+    right: auto;
+    width: 380px;
+    left: calc(var(--safe-left) + 16px);
+    top: calc(var(--safe-top) + 16px);
+  }
+
+  .controls {
+    top: calc(var(--safe-top) + 16px);
+    right: calc(var(--safe-right) + 16px);
+  }
+
+  .status.with-sheet {
+    display: block;
+    left: calc(50% + 206px);
+  }
+}
+</style>

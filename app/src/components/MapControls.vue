@@ -1,0 +1,139 @@
+<script setup lang="ts">
+import { ALL_MODE_GROUPS } from '@shared/modes'
+import type { ModeGroup } from '@shared/types'
+import { ref } from 'vue'
+import { locate, locating, userPosition } from '@/composables/useGeolocation'
+import { flyTo } from '@/composables/useMap'
+import { toast } from '@/composables/useToast'
+import { following } from '@/composables/useTrip'
+import { hiddenModes } from '@/composables/useVehicles'
+import { MODE_STYLE } from '@/lib/theme'
+import Icon from './Icon.vue'
+
+const filterOpen = ref(false)
+
+async function onLocate() {
+  following.value = false
+  try {
+    const p = await locate()
+    flyTo(p.lon, p.lat, 15)
+  } catch {
+    toast('Standort nicht verfügbar. Bitte Ortungsdienste erlauben.')
+  }
+}
+
+function toggleMode(m: ModeGroup) {
+  if (hiddenModes.has(m)) hiddenModes.delete(m)
+  else hiddenModes.add(m)
+}
+</script>
+
+<template>
+  <div class="controls">
+    <button
+      class="icon-btn"
+      :class="{ active: filterOpen }"
+      type="button"
+      aria-label="Verkehrsmittel filtern"
+      @click="filterOpen = !filterOpen"
+    >
+      <Icon name="layers" />
+    </button>
+    <button
+      class="icon-btn gps"
+      :class="{ located: userPosition && !locating }"
+      type="button"
+      aria-label="Mein Standort"
+      @click="onLocate"
+    >
+      <Icon :name="locating ? 'spinner' : 'locate'" />
+    </button>
+
+    <div v-if="filterOpen" class="filter">
+      <p class="filter-title">Was willst du sehen?</p>
+      <button
+        v-for="m in ALL_MODE_GROUPS"
+        :key="m"
+        type="button"
+        class="mode"
+        :class="{ off: hiddenModes.has(m) }"
+        :style="{ '--c': MODE_STYLE[m].color, '--d': MODE_STYLE[m].dark }"
+        @click="toggleMode(m)"
+      >
+        <span class="swatch" />
+        {{ MODE_STYLE[m].label }}
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.controls {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.gps.located {
+  color: var(--blue);
+}
+
+.filter {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 210px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  animation: pop-in 140ms ease-out;
+}
+
+.filter-title {
+  margin: 2px 4px 6px;
+  font-weight: 800;
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+  font-weight: 800;
+  text-align: left;
+  transition: opacity 120ms ease;
+}
+
+.mode:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 6px;
+  background: var(--c);
+  box-shadow: inset 0 -3px 0 var(--d);
+}
+
+.mode.off {
+  opacity: 0.45;
+}
+
+.mode.off .swatch {
+  background: var(--line);
+  box-shadow: inset 0 -3px 0 var(--line-dark);
+}
+</style>

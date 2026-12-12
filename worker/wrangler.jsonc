@@ -1,0 +1,21 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "livetransit",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  // The worker also serves the web app (run `npm run build` first).
+  // Only /api/* reaches the worker code, everything else comes straight from the app build.
+  "assets": {
+    "directory": "../app/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    // Public MOTIS instance with Europe-wide timetable + realtime data.
+    "UPSTREAM_BASE": "https://api.transitous.org",
+    // Transitous asks API users to identify themselves. Put a contact URL here before deploying.
+    "USER_AGENT": "livetransit/0.1 (open-source live transit map)"
+  }
+}

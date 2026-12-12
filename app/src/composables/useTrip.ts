@@ -1,0 +1,91 @@
+import { positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
+import type { TripDetails, TripStop } from '@shared/types'
+import { ref, shallowRef, watch } from 'vue'
+import { fetchTrip } from '@/lib/api'
+import { serverNow } from '@/lib/clock'
+import { vehiclePosition } from './useVehicles'
+
+const REFRESH_MS = 20_000
+
+/** Trip currently shown in the sheet (null = none). */
+export const selectedId = ref<string | null>(null)
+export const trip = shallowRef<TripDetails | null>(null)
+export const tripLoading = ref(false)
+export const tripError = ref<string | null>(null)
+/** Camera stays locked on the vehicle while true. */
+export const following = ref(false)
+
+let prepared: PreparedSegment[] = []
+let timer: ReturnType<typeof setInterval> | undefined
+let controller: AbortController | null = null
+
+async function load(id: string, initial: boolean) {
+  controller?.abort()
+  controller = new AbortController()
+  if (initial) tripLoading.value = true
+  try {
+    const details = await fetchTrip(id, controller.signal)
+    if (selectedId.value !== id) return
+    trip.value = details
+    prepared = details.segments.map((s) => prepareSegment(s, details.precision))
+    tripError.value = null
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return
+    if (initial) tripError.value = 'Fahrtdetails konnten nicht geladen werden.'
+  } finally {
+    if (selectedId.value === id) tripLoading.value = false
+  }
+}
+
+watch(selectedId, (id, old) => {
+  if (id === old) return
+  clearInterval(timer)
+  controller?.abort()
+  trip.value = null
+  prepared = []
+  tripError.value = null
+  if (!id) {
+    following.value = false
+    return
+  }
+  void load(id, true)
+  timer = setInterval(() => document.visibilityState === 'visible' && load(id, false), REFRESH_MS)
+})
+
+/** Decoded shape of the selected trip, one entry per stop-to-stop hop. */
+export function tripSegments(): readonly PreparedSegment[] {
+  return prepared
+}
+
+/** Live position of the selected vehicle; prefers the detailed trip shape. */
+export function selectedPosition(): VehiclePosition | null {
+  const id = selectedId.value
+  if (!id) return null
+  if (prepared.length) {
+    const p = positionAt(prepared, serverNow())
+    if (p) return p
+  }
+  return vehiclePosition(id)
+}
+
+export interface TripProgress {
+  /** index of the stop the vehicle is at or heading to; stops.length = finished */
+  index: number
+  atStop: boolean
+  finished: boolean
+}
+
+const arrivalOf = (s: TripStop) => s.arr ?? s.scheduledArr ?? s.dep ?? s.scheduledDep ?? 0
+const departureOf = (s: TripStop) => s.dep ?? s.scheduledDep ?? arrivalOf(s)
+
+export function tripProgress(details: TripDetails, now = serverNow()): TripProgress {
+  const stops = details.stops
+  for (let i = 0; i < stops.length; i++) {
+    if (now < arrivalOf(stops[i])) return { index: i, atStop: false, finished: false }
+    if (now <= departureOf(stops[i]) || i === stops.length - 1) {
+      const last = i === stops.length - 1
+      return { index: i, atStop: true, finished: last && now > arrivalOf(stops[i]) + 60 }
+    }
+  }
+  return { index: stops.length, atStop: false, finished: true }
+}

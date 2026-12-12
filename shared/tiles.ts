@@ -1,0 +1,89 @@
+/**
+ * Vehicles are fetched per slippy-map tile so that the worker can cache one
+ * response per tile and time bucket, shared by every client looking at that area.
+ *
+ * Only a few tile zoom levels exist. Each maps to an upstream zoom that
+ * decides which vehicle classes are included:
+ *   z5  -> long distance trains + coaches     (map zoom 5 - 7)
+ *   z7  -> + regional trains and S-Bahn       (map zoom 7 - 10)
+ *   z10 -> + U-Bahn, tram, bus                (map zoom >= 10)
+ */
+export interface DataZoomConfig {
+  /** zoom passed to the upstream API (controls which modes are returned) */
+  upstreamZoom: number
+  /** polyline precision requested upstream */
+  precision: number
+}
+
+export const DATA_ZOOMS: Record<number, DataZoomConfig> = {
+  5: { upstreamZoom: 6, precision: 3 },
+  7: { upstreamZoom: 8, precision: 4 },
+  10: { upstreamZoom: 11, precision: 5 },
+}
+
+/** Below this map zoom no vehicles are loaded at all (far too many). */
+export const MIN_VEHICLE_ZOOM = 5
+
+export function dataZoomFor(mapZoom: number): number | null {
+  if (mapZoom < MIN_VEHICLE_ZOOM) return null
+  if (mapZoom < 7) return 5
+  if (mapZoom < 10) return 7
+  return 10
+}
+
+export interface Bounds {
+  west: number
+  south: number
+  east: number
+  north: number
+}
+
+export function tileBounds(z: number, x: number, y: number): Bounds {
+  const n = 2 ** z
+  return {
+    west: (x / n) * 360 - 180,
+    east: ((x + 1) / n) * 360 - 180,
+    north: tileLat(y, n),
+    south: tileLat(y + 1, n),
+  }
+}
+
+function tileLat(y: number, n: number): number {
+  return (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI
+}
+
+export function lonLatToTile(lon: number, lat: number, z: number): { x: number; y: number } {
+  const n = 2 ** z
+  const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat))
+  const x = Math.floor(((lon + 180) / 360) * n)
+  const latRad = (clampedLat * Math.PI) / 180
+  const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n)
+  return { x: Math.min(n - 1, Math.max(0, x)), y: Math.min(n - 1, Math.max(0, y)) }
+}
+
+export function isValidTile(z: number, x: number, y: number): boolean {
+  if (!(z in DATA_ZOOMS)) return false
+  const n = 2 ** z
+  return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < n && y < n
+}
+
+/**
+ * Time buckets: every client in the same bucket gets the same cached tile.
+ * One upstream call per tile and minute keeps us well inside the fair use of
+ * the free data source; positions stay smooth because the app interpolates.
+ */
+export const TILE_BUCKET_SECONDS = 60
+/** How far ahead each tile reaches; must exceed bucket + client refresh + slack. */
+export const TILE_WINDOW_SECONDS = 240
+
+export function currentBucket(nowSeconds: number): number {
+  const s = Math.floor(nowSeconds)
+  return s - (s % TILE_BUCKET_SECONDS)
+}
+
+/** Vehicle classes the upstream returns at each data zoom. */
+export const MODES_AT_DATA_ZOOM: Record<number, ReadonlySet<string>> = {
+  5: new Set(['longdistance', 'coach']),
+  7: new Set(['longdistance', 'coach', 'regional', 'suburban']),
+  10: new Set(['longdistance', 'coach', 'regional', 'suburban', 'subway', 'tram', 'bus']),
+}

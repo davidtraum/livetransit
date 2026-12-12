@@ -1,0 +1,52 @@
+import type { PlaceMatch, TripDetails, VehicleTile } from '@shared/types'
+
+/** Empty in dev (Vite proxies /api), absolute worker URL for native builds. */
+const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    /** seconds the server asked us to wait (429/503), if any */
+    public retryAfter: number | null = null,
+  ) {
+    super(message)
+  }
+}
+
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(BASE + path, { signal, headers: { Accept: 'application/json' } })
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`
+    try {
+      msg = ((await res.json()) as { error?: string }).error ?? msg
+    } catch {
+      /* not JSON */
+    }
+    const retryAfter = Number(res.headers.get('retry-after'))
+    throw new ApiError(res.status, msg, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null)
+  }
+  return (await res.json()) as T
+}
+
+export async function fetchServerTime(): Promise<number> {
+  const res = await fetch(BASE + '/api/health', { cache: 'no-store' })
+  return ((await res.json()) as { time: number }).time
+}
+
+export function fetchTile(z: number, x: number, y: number, signal?: AbortSignal): Promise<VehicleTile> {
+  return getJson(`/api/vehicles/${z}/${x}/${y}`, signal)
+}
+
+export function fetchTrip(id: string, signal?: AbortSignal): Promise<TripDetails> {
+  return getJson(`/api/trip?id=${encodeURIComponent(id)}`, signal)
+}
+
+export function geocode(q: string, near?: { lat: number; lon: number }, signal?: AbortSignal): Promise<PlaceMatch[]> {
+  const params = new URLSearchParams({ q })
+  if (near) {
+    params.set('lat', near.lat.toFixed(2))
+    params.set('lon', near.lon.toFixed(2))
+  }
+  return getJson(`/api/geocode?${params}`, signal)
+}
