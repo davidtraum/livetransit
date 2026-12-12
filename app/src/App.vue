@@ -51,7 +51,7 @@ onBeforeUnmount(() => {
     <SearchBar class="search" />
   </div>
 
-  <div class="controls">
+  <div class="controls-slot">
     <MapControls />
   </div>
 
@@ -75,9 +75,10 @@ onBeforeUnmount(() => {
   z-index: 30;
 }
 
-.controls {
+.controls-slot {
   position: absolute;
-  top: calc(var(--safe-top) + 80px);
+  /* directly below the search bar: 12px offset + 54px bar + 10px gap */
+  top: calc(var(--safe-top) + 76px);
   right: calc(var(--safe-right) + 12px);
   z-index: 25;
 }
@@ -113,7 +114,7 @@ onBeforeUnmount(() => {
     top: calc(var(--safe-top) + 16px);
   }
 
-  .controls {
+  .controls-slot {
     top: calc(var(--safe-top) + 16px);
     right: calc(var(--safe-right) + 16px);
   }

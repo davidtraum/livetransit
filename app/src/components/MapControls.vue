@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ALL_MODE_GROUPS } from '@shared/modes'
 import type { ModeGroup } from '@shared/types'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { locate, locating, userPosition } from '@/composables/useGeolocation'
 import { flyTo } from '@/composables/useMap'
 import { toast } from '@/composables/useToast'
@@ -11,6 +11,10 @@ import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 
 const filterOpen = ref(false)
+
+// only shown while some modes are filtered out
+const visibleCount = computed(() => ALL_MODE_GROUPS.filter((m) => !hiddenModes.has(m)).length)
+const isFiltered = computed(() => visibleCount.value < ALL_MODE_GROUPS.length)
 
 async function onLocate() {
   following.value = false
@@ -31,13 +35,18 @@ function toggleMode(m: ModeGroup) {
 <template>
   <div class="controls">
     <button
-      class="icon-btn"
+      class="icon-btn layers"
       :class="{ active: filterOpen }"
       type="button"
-      aria-label="Verkehrsmittel filtern"
+      :aria-label="
+        isFiltered
+          ? `Verkehrsmittel filtern (${visibleCount} von ${ALL_MODE_GROUPS.length} sichtbar)`
+          : 'Verkehrsmittel filtern'
+      "
       @click="filterOpen = !filterOpen"
     >
       <Icon name="layers" />
+      <span v-if="isFiltered" class="badge" aria-hidden="true">{{ visibleCount }}</span>
     </button>
     <button
       class="icon-btn gps"
@@ -74,6 +83,28 @@ function toggleMode(m: ModeGroup) {
   flex-direction: column;
   align-items: flex-end;
   gap: 10px;
+}
+
+.layers {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  border: 2px solid var(--surface);
+  background: var(--red);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
 }
 
 .gps.located {
