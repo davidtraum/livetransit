@@ -5,6 +5,7 @@ import { userPosition } from '@/composables/useGeolocation'
 import { mapCenter } from '@/composables/useMap'
 import { recentPlaces, type PlannerPlace } from '@/composables/usePlanner'
 import { geocode } from '@/lib/api'
+import { matchRecents } from '@/lib/recents'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 
@@ -57,10 +58,15 @@ watch(query, (q) => {
 })
 
 const recents = computed(() => recentPlaces.value.filter((r) => r.id !== model.value?.id))
+/** recent stations that fit the typed text, listed above the search results */
+const recentMatches = computed(() => (query.value.length >= 2 ? matchRecents(recents.value, query.value).slice(0, 3) : []))
+const otherResults = computed(() => results.value.filter((r) => !recentMatches.value.some((m) => m.id === r.id)))
 const showSuggestions = computed(() => focused.value && !query.value && (props.allowMine || recents.value.length > 0))
-const showResults = computed(() => focused.value && query.value.length >= 2 && (results.value.length > 0 || empty.value))
+const showResults = computed(
+  () => focused.value && query.value.length >= 2 && (recentMatches.value.length > 0 || results.value.length > 0 || empty.value),
+)
 const empty = computed(
-  () => !loading.value && searched.value === query.value && results.value.length === 0,
+  () => !loading.value && searched.value === query.value && results.value.length === 0 && recentMatches.value.length === 0,
 )
 
 function pick(p: PlannerPlace) {
@@ -77,7 +83,8 @@ function pickMine() {
 }
 
 function pickFirst() {
-  if (results.value[0]) pick(results.value[0])
+  const first = recentMatches.value[0] ?? results.value[0]
+  if (first) pick(first)
 }
 
 function onFocus() {
@@ -140,7 +147,7 @@ onBeforeUnmount(() => {
           <span class="row-text"><span class="row-title">Mein Standort</span></span>
         </button>
         <template v-if="recents.length">
-          <h3>Zuletzt gesucht</h3>
+          <h3>Letzte Stationen</h3>
           <button v-for="p in recents" :key="p.id" class="row" type="button" @mousedown.prevent @click="pick(p)">
             <span class="place-icon"><Icon name="history" /></span>
             <span class="row-text">
@@ -152,7 +159,14 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else>
-        <button v-for="p in results" :key="p.id" class="row" type="button" @mousedown.prevent @click="pick(p)">
+        <button v-for="p in recentMatches" :key="`recent-${p.id}`" class="row" type="button" @mousedown.prevent @click="pick(p)">
+          <span class="place-icon"><Icon name="history" /></span>
+          <span class="row-text">
+            <span class="row-title">{{ p.name }}</span>
+            <span v-if="p.area" class="row-sub">{{ p.area }}</span>
+          </span>
+        </button>
+        <button v-for="p in otherResults" :key="p.id" class="row" type="button" @mousedown.prevent @click="pick(p)">
           <span class="place-icon" :class="{ stop: p.type === 'STOP' }">
             <Icon :name="p.type === 'STOP' ? 'stop' : 'pin'" />
           </span>

@@ -2,6 +2,8 @@ import type { Journey, PlaceMatch } from '@shared/types'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError, fetchPlan, type PlanQuery } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
+import { pushRecent } from '@/lib/recents'
+import { loadJson, saveJson } from '@/lib/storage'
 import { locate } from './useGeolocation'
 
 /**
@@ -14,34 +16,62 @@ export type PlannerPlace = Pick<PlaceMatch, 'id' | 'name' | 'type' | 'lat' | 'lo
   mine?: boolean
 }
 
+export type RecentSearch = { from: PlannerPlace; to: PlannerPlace }
+
 const PLACES_KEY = 'livetransit.planner.places'
 const RECENT_KEY = 'livetransit.planner.recent'
-const MAX_RECENT = 6
+const SEARCHES_KEY = 'livetransit.planner.searches'
+const MAX_RECENT = 8
+const MAX_SEARCHES = 5
 
-function readJson<T>(key: string, fallback: T): T {
-  try {
-    return (JSON.parse(localStorage.getItem(key) ?? 'null') as T) ?? fallback
-  } catch {
-    return fallback
-  }
-}
-
-const saved = readJson<{ from: PlannerPlace | null; to: PlannerPlace | null }>(PLACES_KEY, { from: null, to: null })
-
-export const fromPlace = ref<PlannerPlace | null>(saved.from)
-export const toPlace = ref<PlannerPlace | null>(saved.to)
+export const fromPlace = ref<PlannerPlace | null>(null)
+export const toPlace = ref<PlannerPlace | null>(null)
 export const arriveBy = ref(false)
 /** epoch seconds; null = now */
 export const when = ref<number | null>(null)
 
-watch([fromPlace, toPlace], ([from, to]) => localStorage.setItem(PLACES_KEY, JSON.stringify({ from, to })))
+/** stations used in searches, newest first ("Mein Standort" is offered anyway) */
+export const recentPlaces = ref<PlannerPlace[]>([])
+/** from → to of the last successful searches, newest first */
+export const recentSearches = ref<RecentSearch[]>([])
 
-export const recentPlaces = ref<PlannerPlace[]>(readJson<PlannerPlace[]>(RECENT_KEY, []))
+const searchKey = (s: RecentSearch) => `${s.from.id}>${s.to.id}`
+
+// Preferences answer asynchronously: whatever the user did in the meantime wins.
+void Promise.all([
+  loadJson<{ from: PlannerPlace | null; to: PlannerPlace | null }>(PLACES_KEY, { from: null, to: null }),
+  loadJson<PlannerPlace[]>(RECENT_KEY, []),
+  loadJson<RecentSearch[]>(SEARCHES_KEY, []),
+]).then(([places, stations, searches]) => {
+  fromPlace.value ??= places.from
+  toPlace.value ??= places.to
+  if (recentPlaces.value.length === 0) recentPlaces.value = stations
+  if (recentSearches.value.length === 0) recentSearches.value = searches
+})
+
+watch([fromPlace, toPlace], ([from, to]) => saveJson(PLACES_KEY, { from, to }))
 
 export function rememberPlace(p: PlannerPlace) {
   if (p.mine) return
-  recentPlaces.value = [p, ...recentPlaces.value.filter((r) => r.id !== p.id)].slice(0, MAX_RECENT)
-  localStorage.setItem(RECENT_KEY, JSON.stringify(recentPlaces.value))
+  recentPlaces.value = pushRecent(recentPlaces.value, p, (r) => r.id, MAX_RECENT)
+  saveJson(RECENT_KEY, recentPlaces.value)
+}
+
+function rememberSearch(s: RecentSearch) {
+  recentSearches.value = pushRecent(recentSearches.value, s, searchKey, MAX_SEARCHES)
+  saveJson(SEARCHES_KEY, recentSearches.value)
+}
+
+export function forgetSearch(s: RecentSearch) {
+  recentSearches.value = recentSearches.value.filter((r) => searchKey(r) !== searchKey(s))
+  saveJson(SEARCHES_KEY, recentSearches.value)
+}
+
+/** Fills in a recent search and runs it again (at the chosen time). */
+export function repeatSearch(s: RecentSearch) {
+  fromPlace.value = s.from
+  toPlace.value = s.to
+  void search()
 }
 
 export function swapPlaces() {
@@ -137,6 +167,7 @@ export async function search() {
     searchedAt.value = serverNow()
     rememberPlace(from)
     rememberPlace(to)
+    rememberSearch({ from, to })
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
     planError.value = messageFor(e)

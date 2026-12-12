@@ -9,11 +9,14 @@ import {
   arriveBy,
   canPageEarlier,
   canPageLater,
+  forgetSearch,
   fromPlace,
   journeys,
   page,
   paging,
   planError,
+  recentSearches,
+  repeatSearch,
   resultPlaces,
   search,
   searchedAt,
@@ -165,6 +168,29 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
               Später
             </button>
           </template>
+        </template>
+
+        <template v-else-if="!searching && !planError && recentSearches.length">
+          <h2 class="day">Letzte Suchen</h2>
+          <ul class="recent">
+            <li v-for="s in recentSearches" :key="`${s.from.id}>${s.to.id}`">
+              <button type="button" class="recent-main" @click="repeatSearch(s)">
+                <span class="recent-icon"><Icon name="history" /></span>
+                <span class="recent-text">
+                  <span class="recent-place" :class="{ mine: s.from.mine }">{{ s.from.name }}</span>
+                  <span class="recent-place to">{{ s.to.name }}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="recent-remove"
+                :aria-label="`Suche ${s.from.name} nach ${s.to.name} entfernen`"
+                @click="forgetSearch(s)"
+              >
+                <Icon name="close" />
+              </button>
+            </li>
+          </ul>
         </template>
 
         <div v-else-if="!searching && !planError" class="intro">
@@ -502,6 +528,106 @@ h1 {
 .intro-icon svg {
   width: 26px;
   height: 26px;
+}
+
+.recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.recent li {
+  display: flex;
+  align-items: center;
+}
+
+.recent li + li {
+  border-top: 2px solid var(--line);
+}
+
+.recent-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 4px 12px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.recent-main:hover,
+.recent-main:focus-visible {
+  background: var(--surface-soft);
+  outline: none;
+}
+
+.recent-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+}
+
+.recent-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.recent-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.recent-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.recent-place.mine {
+  color: var(--blue-dark);
+}
+
+.recent-place.to::before {
+  content: '→ ';
+  color: var(--ink-mute);
+}
+
+.recent-remove {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: 6px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-mute);
+}
+
+.recent-remove:hover {
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+}
+
+.recent-remove svg {
+  width: 16px;
+  height: 16px;
 }
 
 .skeleton {
