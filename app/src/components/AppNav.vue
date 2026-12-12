@@ -62,7 +62,7 @@ function go(to: string, active: boolean) {
   flex: none;
   background: var(--surface);
   border-top: 2px solid var(--line);
-  padding: 6px calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 6px)
+  padding: 5px calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 5px)
     calc(var(--safe-left) + 8px);
 }
 
@@ -78,10 +78,11 @@ function go(to: string, active: boolean) {
 .tab {
   flex: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 6px 0;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 0;
   border: 2px solid transparent;
   border-radius: var(--radius);
   background: none;
@@ -96,8 +97,9 @@ function go(to: string, active: boolean) {
 }
 
 .tab svg {
-  width: 26px;
-  height: 26px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 .tab.active {
@@ -134,7 +136,7 @@ function go(to: string, active: boolean) {
 
   .tab {
     flex: none;
-    flex-direction: row;
+    min-height: 0;
     gap: 8px;
     padding: 8px 16px;
     font-size: 14px;
