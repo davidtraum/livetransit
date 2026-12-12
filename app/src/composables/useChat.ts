@@ -60,7 +60,7 @@ export async function loadChat(): Promise<void> {
   chatReady.value = true
 }
 
-export type NameResult = 'ok' | 'invalid' | 'rejected' | 'rate-limited' | 'unavailable' | 'failed'
+export type NameResult = 'ok' | 'invalid' | 'rejected' | 'rate-limited' | 'failed'
 
 /** Has the server check the name with Jev and keeps it if it is accepted. */
 export async function chooseName(raw: string): Promise<NameResult> {
@@ -76,7 +76,7 @@ export async function chooseName(raw: string): Promise<NameResult> {
   }
 }
 
-export type SendResult = 'sent' | 'invalid' | 'rejected' | 'name-rejected' | 'rate-limited' | 'unavailable' | 'failed'
+export type SendResult = 'sent' | 'invalid' | 'rejected' | 'name-rejected' | 'rate-limited' | 'failed'
 
 /** Sends a message to everyone checked in on the vehicle; the server checks it (and the name) first. */
 export async function sendMessage(raw: string): Promise<SendResult> {
@@ -105,11 +105,10 @@ export async function sendMessage(raw: string): Promise<SendResult> {
   }
 }
 
-function failure(e: unknown): 'rejected' | 'rate-limited' | 'unavailable' | 'failed' {
+function failure(e: unknown): 'rejected' | 'rate-limited' | 'failed' {
   if (!(e instanceof ApiError)) return 'failed'
   if (e.status === 422) return 'rejected'
   if (e.status === 429) return 'rate-limited'
-  if (e.status === 503) return 'unavailable'
   return 'failed'
 }
 

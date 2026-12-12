@@ -174,7 +174,6 @@ const en: Messages = {
       textInvalid: 'A message can have at most {max} characters.',
       rejected: 'Message turned down: it is offensive. Please put it differently.',
       rateLimited: 'Not so fast. Wait a moment.',
-      unavailable: 'Messages cannot be checked right now. Please try again in a moment.',
       failed: 'Sending did not work. Are you online?',
     },
   },

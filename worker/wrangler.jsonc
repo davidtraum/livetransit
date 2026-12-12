@@ -32,5 +32,5 @@
   }
   // Secret (not in this file): TYPESAFE_API_KEY, for checking chat names and messages with Jev.
   //   npx wrangler secret put TYPESAFE_API_KEY      (locally: TYPESAFE_API_KEY=… in worker/.dev.vars)
-  // Without it the chat turns every message down, the rest of the app works as before.
+  // Without it (or when Jev does not answer) names and messages go through unchecked.
 }

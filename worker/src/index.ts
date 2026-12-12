@@ -8,7 +8,7 @@ import { searchOrigin, toPlaceMatches } from './geocode'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan } from './plan'
 import { buildTripDetails } from './trip'
-import { jevAsk, moderate, ModerationUnavailable } from './moderation'
+import { jevAsk, moderate } from './moderation'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
 import { loadTile } from './vehicles'
 
@@ -255,7 +255,7 @@ async function handleChatFeed(url: URL, env: Env): Promise<Response> {
   return json(JSON.stringify(await chatRoom(env, trip).feed(trip, after)))
 }
 
-/** POST /api/chat: posts a message, if Jev finds neither it nor the name offensive. */
+/** POST /api/chat: posts a message, unless Jev finds it or the name offensive. */
 async function handleChatPost(req: Request, env: Env): Promise<Response> {
   const post = parseChatPost(await readJson(req, MAX_CHAT_BODY_CHARS))
   if (!post) return error(400, 'invalid message')
@@ -263,8 +263,7 @@ async function handleChatPost(req: Request, env: Env): Promise<Response> {
   const result: PostResult = await chatRoom(env, post.trip).post({ trip: post.trip, author, name: post.name, text: post.text })
   if (result.ok) return json(JSON.stringify({ ok: true, message: result.message }))
   if (result.reason === 'rejected') return json(JSON.stringify({ error: 'rejected', fields: result.fields }), { status: 422 })
-  if (result.reason === 'rate-limited') return retryLater(429, 'too many messages', result.retryAfter)
-  return retryLater(503, 'moderation unavailable', 10)
+  return retryLater(429, 'too many messages', result.retryAfter)
 }
 
 /** POST /api/chat/name: checks a display name with Jev before the app keeps it. */
@@ -273,15 +272,9 @@ async function handleChatName(req: Request, env: Env): Promise<Response> {
   if (!body) return error(400, 'invalid name')
   const wait = nameChecks.take(body.device, Date.now() / 1000)
   if (wait > 0) return retryLater(429, 'too many attempts', wait)
-  try {
-    const rejected = await moderate(jevAsk(env.TYPESAFE_API_KEY), { name: body.name })
-    if (rejected.length) return json(JSON.stringify({ error: 'rejected', fields: rejected }), { status: 422 })
-    return json(JSON.stringify({ ok: true, name: body.name }))
-  } catch (e) {
-    if (!(e instanceof ModerationUnavailable)) throw e
-    console.error('chat moderation unavailable:', e.message, e.cause ?? '')
-    return retryLater(503, 'moderation unavailable', 10)
-  }
+  const rejected = await moderate(jevAsk(env.TYPESAFE_API_KEY), { name: body.name })
+  if (rejected.length) return json(JSON.stringify({ error: 'rejected', fields: rejected }), { status: 422 })
+  return json(JSON.stringify({ ok: true, name: body.name }))
 }
 
 export default {

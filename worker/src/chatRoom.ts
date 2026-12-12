@@ -2,13 +2,12 @@ import { DurableObject } from 'cloudflare:workers'
 import { CHAT } from '../../shared/chat'
 import type { ChatFeed, ChatField, ChatMessage } from '../../shared/types'
 import { ChatLog, RateLimiter, type SavedChat } from './chat'
-import { jevAsk, moderate, ModerationUnavailable } from './moderation'
+import { jevAsk, moderate } from './moderation'
 
 export type PostResult =
   | { ok: true; message: ChatMessage }
   | { ok: false; reason: 'rejected'; fields: ChatField[] }
   | { ok: false; reason: 'rate-limited'; retryAfter: number }
-  | { ok: false; reason: 'unavailable' }
 
 const KEY = 'chat'
 
@@ -35,19 +34,12 @@ export class ChatRoom extends DurableObject<Env> {
     return (await this.chat()).since(trip, after)
   }
 
-  /** Checks name and message with Jev and posts the message if neither is offensive. */
+  /** Checks name and message with Jev and posts the message unless Jev finds one of them offensive. */
   async post(p: { trip: string; author: string; name: string; text: string }): Promise<PostResult> {
     const retryAfter = this.limiter.take(p.author, Date.now() / 1000)
     if (retryAfter > 0) return { ok: false, reason: 'rate-limited', retryAfter }
 
-    let rejected: ChatField[]
-    try {
-      rejected = await moderate(jevAsk(this.env.TYPESAFE_API_KEY), { name: p.name, text: p.text })
-    } catch (e) {
-      if (!(e instanceof ModerationUnavailable)) throw e
-      console.error('chat moderation unavailable:', e.message, e.cause ?? '')
-      return { ok: false, reason: 'unavailable' }
-    }
+    const rejected: ChatField[] = await moderate(jevAsk(this.env.TYPESAFE_API_KEY), { name: p.name, text: p.text })
     if (rejected.length) return { ok: false, reason: 'rejected', fields: rejected }
 
     const log = await this.chat()

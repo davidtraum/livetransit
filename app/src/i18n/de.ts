@@ -177,7 +177,6 @@ const de = {
       textInvalid: 'Eine Nachricht darf höchstens {max} Zeichen haben.',
       rejected: 'Nachricht abgelehnt: Sie ist anstößig. Bitte formulier sie anders.',
       rateLimited: 'Nicht so schnell. Warte einen Moment.',
-      unavailable: 'Die Prüfung der Nachrichten ist gerade nicht erreichbar. Versuch es gleich noch einmal.',
       failed: 'Senden hat nicht geklappt. Bist du online?',
     },
   },

@@ -4,7 +4,7 @@ import type { ChatFeed, ChatMessage } from '../shared/types'
 import { authorTag, ChatLog, parseAfter, parseChatPost, parseNameCheck, RateLimiter } from '../worker/src/chat'
 import { ChatRoom } from '../worker/src/chatRoom'
 import worker from '../worker/src/index'
-import { moderate, ModerationUnavailable, REJECT_FROM, type Ask } from '../worker/src/moderation'
+import { moderate, REJECT_FROM, type Ask } from '../worker/src/moderation'
 
 describe('chat rules', () => {
   it('tidies names and turns down unusable ones', () => {
@@ -163,13 +163,17 @@ describe('moderate', () => {
     expect(await moderate(at(REJECT_FROM - 0.01), { name: 'x', text: 'y' })).toEqual([])
   })
 
-  it('fails closed without a client, on errors and on odd answers', async () => {
-    await expect(moderate(null, { name: 'Anna' })).rejects.toBeInstanceOf(ModerationUnavailable)
-    await expect(moderate(async () => Promise.reject(new Error('down')), { name: 'Anna' })).rejects.toBeInstanceOf(ModerationUnavailable)
-    await expect(moderate(async () => ({}), { name: 'Anna' })).rejects.toBeInstanceOf(ModerationUnavailable)
-    await expect(moderate(async () => ({ name: 0.1 }), { name: 'Anna', text: 'Hi' })).rejects.toBeInstanceOf(ModerationUnavailable)
-    await expect(moderate(async () => ({ name: Number.NaN }), { name: 'Anna' })).rejects.toBeInstanceOf(ModerationUnavailable)
-    await expect(moderate(async () => ({ name: 1.5 }), { name: 'Anna' })).rejects.toBeInstanceOf(ModerationUnavailable)
+  it('lets everything through without a client, on errors and on odd answers', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await moderate(null, { name: 'Arschloch', text: 'Du Idiot' })).toEqual([])
+    expect(await moderate(async () => Promise.reject(new Error('down')), { name: 'Arschloch', text: 'Du Idiot' })).toEqual([])
+    expect(await moderate(async () => ({}), { name: 'Anna' })).toEqual([])
+    expect(await moderate(async () => ({ name: Number.NaN }), { name: 'Anna' })).toEqual([])
+    expect(await moderate(async () => ({ name: 1.5 }), { name: 'Anna' })).toEqual([])
+    // a usable verdict on one field still counts
+    expect(await moderate(async () => ({ name: 0.9 }), { name: 'Arschloch', text: 'Hi' })).toEqual(['name'])
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
   })
 })
 
@@ -327,18 +331,24 @@ describe('chat API', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('posts nothing when Jev cannot be asked', async () => {
+  it('lets everything through when Jev cannot be asked', async () => {
     env.TYPESAFE_API_KEY = undefined
-    expect((await post('/api/chat', { trip: 'trip-off', device: nextDevice(), name: 'Anna', text: 'Hallo' })).status).toBe(503)
-    expect((await post('/api/chat/name', { device: nextDevice(), name: 'Anna' })).status).toBe(503)
+    expect((await post('/api/chat', { trip: 'trip-off', device: nextDevice(), name: 'Anna', text: 'Du Idiot' })).status).toBe(200)
+    expect(await (await post('/api/chat/name', { device: nextDevice(), name: 'Arschloch' })).json()).toEqual({ ok: true, name: 'Arschloch' })
     expect(calls).toHaveLength(0)
 
+    // wrong key: no retry
     env.TYPESAFE_API_KEY = 'ts-wrong-key'
     typesafeStatus = 401
-    const res = await post('/api/chat', { trip: 'trip-off', device: nextDevice(), name: 'Anna', text: 'Hallo' })
-    expect(res.status).toBe(503)
-    expect(res.headers.get('retry-after')).toBe('10')
-    expect((await feed('trip-off')).messages).toEqual([])
+    expect((await post('/api/chat', { trip: 'trip-off', device: nextDevice(), name: 'Ben', text: 'Hallo' })).status).toBe(200)
+    expect(calls).toHaveLength(1)
+
+    // overloaded: one retry, then through
+    typesafeStatus = 503
+    expect((await post('/api/chat', { trip: 'trip-off', device: nextDevice(), name: 'Cem', text: 'Moin' })).status).toBe(200)
+    expect(calls).toHaveLength(3)
+
+    expect((await feed('trip-off')).messages.map((m) => m.text)).toEqual(['Du Idiot', 'Hallo', 'Moin'])
   })
 
   it('rejects broken requests', async () => {

@@ -49,8 +49,6 @@ function errorText(result: Exclude<SendResult | NameResult, 'sent' | 'ok' | 'inv
       return t('chat.errors.nameRejectedLater')
     case 'rate-limited':
       return t('chat.errors.rateLimited')
-    case 'unavailable':
-      return t('chat.errors.unavailable')
     case 'failed':
       return t('chat.errors.failed')
   }

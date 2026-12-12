@@ -73,8 +73,8 @@ Wer in ein Fahrzeug eingecheckt ist, kann mit den anderen Eingecheckten chatten:
 - **Moderation:** Jeder Name und jede Nachricht geht vor dem Speichern an **Jev**, das Entscheidungsmodell von
   [TypeSafe](https://typesafe.ai) (`@typesafe-ai/sdk`, Modell `jev-latest`). Gefragt wird per Ja/Nein-Frage, ob der
   Text anstößig ist (Beleidigung, Hetze, Sexuelles, Gewalt, Extremismus, derbe Ausdrücke). Ab einer Wahrscheinlichkeit
-  von 50 % wird abgelehnt (`REJECT_FROM` in `worker/src/moderation.ts`). Gibt es keine Antwort von Jev (kein API-Key,
-  Dienst nicht erreichbar), wird nichts gepostet.
+  von 50 % wird abgelehnt (`REJECT_FROM` in `worker/src/moderation.ts`). Klappt die Prüfung nicht (kein API-Key,
+  Dienst nicht erreichbar, nach 4 s keine Antwort), geht alles ungeprüft durch; der Worker loggt eine Warnung.
 - **Speicher:** Ein Durable Object (`ChatRoom`) pro Fahrt hält die letzten 100 Nachrichten und löscht alles einen Tag
   nach der letzten Nachricht. Pro Absender höchstens 8 Versuche pro Minute, mindestens 2 s Abstand.
 - **Privatsphäre:** Andere sehen statt der Geräte-ID nur ein Kürzel, das pro Fahrt anders ist.
