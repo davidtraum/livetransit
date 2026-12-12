@@ -61,10 +61,25 @@ export function lonLatToTile(lon: number, lat: number, z: number): { x: number; 
   return { x: Math.min(n - 1, Math.max(0, x)), y: Math.min(n - 1, Math.max(0, y)) }
 }
 
-export function isValidTile(z: number, x: number, y: number): boolean {
-  if (!(z in DATA_ZOOMS)) return false
+function inTileRange(z: number, x: number, y: number): boolean {
   const n = 2 ** z
   return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < n && y < n
+}
+
+export function isValidTile(z: number, x: number, y: number): boolean {
+  return z in DATA_ZOOMS && inTileRange(z, x, y)
+}
+
+/**
+ * Stations come in z12 tiles (a few km across, up to ~300 stations in a big
+ * city). They hardly ever change, so one tile is cached for a day.
+ */
+export const STOP_TILE_ZOOM = 12
+/** From this map zoom on stations are loaded and drawn. */
+export const MIN_STOP_ZOOM = 12
+
+export function isValidStopTile(z: number, x: number, y: number): boolean {
+  return z === STOP_TILE_ZOOM && inTileRange(z, x, y)
 }
 
 /**

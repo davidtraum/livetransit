@@ -10,18 +10,24 @@ import MapControls from './components/MapControls.vue'
 import MapView from './components/MapView.vue'
 import SearchBar from './components/SearchBar.vue'
 import Toast from './components/Toast.vue'
+import { selectedStopId } from './composables/useStation'
 import { selectedId } from './composables/useTrip'
 import { fetchServerTime } from './lib/api'
 import { syncClock } from './lib/clock'
 
 const route = useRoute()
 const router = useRouter()
-const onMap = computed(() => route.name === 'home' || route.name === 'trip')
+const onMap = computed(() => route.name === 'home' || route.name === 'trip' || route.name === 'stop')
+const withSheet = computed(() => route.name === 'trip' || route.name === 'stop')
 
-// the URL is the source of truth for which vehicle is selected
+// the URL is the source of truth for which vehicle or station is selected
 watch(
-  () => route.params.id,
-  (id) => (selectedId.value = typeof id === 'string' && id ? id : null),
+  () => [route.name, route.params.id] as const,
+  ([name, param]) => {
+    const id = typeof param === 'string' && param ? param : null
+    selectedId.value = name === 'trip' ? id : null
+    selectedStopId.value = name === 'stop' ? id : null
+  },
   { immediate: true },
 )
 
@@ -63,7 +69,7 @@ onBeforeUnmount(() => {
         <Toast />
       </div>
 
-      <div v-show="onMap" class="status" :class="{ 'with-sheet': route.name === 'trip' }">
+      <div v-show="onMap" class="status" :class="{ 'with-sheet': withSheet }">
         <LiveStatus />
       </div>
 

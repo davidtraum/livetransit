@@ -94,6 +94,71 @@ export interface PlaceMatch {
   modes: ModeGroup[]
 }
 
+/** A station on the map: all platforms and feeds of one place grouped together. */
+export interface StopMarker {
+  id: string
+  name: string
+  lat: number
+  lon: number
+  /** vehicle classes serving it, most important first */
+  modes: ModeGroup[]
+  /** how busy the station is (relative, higher = busier); decides which labels win */
+  importance: number
+}
+
+/** Stations of one slippy-map tile. */
+export interface StopTile {
+  z: number
+  x: number
+  y: number
+  stops: StopMarker[]
+}
+
+export interface StopLine {
+  mode: ModeGroup
+  name: string
+}
+
+/** Facts about a station that do not change during the day. */
+export interface StopInfo {
+  id: string
+  name: string
+  lat: number
+  lon: number
+  modes: ModeGroup[]
+  /** local lines serving the station, by mode (most important first), then name */
+  lines: StopLine[]
+}
+
+export type StopEventKind = 'departures' | 'arrivals'
+
+/** One row of a departure or arrival board. */
+export interface StopEvent {
+  tripId: string
+  line: string
+  mode: ModeGroup
+  /** destination for departures, origin for arrivals */
+  direction: string
+  /** realtime if available, else scheduled */
+  time: number
+  scheduled: number
+  realtime: boolean
+  track: string | null
+  /** the vehicle uses another track than planned */
+  trackChanged: boolean
+  cancelled: boolean
+}
+
+/** The next departures or arrivals at a station. */
+export interface StopBoard {
+  stopId: string
+  kind: StopEventKind
+  events: StopEvent[]
+  /** pass as `cursor` to get the events after these, null = no more */
+  nextCursor: string | null
+  generatedAt: number
+}
+
 export interface ApiError {
   error: string
 }

@@ -1,4 +1,4 @@
-import type { JourneyPlan, PlaceMatch, TripDetails, VehicleTile } from '@shared/types'
+import type { JourneyPlan, PlaceMatch, StopBoard, StopEventKind, StopInfo, StopTile, TripDetails, VehicleTile } from '@shared/types'
 
 /** Empty in dev (Vite proxies /api), absolute worker URL for native builds. */
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
@@ -67,4 +67,18 @@ export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPl
   if (q.arriveBy) params.set('arriveBy', '1')
   if (q.cursor) params.set('cursor', q.cursor)
   return getJson(`/api/plan?${params}`, signal)
+}
+
+export function fetchStopTile(z: number, x: number, y: number, signal?: AbortSignal): Promise<StopTile> {
+  return getJson(`/api/stops/${z}/${x}/${y}`, signal)
+}
+
+export function fetchStopInfo(id: string, signal?: AbortSignal): Promise<StopInfo> {
+  return getJson(`/api/stop?id=${encodeURIComponent(id)}`, signal)
+}
+
+export function fetchStopBoard(id: string, kind: StopEventKind, cursor?: string | null, signal?: AbortSignal): Promise<StopBoard> {
+  const params = new URLSearchParams({ id, kind })
+  if (cursor) params.set('cursor', cursor)
+  return getJson(`/api/stoptimes?${params}`, signal)
 }

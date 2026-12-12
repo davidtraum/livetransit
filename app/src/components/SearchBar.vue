@@ -3,6 +3,7 @@ import type { PlaceMatch } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { flyTo, mapCenter, searchPin } from '@/composables/useMap'
+import { rememberStop } from '@/composables/useStops'
 import { following } from '@/composables/useTrip'
 import {
   searchVehicles,
@@ -90,9 +91,16 @@ function clear() {
 function pickPlace(p: PlaceMatch) {
   query.value = p.name
   close()
+  if (p.type === 'STOP') {
+    // straight to the departure board; the map flies there on its own
+    searchPin.value = null
+    rememberStop({ id: p.id, name: p.name, lat: p.lat, lon: p.lon, modes: p.modes, importance: 0 })
+    void router.push({ name: 'stop', params: { id: p.id } })
+    return
+  }
   searchPin.value = { lon: p.lon, lat: p.lat, name: p.name }
   if (router.currentRoute.value.name !== 'home') void router.push({ name: 'home' })
-  flyTo(p.lon, p.lat, p.type === 'STOP' ? 15.5 : 14)
+  flyTo(p.lon, p.lat, 14)
 }
 
 function pickVehicle(hit: VehicleSearchHit) {

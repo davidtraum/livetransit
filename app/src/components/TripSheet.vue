@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { TripStop } from '@shared/types'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { overlayInset } from '@/composables/useMap'
+import { isDesktop } from '@/composables/useLayout'
 import { following, selectedId, trip, tripError, tripLoading, tripProgress } from '@/composables/useTrip'
 import { getVehicle } from '@/composables/useVehicles'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
@@ -10,13 +10,12 @@ import { MODE_STYLE, splitLineName } from '@/lib/theme'
 import DelayChip from './DelayChip.vue'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
+import MapSheet from './MapSheet.vue'
 
 const router = useRouter()
-const sheet = ref<HTMLElement>()
 const list = ref<HTMLElement>()
 const expanded = ref(false)
 const now = ref(serverNow())
-const isDesktop = ref(window.matchMedia('(min-width: 768px)').matches)
 
 const nowTimer = setInterval(() => (now.value = serverNow()), 5000)
 
@@ -73,52 +72,6 @@ function toggleFollow() {
   if (following.value && !isDesktop.value) expanded.value = false
 }
 
-// --- drag the sheet up / down on phones ---
-let dragStartY = 0
-let dragging = false
-const dragOffset = ref(0)
-
-function onPointerDown(e: PointerEvent) {
-  if (isDesktop.value) return
-  dragging = true
-  dragStartY = e.clientY
-  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-}
-
-function onPointerMove(e: PointerEvent) {
-  if (!dragging) return
-  dragOffset.value = e.clientY - dragStartY
-}
-
-function onPointerUp() {
-  if (!dragging) return
-  dragging = false
-  const dy = dragOffset.value
-  dragOffset.value = 0
-  if (Math.abs(dy) < 6) expanded.value = !expanded.value
-  else if (dy < -40) expanded.value = true
-  else if (dy > 40) {
-    if (expanded.value) expanded.value = false
-    else if (dy > 110) close()
-  }
-}
-
-// --- keep the map camera clear of the sheet ---
-let observer: ResizeObserver | null = null
-const media = window.matchMedia('(min-width: 768px)')
-const onMedia = () => {
-  isDesktop.value = media.matches
-  reportInset()
-}
-
-function reportInset() {
-  const el = sheet.value
-  if (!el) return
-  overlayInset.value = isDesktop.value
-    ? { bottom: 0, left: el.offsetWidth + 16 }
-    : { bottom: Math.min(el.offsetHeight, window.innerHeight * 0.5), left: 0 }
-}
-
 async function scrollToCurrent() {
   await nextTick()
   const el = list.value?.querySelector<HTMLElement>('.stop.current')
@@ -132,31 +85,12 @@ watch(
 )
 watch(expanded, (v) => v && scrollToCurrent())
 
-onMounted(() => {
-  observer = new ResizeObserver(reportInset)
-  if (sheet.value) observer.observe(sheet.value)
-  media.addEventListener('change', onMedia)
-  reportInset()
-})
-
-onBeforeUnmount(() => {
-  clearInterval(nowTimer)
-  observer?.disconnect()
-  media.removeEventListener('change', onMedia)
-  overlayInset.value = { bottom: 0, left: 0 }
-})
+onBeforeUnmount(() => clearInterval(nowTimer))
 </script>
 
 <template>
-  <aside
-    ref="sheet"
-    class="sheet"
-    :class="{ expanded: expanded || isDesktop, dragging: dragOffset !== 0 }"
-    :style="dragOffset ? { transform: `translateY(${Math.max(-80, dragOffset)}px)` } : undefined"
-    aria-label="Fahrzeugdetails"
-  >
-    <div class="grab" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="onPointerUp">
-      <span class="handle" />
+  <MapSheet v-model:expanded="expanded" label="Fahrzeugdetails" @close="close">
+    <template #header>
       <header>
         <LineBadge :mode="mode" :line="line" size="lg" />
         <div class="title">
@@ -174,7 +108,7 @@ onBeforeUnmount(() => {
           <Icon name="close" />
         </button>
       </header>
-    </div>
+    </template>
 
     <div class="status-row">
       <DelayChip :delay="currentDelay" :cancelled="trip?.cancelled" />
@@ -219,61 +153,10 @@ onBeforeUnmount(() => {
     <div v-else-if="tripLoading" class="skeleton">
       <span v-for="n in 4" :key="n" />
     </div>
-  </aside>
+  </MapSheet>
 </template>
 
 <style scoped>
-.sheet {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  /* above the map controls, below the search bar */
-  z-index: 27;
-  display: flex;
-  flex-direction: column;
-  max-height: 34%;
-  padding: 0 16px calc(16px + var(--safe-bottom));
-  border-radius: 26px 26px 0 0;
-  border: 2px solid var(--line);
-  border-bottom: 0;
-  background: var(--surface);
-  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.1);
-  animation: sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
-  transition:
-    max-height 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 200ms ease;
-}
-
-.sheet.expanded {
-  max-height: 78%;
-}
-
-.sheet.dragging {
-  transition: none;
-}
-
-@keyframes sheet-in {
-  from {
-    transform: translateY(40px);
-    opacity: 0;
-  }
-}
-
-.grab {
-  touch-action: none;
-  cursor: grab;
-}
-
-.handle {
-  display: block;
-  width: 44px;
-  height: 5px;
-  margin: 10px auto 6px;
-  border-radius: 999px;
-  background: var(--line);
-}
-
 header {
   display: flex;
   align-items: center;
@@ -545,34 +428,6 @@ header {
 @keyframes shimmer {
   to {
     background-position: -200% 0;
-  }
-}
-
-/* ---- tablets & desktop: floating side panel ---- */
-@media (min-width: 768px) {
-  .sheet,
-  .sheet.expanded {
-    top: calc(var(--safe-top) + 84px);
-    left: calc(var(--safe-left) + 16px);
-    right: auto;
-    bottom: 16px;
-    width: 380px;
-    max-height: none;
-    padding-bottom: 16px;
-    border-radius: var(--radius-lg);
-    border-bottom: 2px solid var(--line);
-    box-shadow: var(--shadow-float);
-    animation: pop-in 180ms ease-out;
-  }
-
-  .handle {
-    visibility: hidden;
-    height: 0;
-    margin: 6px 0 0;
-  }
-
-  .grab {
-    cursor: default;
   }
 }
 </style>

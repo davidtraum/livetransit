@@ -17,6 +17,11 @@ export interface UpPlace {
   track?: string
   scheduledTrack?: string
   cancelled?: boolean
+  /* stops and stop times only */
+  importance?: number
+  modes?: string[]
+  pickupType?: string
+  dropoffType?: string
 }
 
 export interface UpTripSegment {
@@ -87,6 +92,37 @@ export interface UpMatch {
   lon: number
   areas?: { name: string; adminLevel?: number; matched?: boolean; default?: boolean }[]
   modes?: string[]
+}
+
+export interface UpStopTime {
+  place: UpPlace
+  mode: string
+  realTime: boolean
+  headsign?: string
+  tripFrom?: { name: string }
+  tripTo?: { name: string }
+  tripId: string
+  displayName?: string
+  routeShortName?: string
+  tripShortName?: string
+  cancelled?: boolean
+  tripCancelled?: boolean
+}
+
+export interface UpStopTimes {
+  stopTimes: UpStopTime[]
+  place: UpPlace
+  nextPageCursor?: string
+}
+
+export interface UpRoute {
+  mode: string
+  routeShortName?: string
+}
+
+export interface UpStopDetails {
+  place: UpPlace
+  routes: UpRoute[]
 }
 
 export class UpstreamError extends Error {
@@ -236,6 +272,33 @@ export class Upstream {
     }
     if (opts.cursor) params.pageCursor = opts.cursor
     return this.get('/api/v6/plan', params, 15_000)
+  }
+
+  /** Stations in a bounding box, platforms and feeds of one place grouped into one entry. */
+  stops(b: { south: number; west: number; north: number; east: number }): Promise<UpPlace[]> {
+    return this.get('/api/v6/map/stops', {
+      min: `${b.south.toFixed(5)},${b.west.toFixed(5)}`,
+      max: `${b.north.toFixed(5)},${b.east.toFixed(5)}`,
+      grouped: 'true',
+      language: 'de',
+    })
+  }
+
+  /** Next departures or arrivals; includes the stop's other platforms and same-named stops of other feeds. */
+  stopTimes(stopId: string, arrivals: boolean, n: number, cursor?: string): Promise<UpStopTimes> {
+    const params: Record<string, string | number> = { stopId, n, language: 'de', withAlerts: 'false' }
+    if (arrivals) {
+      params.arriveBy = 'true'
+      // arriveBy alone would look into the past
+      params.direction = 'LATER'
+    }
+    if (cursor) params.pageCursor = cursor
+    return this.get('/api/v6/stoptimes', params)
+  }
+
+  /** Station metadata and every route serving it. */
+  stopDetails(stopId: string): Promise<UpStopDetails> {
+    return this.get('/api/v6/stop', { stopId, language: 'de' })
   }
 
   geocode(text: string, lat?: number, lon?: number): Promise<UpMatch[]> {

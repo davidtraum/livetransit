@@ -8,6 +8,8 @@ import { useRouter } from 'vue-router'
 import { ALL_MODE_GROUPS } from '@shared/modes'
 import { userPosition } from '@/composables/useGeolocation'
 import { mapInstance, overlayInset, searchPin } from '@/composables/useMap'
+import { selectedStopId, stopInfo } from '@/composables/useStation'
+import { getStop, startStopLoading } from '@/composables/useStops'
 import { toast } from '@/composables/useToast'
 import { following, selectedId, selectedPosition, trip, tripProgress, tripSegments } from '@/composables/useTrip'
 import { getVehicle, hiddenModes, startVehicleLoading, vehicleFeatures } from '@/composables/useVehicles'
@@ -29,14 +31,25 @@ const container = ref<HTMLDivElement>()
 let map: MapLibreMap | null = null
 let raf = 0
 let stopLoading: (() => void) | null = null
+let stopStopLoading: (() => void) | null = null
 let routeTimer: ReturnType<typeof setInterval> | undefined
 let forceVehicleRender = true
 let lastVehicleRender = 0
 let selectedShown = false
 let focusPending = false
 let followEaseUntil = 0
+let stopFocusPending = false
+let stopSelectedAt = 0
+/** The sheet settles its height a moment after opening; until then keep the station clear of it. */
+const STOP_REFOCUS_MS = 3000
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+const INK = '#4b4b4b'
+
+const VEHICLE_LAYERS = ['vehicle-dot', 'vehicle-pill', 'selected-pill']
+const STOP_LAYERS = ['stops-rail', 'stops-local', 'stop-labels-rail', 'stop-labels-local', 'selected-stop']
+/** busy stations win label collisions */
+const BY_IMPORTANCE = ['-', 0, ['get', 'importance']] as unknown as ExpressionSpecification
 
 const byMode = (pick: (m: (typeof MODE_STYLE)['bus']) => string) =>
   ['match', ['get', 'mode'], ...ALL_MODE_GROUPS.flatMap((m) => [m, pick(MODE_STYLE[m])]), '#999999'] as unknown as ExpressionSpecification
@@ -56,9 +69,71 @@ function readView(): { center: [number, number]; zoom: number } {
 }
 
 function addLayers(m: MapLibreMap) {
-  for (const id of ['route', 'route-stops', 'vehicles', 'search-pin', 'me', 'selected']) {
+  for (const id of ['stops', 'selected-stop', 'route', 'route-stops', 'vehicles', 'search-pin', 'me', 'selected']) {
     m.addSource(id, { type: 'geojson', data: EMPTY })
   }
+
+  // --- stations: rail stations from MIN_STOP_ZOOM, bus & tram stops only further in ---
+  m.addLayer({
+    id: 'stops-local',
+    type: 'circle',
+    source: 'stops',
+    minzoom: 14.5,
+    filter: ['!', ['get', 'rail']],
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.5, 2.5, 17, 5],
+      'circle-color': '#ffffff',
+      'circle-stroke-color': '#9a9a9a',
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 14.5, 1.5, 17, 2],
+    },
+  })
+  m.addLayer({
+    id: 'stops-rail',
+    type: 'circle',
+    source: 'stops',
+    filter: ['get', 'rail'],
+    layout: { 'circle-sort-key': ['get', 'importance'] },
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3, 14, 4.5, 17, 7],
+      'circle-color': '#ffffff',
+      'circle-stroke-color': INK,
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 15, 2.5],
+    },
+  })
+  m.addLayer({
+    id: 'stop-labels-local',
+    type: 'symbol',
+    source: 'stops',
+    minzoom: 15.5,
+    filter: ['!', ['get', 'rail']],
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': LABEL_FONT,
+      'text-size': 11,
+      'text-anchor': 'top',
+      'text-offset': [0, 0.7],
+      'text-max-width': 10,
+      'symbol-sort-key': BY_IMPORTANCE,
+    },
+    paint: { 'text-color': '#8a8a8a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+  })
+  m.addLayer({
+    id: 'stop-labels-rail',
+    type: 'symbol',
+    source: 'stops',
+    minzoom: 13.5,
+    filter: ['get', 'rail'],
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': LABEL_FONT,
+      'text-size': 12,
+      'text-anchor': 'top',
+      'text-offset': [0, 0.8],
+      'text-max-width': 11,
+      'symbol-sort-key': BY_IMPORTANCE,
+    },
+    paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+  })
 
   // --- route of the selected vehicle ---
   m.addLayer({
@@ -108,6 +183,40 @@ function addLayers(m: MapLibreMap) {
       'text-halo-color': '#ffffff',
       'text-halo-width': 2,
     },
+  })
+
+  // --- selected station: below the vehicles, so trains can be watched pulling in ---
+  m.addLayer({
+    id: 'selected-stop-halo',
+    type: 'circle',
+    source: 'selected-stop',
+    paint: { 'circle-radius': 18, 'circle-color': INK, 'circle-opacity': 0.12 },
+  })
+  m.addLayer({
+    id: 'selected-stop',
+    type: 'circle',
+    source: 'selected-stop',
+    paint: {
+      'circle-radius': 8,
+      'circle-color': '#ffffff',
+      'circle-stroke-color': INK,
+      'circle-stroke-width': 4,
+    },
+  })
+  m.addLayer({
+    id: 'selected-stop-label',
+    type: 'symbol',
+    source: 'selected-stop',
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': LABEL_FONT,
+      'text-size': 14,
+      'text-anchor': 'top',
+      'text-offset': [0, 1.3],
+      'text-max-width': 14,
+      'text-allow-overlap': true,
+    },
+    paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2.5 },
   })
 
   // --- vehicles: chunky dots when zoomed out ---
@@ -277,6 +386,38 @@ function loop(ts: number) {
   if (!map || document.hidden) return
   renderVehicles(ts)
   renderSelected(ts)
+  if (stopFocusPending) focusSelectedStop()
+}
+
+function selectedStop(): { lon: number; lat: number; name: string } | null {
+  const id = selectedStopId.value
+  return id ? (getStop(id) ?? stopInfo.value) : null
+}
+
+function updateSelectedStop() {
+  const s = selectedStop()
+  void source('selected-stop')?.setData(
+    s ? { type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { name: s.name } } : EMPTY,
+  )
+}
+
+/** Brings the selected station into the part of the map the sheet and search bar leave free. */
+function focusSelectedStop() {
+  const s = selectedStop()
+  if (!map || !s) return // coordinates arrive with the station details
+  stopFocusPending = false
+  const p = map.project([s.lon, s.lat])
+  const pad = currentPadding()
+  const canvas = map.getCanvas()
+  const w = canvas.clientWidth
+  const h = canvas.clientHeight
+  const inView = p.x > pad.left + 24 && p.x < w - 24 && p.y > pad.top && p.y < h - pad.bottom - 24
+  if (inView && map.getZoom() >= 13) return
+  const center: [number, number] = [s.lon, s.lat]
+  const zoom = Math.max(map.getZoom(), 15.5)
+  // nearby: glide; far away (search, deep link): fly
+  if (map.getBounds().contains(center)) map.easeTo({ center, zoom, padding: pad, duration: 500 })
+  else map.flyTo({ center, zoom, padding: pad, speed: 1.6, essential: true })
 }
 
 function updateRoute() {
@@ -314,23 +455,29 @@ function onMapClick(e: MapMouseEvent) {
     [e.point.x - pad, e.point.y - pad],
     [e.point.x + pad, e.point.y + pad],
   ]
-  const hits = map.queryRenderedFeatures(box, { layers: ['vehicle-dot', 'vehicle-pill', 'selected-pill'] })
-  let bestId: string | null = null
+  const layers = [...VEHICLE_LAYERS, ...STOP_LAYERS].filter((l) => map!.getLayer(l))
+  const hits = map.queryRenderedFeatures(box, { layers })
+  // whatever is drawn closest to the finger wins, vehicle or station
+  let best: { kind: 'trip' | 'stop'; id: string } | null = null
   let bestDist = Infinity
   for (const f of hits) {
+    const isStop = STOP_LAYERS.includes(f.layer.id)
+    const id = isStop && f.layer.id === 'selected-stop' ? selectedStopId.value : (f.properties?.id as string | undefined)
+    if (!id) continue
     const coords = (f.geometry as GeoJSON.Point).coordinates as [number, number]
     const p = map.project(coords)
     const d = (p.x - e.point.x) ** 2 + (p.y - e.point.y) ** 2
-    if (d < bestDist && f.properties?.id) {
+    if (d < bestDist) {
       bestDist = d
-      bestId = f.properties.id as string
+      best = { kind: isStop ? 'stop' : 'trip', id }
     }
   }
-  if (bestId) {
-    if (bestId !== selectedId.value) void router.push({ name: 'trip', params: { id: bestId } })
+  if (best) {
+    const current = best.kind === 'trip' ? selectedId.value : selectedStopId.value
+    if (best.id !== current) void router.push({ name: best.kind, params: { id: best.id } })
     return
   }
-  if (selectedId.value) void router.push({ name: 'home' })
+  if (selectedId.value || selectedStopId.value) void router.push({ name: 'home' })
 }
 
 function setUserPosition() {
@@ -342,9 +489,13 @@ function setUserPosition() {
   map.setPaintProperty('me-accuracy', 'circle-radius', ['interpolate', ['exponential', 2], ['zoom'], 0, r0, 22, r0 * 2 ** 22])
 }
 
+function currentPadding() {
+  return { top: TOP_INSET, bottom: overlayInset.value.bottom, left: overlayInset.value.left, right: 0 }
+}
+
 function applyPadding(animate: boolean) {
   if (!map) return
-  const padding = { top: TOP_INSET, bottom: overlayInset.value.bottom, left: overlayInset.value.left, right: 0 }
+  const padding = currentPadding()
   if (animate) map.easeTo({ padding, duration: 300 })
   else map.setPadding(padding)
 }
@@ -395,13 +546,19 @@ onMounted(() => {
     applyPadding(false)
     mapInstance.value = m
     stopLoading = startVehicleLoading(m, () => (forceVehicleRender = true))
+    stopStopLoading = startStopLoading(m, (data) => {
+      void source('stops')?.setData(data)
+      // a deep-linked station may only now have its coordinates
+      updateSelectedStop()
+    })
     setUserPosition()
     updateRoute()
+    updateSelectedStop()
     raf = requestAnimationFrame(loop)
   })
 
   m.on('click', onMapClick)
-  for (const layer of ['vehicle-dot', 'vehicle-pill', 'selected-pill']) {
+  for (const layer of [...VEHICLE_LAYERS, ...STOP_LAYERS]) {
     m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
     m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''))
   }
@@ -418,7 +575,15 @@ onMounted(() => {
 watch(userPosition, setUserPosition)
 watch(trip, updateRoute)
 watch(hiddenModes, () => (forceVehicleRender = true))
-watch(overlayInset, () => applyPadding(true), { deep: true })
+watch(
+  overlayInset,
+  () => {
+    applyPadding(true)
+    // re-check (and re-aim a camera move the padding animation just cut off)
+    if (selectedStopId.value && performance.now() - stopSelectedAt < STOP_REFOCUS_MS) stopFocusPending = true
+  },
+  { deep: true },
+)
 watch(selectedId, (id) => {
   forceVehicleRender = true
   focusPending = !!id
@@ -431,6 +596,12 @@ watch(following, (on) => {
   followEaseUntil = performance.now() + 900
   map.easeTo({ center: pos.pos, zoom: Math.max(map.getZoom(), 14), duration: 800 })
 })
+watch(selectedStopId, (id) => {
+  stopFocusPending = !!id
+  stopSelectedAt = performance.now()
+  updateSelectedStop()
+})
+watch(stopInfo, updateSelectedStop)
 watch(searchPin, (pin) => {
   void source('search-pin')?.setData(
     pin
@@ -443,6 +614,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   clearInterval(routeTimer)
   stopLoading?.()
+  stopStopLoading?.()
   mapInstance.value = null
   map?.remove()
   map = null

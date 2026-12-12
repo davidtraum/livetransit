@@ -1,0 +1,540 @@
+<script setup lang="ts">
+import { distance } from '@shared/geo'
+import type { ModeGroup, StopEvent } from '@shared/types'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { userPosition } from '@/composables/useGeolocation'
+import { isDesktop } from '@/composables/useLayout'
+import {
+  boardCursor,
+  boardError,
+  boardEvents,
+  boardKind,
+  boardLoading,
+  boardLoadingMore,
+  loadMoreEvents,
+  selectedStopId,
+  stopInfo,
+} from '@/composables/useStation'
+import { getStop, isRailStop } from '@/composables/useStops'
+import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
+import { MODE_STYLE } from '@/lib/theme'
+import Icon from './Icon.vue'
+import LineBadge from './LineBadge.vue'
+import MapSheet from './MapSheet.vue'
+
+const router = useRouter()
+const board = ref<HTMLElement>()
+const expanded = ref(false)
+const showAllLines = ref(false)
+const now = ref(serverNow())
+const nowTimer = setInterval(() => (now.value = serverNow()), 10_000)
+
+/** Lines per vehicle class before the rest hides behind "+N" (one row in the panel). */
+const LINES_PER_MODE = 5
+const RAIL_MODES: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban', 'subway'])
+
+/** What the map already knows, shown until the details arrive. */
+const marker = computed(() => (selectedStopId.value ? getStop(selectedStopId.value) : undefined))
+const name = computed(() => marker.value?.name ?? stopInfo.value?.name ?? 'Haltestelle')
+const modes = computed<ModeGroup[]>(() => (stopInfo.value?.modes.length ? stopInfo.value.modes : (marker.value?.modes ?? [])))
+const topMode = computed<ModeGroup>(() => modes.value[0] ?? 'bus')
+const kindLabel = computed(() => {
+  if (!modes.value.length) return 'Haltestelle'
+  return isRailStop(modes.value) ? 'Bahnhof' : 'Haltestelle'
+})
+
+const distanceLabel = computed(() => {
+  const p = userPosition.value
+  const s = marker.value ?? stopInfo.value
+  if (!p || !s) return null
+  const m = distance([p.lon, p.lat], [s.lon, s.lat])
+  return m < 1000 ? `${Math.round(m / 10) * 10} m entfernt` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km entfernt`
+})
+
+/** One row per vehicle class, so 37 regional trains at a hub do not hide its S- and U-Bahn. */
+const lineGroups = computed(() => {
+  const groups: { mode: ModeGroup; names: string[] }[] = []
+  for (const l of stopInfo.value?.lines ?? []) {
+    const last = groups.at(-1)
+    if (last?.mode === l.mode) last.names.push(l.name)
+    else groups.push({ mode: l.mode, names: [l.name] })
+  }
+  return groups
+})
+
+/** "Frankfurt (Main) " or "Mannheim, ": destinations in the same town are shown without it, like on real boards. */
+const townPrefix = computed(() => name.value.match(/^[^,()]+\([^)]*\)\s+|^[^,]+,\s*/)?.[0] ?? null)
+
+function shortDirection(direction: string): string {
+  const p = townPrefix.value
+  return p && direction.startsWith(p) && direction.length > p.length ? direction.slice(p.length) : direction
+}
+
+// gone is gone: a departed train leaves the board right away, not at the next refresh
+const events = computed(() => boardEvents.value.filter((e) => e.time >= now.value - 30))
+
+function delay(e: StopEvent): number | null {
+  return e.realtime ? delayMinutes(e.time, e.scheduled) : null
+}
+
+function countdown(e: StopEvent): string {
+  const min = Math.round((e.time - now.value) / 60)
+  if (min <= 0) return 'jetzt'
+  return min < 60 ? `${min} min` : ''
+}
+
+function trackLabel(e: StopEvent): string | null {
+  if (!e.track) return null
+  return `${RAIL_MODES.has(e.mode) ? 'Gl.' : 'Steig'} ${e.track}`
+}
+
+function openTrip(e: StopEvent) {
+  void router.push({ name: 'trip', params: { id: e.tripId } })
+}
+
+function close() {
+  void router.push({ name: 'home' })
+}
+
+watch(selectedStopId, () => {
+  showAllLines.value = false
+  board.value?.scrollTo({ top: 0 })
+})
+watch(boardKind, () => board.value?.scrollTo({ top: 0 }))
+
+onBeforeUnmount(() => clearInterval(nowTimer))
+</script>
+
+<template>
+  <MapSheet v-model:expanded="expanded" label="Haltestelle" peek="44%" @close="close">
+    <template #header>
+      <header>
+        <span
+          class="stop-icon"
+          :style="{ background: MODE_STYLE[topMode].color, borderBottomColor: MODE_STYLE[topMode].dark }"
+          aria-hidden="true"
+        >
+          <Icon name="stop" />
+        </span>
+        <div class="title">
+          <h2 class="name">{{ name }}</h2>
+          <div class="sub">
+            <span
+              v-for="m in modes"
+              :key="m"
+              class="mode-dot"
+              :style="{ background: MODE_STYLE[m].color }"
+              :title="MODE_STYLE[m].label"
+            />
+            <span class="sub-text">
+              {{ kindLabel }}<template v-if="distanceLabel"> · {{ distanceLabel }}</template>
+            </span>
+          </div>
+        </div>
+        <button class="icon-btn close" type="button" aria-label="Schließen" @pointerdown.stop @click="close">
+          <Icon name="close" />
+        </button>
+      </header>
+    </template>
+
+    <div v-if="lineGroups.length && (expanded || isDesktop)" class="lines" aria-label="Linien">
+      <div v-for="g in lineGroups" :key="g.mode" class="line-row" :aria-label="MODE_STYLE[g.mode].label">
+        <LineBadge
+          v-for="n in showAllLines ? g.names : g.names.slice(0, LINES_PER_MODE)"
+          :key="n"
+          :mode="g.mode"
+          :line="n"
+          size="sm"
+        />
+        <button
+          v-if="!showAllLines && g.names.length > LINES_PER_MODE"
+          class="more-lines"
+          type="button"
+          :aria-label="`${g.names.length - LINES_PER_MODE} weitere Linien anzeigen`"
+          @click="showAllLines = true"
+        >
+          +{{ g.names.length - LINES_PER_MODE }}
+        </button>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Anzeigetafel">
+      <button
+        class="tab"
+        :class="{ active: boardKind === 'departures' }"
+        type="button"
+        role="tab"
+        :aria-selected="boardKind === 'departures'"
+        @click="boardKind = 'departures'"
+      >
+        Abfahrten
+      </button>
+      <button
+        class="tab"
+        :class="{ active: boardKind === 'arrivals' }"
+        type="button"
+        role="tab"
+        :aria-selected="boardKind === 'arrivals'"
+        @click="boardKind = 'arrivals'"
+      >
+        Ankünfte
+      </button>
+    </div>
+
+    <div ref="board" class="board">
+      <div v-if="boardLoading && !events.length" class="skeleton">
+        <span v-for="n in 5" :key="n" />
+      </div>
+      <p v-else-if="boardError && !events.length" class="note error">{{ boardError }}</p>
+      <p v-else-if="!events.length" class="note">
+        {{ boardKind === 'departures' ? 'In nächster Zeit fährt hier nichts ab.' : 'In nächster Zeit kommt hier nichts an.' }}
+      </p>
+
+      <ol v-if="events.length" class="events">
+        <li v-for="e in events" :key="`${e.tripId}|${e.scheduled}`">
+          <button class="event" :class="{ cancelled: e.cancelled }" type="button" @click="openTrip(e)">
+            <span class="time">
+              <template v-for="d in [delay(e)]" :key="String(d)">
+                <span class="sched" :class="{ strike: d !== null && d !== 0, ontime: d === 0 }">{{ formatTime(e.scheduled) }}</span>
+                <span v-if="d !== null && d !== 0" class="rt" :class="d > 0 ? 'late' : 'early'">{{ formatTime(e.time) }}</span>
+              </template>
+            </span>
+            <span class="badge-col">
+              <LineBadge class="badge" :mode="e.mode" :line="e.line" size="sm" />
+            </span>
+            <span class="main">
+              <span class="direction">
+                <template v-if="boardKind === 'arrivals'">von </template>{{ shortDirection(e.direction) || MODE_STYLE[e.mode].label }}
+              </span>
+              <span v-if="trackLabel(e)" class="track" :class="{ changed: e.trackChanged }">{{ trackLabel(e) }}</span>
+            </span>
+            <span v-if="e.cancelled" class="in late">fällt aus</span>
+            <span v-else class="in" :class="{ now: countdown(e) === 'jetzt' }">{{ countdown(e) }}</span>
+          </button>
+        </li>
+      </ol>
+
+      <button
+        v-if="events.length && boardCursor"
+        class="btn later"
+        type="button"
+        :disabled="boardLoadingMore"
+        @click="loadMoreEvents"
+      >
+        <Icon v-if="boardLoadingMore" name="spinner" class="later-icon" />
+        Später
+      </button>
+    </div>
+  </MapSheet>
+</template>
+
+<style scoped>
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0 12px;
+}
+
+.stop-icon {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 15px;
+  border-bottom: 4px solid;
+  color: #fff;
+}
+
+.stop-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.sub-text {
+  margin-left: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mode-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.close {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.close svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- lines serving the station ---- */
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 168px;
+  margin-bottom: 12px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.line-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.more-lines {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+/* ---- departures / arrivals switch ---- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  border: 2px solid var(--line);
+}
+
+.tab {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tab.active {
+  background: var(--surface);
+  color: var(--blue-dark);
+  box-shadow: 0 2px 0 var(--line);
+}
+
+.tab:focus-visible {
+  outline: 3px solid var(--blue-soft);
+}
+
+/* ---- the board ---- */
+.board {
+  flex: 1;
+  min-height: 0;
+  margin: 8px -16px 0;
+  padding: 0 16px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.events li + li {
+  border-top: 2px solid var(--surface-soft);
+}
+
+.event {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+}
+
+.event:hover,
+.event:focus-visible {
+  background: var(--surface-soft);
+  outline: none;
+}
+
+.time {
+  display: flex;
+  flex-direction: column;
+  width: 44px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.sched.strike {
+  font-size: 12px;
+  color: var(--ink-mute);
+  text-decoration: line-through;
+}
+
+.sched.ontime {
+  color: var(--green-dark);
+}
+
+.rt.late {
+  color: var(--red);
+}
+
+.rt.early {
+  color: var(--blue-dark);
+}
+
+.badge-col {
+  display: flex;
+  width: 64px;
+  flex-shrink: 0;
+}
+
+/* long names ("FlixBus N952") must not push the destination out */
+.badge {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.direction {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.track {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.track.changed {
+  color: var(--red-dark);
+}
+
+.in {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.in.now {
+  color: var(--green-dark);
+}
+
+.in.late {
+  color: var(--red);
+}
+
+.event.cancelled .direction,
+.event.cancelled .time {
+  color: var(--ink-mute);
+  text-decoration: line-through;
+}
+
+.note {
+  margin: 18px 4px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.note.error {
+  color: var(--red-dark);
+}
+
+.later {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.later-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.skeleton span {
+  height: 18px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--surface-soft), var(--line), var(--surface-soft));
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+</style>

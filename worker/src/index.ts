@@ -1,6 +1,8 @@
-import { currentBucket, isValidTile, TILE_BUCKET_SECONDS, TILE_WINDOW_SECONDS } from '../../shared/tiles'
+import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_WINDOW_SECONDS, tileBounds } from '../../shared/tiles'
+import type { StopEventKind, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { toPlaceMatches } from './geocode'
+import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan } from './plan'
 import { buildTripDetails } from './trip'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
@@ -77,6 +79,61 @@ async function handleTrip(id: string | null, env: Env, ctx: ExecutionContext): P
   }
 }
 
+/** Upstream answers for an unknown stop id. */
+const isNotFound = (e: unknown) => e instanceof UpstreamError && (e.status === 404 || e.status === 400 || e.status === 422)
+const DAY = 86_400
+
+async function handleStopTile(z: number, x: number, y: number, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (!isValidStopTile(z, x, y)) return error(400, 'invalid tile')
+  const { body, source } = await cached(`v${CACHE_VERSION}:stops:${z}/${x}/${y}`, DAY, ctx, async () => {
+    const tile: StopTile = { z, x, y, stops: buildStopMarkers(await new Upstream(env).stops(tileBounds(z, x, y))) }
+    return JSON.stringify(tile)
+  })
+  return json(body, { maxAge: 6 * 3600, source })
+}
+
+function validStopId(id: string | null): id is string {
+  return !!id && id.length <= 300
+}
+
+async function handleStopInfo(id: string | null, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (!validStopId(id)) return error(400, 'missing stop id')
+  try {
+    const { body, source } = await cached(`v${CACHE_VERSION}:stop:${id}`, DAY, ctx, async () =>
+      JSON.stringify(buildStopInfo(await new Upstream(env).stopDetails(id))),
+    )
+    return json(body, { maxAge: 3600, source })
+  } catch (e) {
+    if (isNotFound(e)) return error(404, 'stop not found')
+    throw e
+  }
+}
+
+/** Events per page; a big station has this many in about ten minutes. */
+const BOARD_PAGE_SIZE = 40
+const BOARD_BUCKET_SECONDS = 30
+
+async function handleStopTimes(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const id = url.searchParams.get('id')
+  if (!validStopId(id)) return error(400, 'missing stop id')
+  const kind = (url.searchParams.get('kind') ?? 'departures') as StopEventKind
+  if (kind !== 'departures' && kind !== 'arrivals') return error(400, 'invalid kind')
+  const cursor = url.searchParams.get('cursor') ?? ''
+  if (cursor.length > 500) return error(400, 'invalid cursor')
+  const now = nowSeconds()
+  const bucket = now - (now % BOARD_BUCKET_SECONDS)
+  try {
+    const { body, source } = await cached(`v${CACHE_VERSION}:board:${kind}:${id}:${cursor}@${bucket}`, BOARD_BUCKET_SECONDS, ctx, async () => {
+      const res = await new Upstream(env).stopTimes(id, kind === 'arrivals', BOARD_PAGE_SIZE, cursor || undefined)
+      return JSON.stringify(buildStopBoard(id, kind, res, now))
+    })
+    return json(body, { maxAge: Math.max(1, bucket + BOARD_BUCKET_SECONDS - now), source })
+  } catch (e) {
+    if (isNotFound(e)) return error(404, 'stop not found')
+    throw e
+  }
+}
+
 async function handleGeocode(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const q = (url.searchParams.get('q') ?? '').trim()
   if (q.length < 2) return json('[]', { maxAge: 3600 })
@@ -147,6 +204,11 @@ export default {
 
       if (path === '/api/trip') return await handleTrip(url.searchParams.get('id'), env, ctx)
       if (path === '/api/geocode') return await handleGeocode(url, env, ctx)
+
+      const stopTile = path.match(/^\/api\/stops\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/)
+      if (stopTile) return await handleStopTile(Number(stopTile[1]), Number(stopTile[2]), Number(stopTile[3]), env, ctx)
+      if (path === '/api/stop') return await handleStopInfo(url.searchParams.get('id'), env, ctx)
+      if (path === '/api/stoptimes') return await handleStopTimes(url, env, ctx)
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
 
       if (path.startsWith('/api/')) return error(404, 'not found')

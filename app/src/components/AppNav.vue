@@ -7,7 +7,7 @@ import Icon from './Icon.vue'
 const route = useRoute()
 const router = useRouter()
 
-const onMap = computed(() => route.name === 'home' || route.name === 'trip')
+const onMap = computed(() => route.name === 'home' || route.name === 'trip' || route.name === 'stop')
 
 // coming back to the map restores the selected vehicle
 const lastMapPath = ref('/')
