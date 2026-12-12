@@ -19,6 +19,7 @@ defineProps<{
     | 'history'
     | 'checkin'
     | 'person'
+    | 'trash'
 }>()
 </script>
 
@@ -89,6 +90,9 @@ defineProps<{
     <template v-else-if="name === 'history'">
       <path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" />
       <path d="M4 4v4.5h4.5M12 8v4l2.5 2" />
+    </template>
+    <template v-else-if="name === 'trash'">
+      <path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 13.5h10l1-13.5M10 10.5v6M14 10.5v6" />
     </template>
   </svg>
 </template>

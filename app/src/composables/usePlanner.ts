@@ -65,6 +65,11 @@ export function rememberPlace(p: PlannerPlace) {
   saveJson(RECENT_KEY, recentPlaces.value)
 }
 
+export function clearRecentPlaces() {
+  recentPlaces.value = []
+  saveJson(RECENT_KEY, [])
+}
+
 function rememberSearch(s: RecentSearch) {
   recentSearches.value = pushRecent(recentSearches.value, s, searchKey, MAX_SEARCHES)
   saveJson(SEARCHES_KEY, recentSearches.value)

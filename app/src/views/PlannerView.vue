@@ -93,9 +93,9 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
             <span class="m-end"><Icon name="pin" /></span>
           </div>
           <div class="fields">
-            <StationInput v-model="fromPlace" :label="t('planner.from')" allow-mine />
+            <StationInput v-model="fromPlace" :label="t('planner.from')" :title="t('planner.pickFrom')" allow-mine />
             <span class="divider" />
-            <StationInput v-model="toPlace" :label="t('planner.to')" />
+            <StationInput v-model="toPlace" :label="t('planner.to')" :title="t('planner.pickTo')" />
           </div>
           <button class="icon-btn swap" type="button" :aria-label="t('planner.swap')" @click="swapPlaces">
             <Icon name="swap" />

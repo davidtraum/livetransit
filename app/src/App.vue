@@ -17,6 +17,7 @@ import { startGpsFeed } from './composables/useGps'
 import { selectedStopId } from './composables/useStation'
 import { selectedId } from './composables/useTrip'
 import { fetchServerTime } from './lib/api'
+import { handleBack } from './lib/back'
 import { syncClock } from './lib/clock'
 
 const route = useRoute()
@@ -47,6 +48,7 @@ onMounted(async () => {
   if (!Capacitor.isNativePlatform()) return
   await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
   await CapApp.addListener('backButton', () => {
+    if (handleBack()) return
     if (route.name !== 'home') void router.push({ name: 'home' })
     else void CapApp.exitApp()
   })
