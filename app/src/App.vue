@@ -5,10 +5,10 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppNav from './components/AppNav.vue'
-import CheckinBanner from './components/CheckinBanner.vue'
 import LiveStatus from './components/LiveStatus.vue'
 import MapControls from './components/MapControls.vue'
 import MapView from './components/MapView.vue'
+import MyTripBadge from './components/MyTripBadge.vue'
 import SearchBar from './components/SearchBar.vue'
 import Toast from './components/Toast.vue'
 import { resumeCheckin } from './composables/useCheckin'
@@ -66,7 +66,6 @@ onBeforeUnmount(() => {
 
       <div v-show="onMap" class="top">
         <SearchBar class="search" />
-        <CheckinBanner class="checkin" />
       </div>
 
       <div v-show="onMap" class="controls-slot">
@@ -78,6 +77,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-show="onMap" class="status" :class="{ 'with-sheet': withSheet }">
+        <MyTripBadge />
         <LiveStatus />
       </div>
 
@@ -112,12 +112,6 @@ onBeforeUnmount(() => {
   z-index: 30;
 }
 
-.checkin {
-  margin-top: 10px;
-  /* leave room for the map buttons on the right */
-  max-width: calc(100% - 64px);
-}
-
 .controls-slot {
   position: absolute;
   /* directly below the search bar: 12px offset + 54px bar + 10px gap */
@@ -142,6 +136,11 @@ onBeforeUnmount(() => {
   transform: translateX(-50%);
   z-index: 10;
   pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
 }
 
 /* the sheet covers the bottom on phones */

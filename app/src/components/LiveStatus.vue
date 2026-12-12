@@ -9,8 +9,8 @@ const state = computed(() => {
   if (serverBusy.value && visibleCount.value === 0) return { cls: 'error', text: 'Datenquelle ausgelastet, gleich geht’s weiter' }
   if (loadError.value && visibleCount.value === 0) return { cls: 'error', text: 'Keine Verbindung zum Server' }
   if (loadingCount.value > 0 && visibleCount.value === 0) return { cls: 'loading', text: 'Lade Fahrzeuge …' }
-  const n = visibleCount.value
-  return { cls: 'live', text: `${n.toLocaleString('de-DE')} ${n === 1 ? 'Fahrzeug' : 'Fahrzeuge'}` }
+  // all good: no badge, the vehicles on the map speak for themselves
+  return null
 })
 
 /**
@@ -39,10 +39,7 @@ function zoomToMore() {
 
 <template>
   <div class="wrap">
-    <div class="status" :class="state.cls" role="status">
-      <span v-if="state.cls === 'live'" class="live-tag"><span class="dot" />LIVE</span>
-      {{ state.text }}
-    </div>
+    <div v-if="state" class="status" :class="state.cls" role="status">{{ state.text }}</div>
     <button v-if="more" class="more" type="button" @click="zoomToMore">+ {{ more.label }}</button>
   </div>
 </template>
@@ -58,7 +55,7 @@ function zoomToMore() {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px 7px 8px;
+  padding: 7px 14px;
   border-radius: 999px;
   border: 2px solid var(--line);
   border-bottom-width: 4px;
@@ -70,40 +67,8 @@ function zoomToMore() {
   white-space: nowrap;
 }
 
-.status.hint,
-.status.loading,
-.status.error {
-  padding-left: 14px;
-}
-
 .status.error {
   color: var(--red-dark);
-}
-
-.live-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--red);
-  color: #fff;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #fff;
-  animation: blink 1.4s ease-in-out infinite;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0.3;
-  }
 }
 
 /* the status container ignores pointer events so the map stays draggable around it */
