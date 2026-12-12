@@ -1,4 +1,15 @@
-import type { JourneyPlan, PlaceMatch, StopBoard, StopEventKind, StopInfo, StopTile, TripDetails, VehicleTile } from '@shared/types'
+import type {
+  CheckinReport,
+  GpsFeed,
+  JourneyPlan,
+  PlaceMatch,
+  StopBoard,
+  StopEventKind,
+  StopInfo,
+  StopTile,
+  TripDetails,
+  VehicleTile,
+} from '@shared/types'
 
 /** Empty in dev (Vite proxies /api), absolute worker URL for native builds. */
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
@@ -81,4 +92,28 @@ export function fetchStopBoard(id: string, kind: StopEventKind, cursor?: string 
   const params = new URLSearchParams({ id, kind })
   if (cursor) params.set('cursor', cursor)
   return getJson(`/api/stoptimes?${params}`, signal)
+}
+
+/** Every vehicle with someone on board sharing their GPS position. */
+export function fetchGps(signal?: AbortSignal): Promise<GpsFeed> {
+  return getJson('/api/gps', signal)
+}
+
+async function postJson(path: string, body: unknown, keepalive = false): Promise<void> {
+  const res = await fetch(BASE + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    // lets a check-out go through while the page is closing
+    keepalive,
+  })
+  if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`)
+}
+
+export function sendCheckin(report: CheckinReport): Promise<void> {
+  return postJson('/api/checkin', report)
+}
+
+export function sendCheckout(trip: string, device: string): Promise<void> {
+  return postJson('/api/checkin/end', { trip, device }, true)
 }

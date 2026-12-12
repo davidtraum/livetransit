@@ -228,3 +228,44 @@ export interface JourneyPlan {
   earlier: string | null
   later: string | null
 }
+
+/** A position report from someone checked in on a vehicle (POST /api/checkin). */
+export interface CheckinReport {
+  trip: string
+  /** random id of the reporting install; one vehicle per device */
+  device: string
+  line: string
+  mode: ModeGroup
+  color: string | null
+  lat: number
+  lon: number
+  /** meters */
+  acc: number
+  /** seconds since the fix was taken */
+  age: number
+}
+
+/** One shared GPS fix as others see it: no device, only where and when. */
+export interface GpsFix {
+  lat: number
+  lon: number
+  acc: number
+  /** epoch seconds (server clock) the fix was taken */
+  time: number
+}
+
+/** A vehicle with at least one person sharing their GPS position on board. */
+export interface GpsVehicle {
+  trip: string
+  line: string
+  mode: ModeGroup
+  color: string | null
+  /** newest first */
+  fixes: GpsFix[]
+}
+
+/** GET /api/gps */
+export interface GpsFeed {
+  generatedAt: number
+  vehicles: GpsVehicle[]
+}

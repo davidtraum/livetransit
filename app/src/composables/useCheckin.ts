@@ -1,0 +1,277 @@
+import { CHECKIN, checkinDeadline, judgeFix, type CheckinEndReason } from '@shared/checkin'
+import { prepareSegment, type PreparedSegment } from '@shared/geo'
+import type { ModeGroup, TripDetails } from '@shared/types'
+import { ref, shallowRef } from 'vue'
+import { fetchTrip, sendCheckin, sendCheckout } from '@/lib/api'
+import { serverNow } from '@/lib/clock'
+import { deviceId } from '@/lib/device'
+import { LocationDenied, watchLocation, type Fix, type LocationWatch } from '@/lib/location'
+import { userPosition } from './useGeolocation'
+import { setOwnFix } from './useGps'
+import { toast } from './useToast'
+
+/*
+ * GPS check-in: while riding, the device shares its position as the position
+ * of the vehicle. Ends at the alighting stop, after a timeout, when the device
+ * leaves the route, or whenever the user checks out. One vehicle per device:
+ * a new check-in replaces the old one (also across tabs).
+ */
+
+export interface ActiveCheckin {
+  tripId: string
+  line: string
+  mode: ModeGroup
+  color: string | null
+  headsign: string | null
+  alightIndex: number
+  alightName: string
+  startedAt: number
+  /** ends on its own at this time (server clock) */
+  deadline: number
+}
+
+/** What the check-in is doing right now, for the UI. */
+export type CheckinState = 'locating' | 'sharing' | 'waiting' | 'off-route' | 'inaccurate' | 'no-route'
+
+export const checkin = shallowRef<ActiveCheckin | null>(null)
+export const checkinState = ref<CheckinState>('locating')
+
+export const CHECKIN_STATE_TEXT: Record<CheckinState, string> = {
+  locating: 'Suche GPS-Signal …',
+  sharing: 'Du teilst deine Position',
+  waiting: 'Wartet aufs Fahrzeug',
+  'off-route': 'Nicht auf der Strecke',
+  inaccurate: 'GPS zu ungenau',
+  'no-route': 'Lade Strecke …',
+}
+
+const STORAGE_KEY = 'livetransit.checkin'
+const TRIP_REFRESH_MS = 20_000
+const TICK_MS = 5000
+/** Resend the last fix this often while standing still, so the vehicle does not drop back to the timetable. */
+const HEARTBEAT_SECONDS = 10
+
+let location: LocationWatch | null = null
+let trip: TripDetails | null = null
+let segs: PreparedSegment[] = []
+let offRouteSince: number | null = null
+let lastFix: Fix | null = null
+let lastSentAt = 0
+let lastLag = 0
+let refreshTimer: ReturnType<typeof setInterval> | undefined
+let tickTimer: ReturnType<typeof setInterval> | undefined
+/** bumped on every start/stop, so late async results of an old check-in are ignored */
+let generation = 0
+
+const ageOf = (fix: Fix) => Math.max(0, (Date.now() - fix.timestamp) / 1000)
+
+export function isCheckedIn(tripId: string): boolean {
+  return checkin.value?.tripId === tripId
+}
+
+/** Starts sharing the position on `details` until `alightIndex`. Replaces any running check-in. */
+export async function startCheckin(details: TripDetails, alightIndex: number): Promise<void> {
+  const alight = details.stops[alightIndex]
+  if (!alight) return
+  if (checkin.value) await endCheckin('replaced')
+  const now = serverNow()
+  const c: ActiveCheckin = {
+    tripId: details.id,
+    line: details.line,
+    mode: details.mode,
+    color: details.color,
+    headsign: details.headsign,
+    alightIndex,
+    alightName: alight.name,
+    startedAt: now,
+    deadline: checkinDeadline(details, alightIndex, now),
+  }
+  setTrip(details)
+  save(c)
+  checkin.value = c
+  await run()
+}
+
+/** Ends the check-in; the shared position disappears for everybody at once. */
+export async function endCheckin(reason: CheckinEndReason = 'user'): Promise<void> {
+  const c = checkin.value
+  if (!c) return
+  stopLocal()
+  save(null)
+  void sendCheckout(c.tripId, deviceId()).catch(() => undefined)
+  const message: Record<CheckinEndReason, string | null> = {
+    arrived: `Angekommen in ${c.alightName}. Check-in beendet.`,
+    timeout: 'Check-in automatisch beendet (Zeit abgelaufen).',
+    'off-route': 'Check-in beendet: Du bist nicht mehr auf der Strecke.',
+    user: 'Check-in beendet.',
+    replaced: null,
+    denied: 'Ohne Standortfreigabe ist kein Check-in möglich.',
+    unavailable: 'Standort nicht verfügbar. Check-in beendet.',
+  }
+  const text = message[reason]
+  if (text) toast(text, 4500)
+}
+
+/** Picks up a check-in that was running before the app reloaded. */
+export function resumeCheckin() {
+  const c = load()
+  if (!c || checkin.value) return
+  if (serverNow() >= c.deadline) {
+    save(null)
+    return
+  }
+  checkin.value = c
+  void run()
+  toast(`Check-in in ${c.line} läuft weiter.`)
+}
+
+async function run() {
+  const gen = ++generation
+  checkinState.value = 'locating'
+  offRouteSince = null
+  lastFix = null
+  lastSentAt = 0
+  refreshTimer = setInterval(() => void refreshTrip(), TRIP_REFRESH_MS)
+  tickTimer = setInterval(tick, TICK_MS)
+  if (!trip) void refreshTrip()
+  try {
+    const w = await watchLocation(onFix, onLocationError)
+    if (gen !== generation) return void w.stop()
+    location = w
+  } catch (e) {
+    if (gen === generation) void endCheckin(e instanceof LocationDenied ? 'denied' : 'unavailable')
+  }
+}
+
+/** Stops everything on this device without telling the server (another tab took over, or the end path does that). */
+function stopLocal() {
+  generation++
+  void location?.stop()
+  location = null
+  clearInterval(refreshTimer)
+  clearInterval(tickTimer)
+  trip = null
+  segs = []
+  lastFix = null
+  checkin.value = null
+  setOwnFix(null, null)
+}
+
+function setTrip(details: TripDetails) {
+  trip = details
+  segs = details.segments.map((s) => prepareSegment(s, details.precision))
+}
+
+async function refreshTrip() {
+  const c = checkin.value
+  if (!c) return
+  const gen = generation
+  try {
+    const details = await fetchTrip(c.tripId)
+    if (gen !== generation) return
+    setTrip(details)
+    const deadline = checkinDeadline(details, c.alightIndex, c.startedAt, lastLag)
+    if (deadline !== c.deadline) {
+      checkin.value = { ...c, deadline }
+      save(checkin.value)
+    }
+    if (lastFix) evaluate(lastFix)
+  } catch {
+    // keep the shape we have; try again with the next refresh
+  }
+}
+
+function onFix(fix: Fix) {
+  lastFix = fix
+  userPosition.value = { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy }
+  evaluate(fix)
+}
+
+function onLocationError(e: Error) {
+  if (e instanceof LocationDenied) void endCheckin('denied')
+  // timeouts and the like: keep waiting for the next fix
+}
+
+function evaluate(fix: Fix) {
+  const c = checkin.value
+  if (!c) return
+  if (!trip) {
+    checkinState.value = 'no-route'
+    return
+  }
+  const t = serverNow() - ageOf(fix)
+  const v = judgeFix({ segs, stops: trip.stops, alightIndex: c.alightIndex, fix, t, offRouteSince })
+  offRouteSince = v.offRouteSince
+  if (v.kind === 'end') {
+    void endCheckin(v.reason)
+    return
+  }
+  if (v.kind === 'hold') {
+    checkinState.value = v.reason
+    // what is not shared must not move the vehicle on this device either
+    setOwnFix(null, null)
+    return
+  }
+  checkinState.value = 'sharing'
+  lastLag = v.match.lag
+  setOwnFix({ trip: c.tripId, line: c.line, mode: c.mode, color: c.color }, { lat: fix.lat, lon: fix.lon, acc: fix.accuracy, time: t })
+  if (serverNow() - lastSentAt >= CHECKIN.reportEverySeconds) void report(c, fix)
+}
+
+async function report(c: ActiveCheckin, fix: Fix) {
+  const age = ageOf(fix)
+  if (age > CHECKIN.maxFixAgeSeconds) return
+  lastSentAt = serverNow()
+  try {
+    await sendCheckin({
+      trip: c.tripId,
+      device: deviceId(),
+      line: c.line,
+      mode: c.mode,
+      color: c.color,
+      lat: fix.lat,
+      lon: fix.lon,
+      acc: fix.accuracy,
+      age: Math.round(age * 10) / 10,
+    })
+  } catch {
+    // offline for a moment (tunnel): the next fix tries again
+  }
+}
+
+function tick() {
+  const c = checkin.value
+  if (!c) return
+  if (serverNow() >= c.deadline) {
+    void endCheckin('timeout')
+    return
+  }
+  // browsers only report a new fix when the position changes; keep the vehicle fresh while it stands
+  if (lastFix && checkinState.value === 'sharing' && serverNow() - lastSentAt >= HEARTBEAT_SECONDS) void report(c, lastFix)
+}
+
+function save(c: ActiveCheckin | null) {
+  try {
+    if (c) localStorage.setItem(STORAGE_KEY, JSON.stringify(c))
+    else localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    /* private mode */
+  }
+}
+
+function load(): ActiveCheckin | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as ActiveCheckin | null
+    return c && typeof c.tripId === 'string' && typeof c.deadline === 'number' ? c : null
+  } catch {
+    return null
+  }
+}
+
+// one vehicle per device: a check-in started or ended in another tab ends this one
+window.addEventListener('storage', (e) => {
+  if (e.key !== STORAGE_KEY) return
+  const other = load()
+  const mine = checkin.value
+  if (mine && (!other || other.tripId !== mine.tripId || other.startedAt !== mine.startedAt)) stopLocal()
+})

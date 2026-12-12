@@ -5,11 +5,14 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppNav from './components/AppNav.vue'
+import CheckinBanner from './components/CheckinBanner.vue'
 import LiveStatus from './components/LiveStatus.vue'
 import MapControls from './components/MapControls.vue'
 import MapView from './components/MapView.vue'
 import SearchBar from './components/SearchBar.vue'
 import Toast from './components/Toast.vue'
+import { resumeCheckin } from './composables/useCheckin'
+import { startGpsFeed } from './composables/useGps'
 import { selectedStopId } from './composables/useStation'
 import { selectedId } from './composables/useTrip'
 import { fetchServerTime } from './lib/api'
@@ -33,9 +36,12 @@ watch(
 
 const resync = () => void syncClock(fetchServerTime).catch(() => undefined)
 const onVisibility = () => document.visibilityState === 'visible' && resync()
+let stopGpsFeed: (() => void) | null = null
 
 onMounted(async () => {
   resync()
+  stopGpsFeed = startGpsFeed()
+  resumeCheckin()
   document.addEventListener('visibilitychange', onVisibility)
   if (!Capacitor.isNativePlatform()) return
   await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
@@ -47,6 +53,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  stopGpsFeed?.()
   document.removeEventListener('visibilitychange', onVisibility)
   if (Capacitor.isNativePlatform()) void CapApp.removeAllListeners()
 })
@@ -59,6 +66,7 @@ onBeforeUnmount(() => {
 
       <div v-show="onMap" class="top">
         <SearchBar class="search" />
+        <CheckinBanner class="checkin" />
       </div>
 
       <div v-show="onMap" class="controls-slot">
@@ -102,6 +110,12 @@ onBeforeUnmount(() => {
   left: calc(var(--safe-left) + 12px);
   right: calc(var(--safe-right) + 12px);
   z-index: 30;
+}
+
+.checkin {
+  margin-top: 10px;
+  /* leave room for the map buttons on the right */
+  max-width: calc(100% - 64px);
 }
 
 .controls-slot {

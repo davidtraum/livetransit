@@ -1,10 +1,21 @@
 <script setup lang="ts">
+import { firstAlightIndex } from '@shared/checkin'
 import type { TripStop } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { checkin, CHECKIN_STATE_TEXT, checkinState, endCheckin, startCheckin } from '@/composables/useCheckin'
 import { isDesktop } from '@/composables/useLayout'
 import { rememberStop } from '@/composables/useStops'
-import { following, selectedId, selectedPosition, trip, tripError, tripLoading, tripProgress } from '@/composables/useTrip'
+import {
+  following,
+  selectedGps,
+  selectedId,
+  selectedPosition,
+  trip,
+  tripError,
+  tripLoading,
+  tripProgress,
+} from '@/composables/useTrip'
 import { getVehicle } from '@/composables/useVehicles'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
@@ -26,9 +37,23 @@ function updateSpeed() {
   const p = selectedPosition()
   speed.value = p?.moving && p.speed !== null ? Math.round(p.speed * 3.6) : null
 }
+
+/** People on board sharing their GPS: replaces the timetable position and delay. */
+const gps = ref<{ lag: number | null; count: number } | null>(null)
+function updateGps() {
+  const g = selectedGps()
+  gps.value = g ? { lag: g.lag, count: g.count } : null
+}
+
 // own, faster timer: the value jumps at every stop and should not lag behind the map
-const speedTimer = setInterval(updateSpeed, 1000)
-watch([selectedId, trip], updateSpeed, { immediate: true })
+const speedTimer = setInterval(() => {
+  updateSpeed()
+  updateGps()
+}, 1000)
+watch([selectedId, trip], () => {
+  updateSpeed()
+  updateGps()
+}, { immediate: true })
 
 /** Basic info from the map data, shown until the full trip arrives. */
 const live = computed(() => (selectedId.value ? getVehicle(selectedId.value) : undefined))
@@ -38,18 +63,58 @@ const accent = computed(() => ({ bg: MODE_STYLE[mode.value].color, edge: MODE_ST
 
 const trainNumber = computed(() => splitLineName(line.value).number)
 
-const progress = computed(() => (trip.value ? tripProgress(trip.value, now.value) : null))
+/** Seconds the GPS shows the vehicle behind the data from the API. */
+const gpsLag = computed(() => gps.value?.lag ?? null)
+
+// with GPS on board, the stop list follows where the vehicle really is
+const progress = computed(() => (trip.value ? tripProgress(trip.value, now.value - (gpsLag.value ?? 0)) : null))
 
 const currentDelay = computed<number | null>(() => {
   const t = trip.value
   if (!t) return live.value?.delay ?? null
-  if (!t.realtime) return null
+  const lag = gpsLag.value
+  if (!t.realtime) return lag
   const p = progress.value
   const stop = t.stops[Math.min(p?.index ?? 0, t.stops.length - 1)]
   const actual = stop.arr ?? stop.dep
   const scheduled = stop.arr != null ? stop.scheduledArr : stop.scheduledDep
-  return actual != null && scheduled != null ? actual - scheduled : null
+  return actual != null && scheduled != null ? actual - scheduled + (lag ?? 0) : lag
 })
+
+// ---- GPS check-in ----
+const picking = ref(false)
+const checkedInHere = computed(() => !!checkin.value && checkin.value.tripId === selectedId.value)
+/** a check-in on another vehicle; checking in here ends it (one vehicle per device) */
+const otherCheckin = computed(() => (checkin.value && !checkedInHere.value ? checkin.value : null))
+
+/** Stops still ahead of the vehicle that can be picked as alighting stop. */
+const alightOptions = computed(() => {
+  const t = trip.value
+  const p = progress.value
+  if (!t || !p || p.finished) return []
+  const from = firstAlightIndex(p)
+  return t.stops.map((stop, index) => ({ stop, index })).filter(({ stop, index }) => index >= from && !stop.cancelled)
+})
+
+function onCheckinButton() {
+  if (checkedInHere.value) {
+    void endCheckin('user')
+    return
+  }
+  picking.value = !picking.value
+  if (picking.value && !isDesktop.value) expanded.value = true
+}
+
+async function pickAlight(index: number) {
+  const t = trip.value
+  if (!t) return
+  picking.value = false
+  await startCheckin(t, index)
+}
+
+watch(selectedId, () => (picking.value = false))
+// the stop list comes back after picking: show the current stop again
+watch(picking, (v) => !v && scrollToCurrent())
 
 const nextStop = computed<TripStop | null>(() => {
   const t = trip.value
@@ -133,6 +198,13 @@ onBeforeUnmount(() => {
 
     <div class="status-row">
       <DelayChip :delay="currentDelay" :cancelled="trip?.cancelled" />
+      <span
+        v-if="gps"
+        class="gps-chip"
+        :title="gps.count === 1 ? 'GPS-Position von einer Person an Bord' : `GPS-Position von ${gps.count} Personen an Bord`"
+      >
+        GPS<template v-if="gps.count > 1"> · {{ gps.count }}</template>
+      </span>
       <span v-if="speed !== null && !trip?.cancelled" class="speed" title="Durchschnitt bis zum nächsten Halt">
         {{ speed }} km/h
       </span>
@@ -143,14 +215,57 @@ onBeforeUnmount(() => {
       <span v-else-if="progress?.finished" class="next">Fahrt beendet</span>
     </div>
 
-    <button class="btn follow" :class="following ? 'btn-blue' : 'btn-primary'" type="button" @click="toggleFollow">
-      <Icon name="follow" class="follow-icon" />
-      {{ following ? 'Verfolgung läuft' : 'Live verfolgen' }}
-    </button>
+    <div class="actions">
+      <button class="btn follow" :class="following ? 'btn-blue' : 'btn-primary'" type="button" @click="toggleFollow">
+        <Icon name="follow" class="btn-icon" />
+        {{ following ? 'Verfolgung läuft' : 'Live verfolgen' }}
+      </button>
+      <button
+        class="btn checkin-btn"
+        :class="{ on: checkedInHere, 'btn-blue': picking }"
+        type="button"
+        :disabled="!checkedInHere && (!trip || progress?.finished)"
+        :aria-expanded="picking"
+        @click="onCheckinButton"
+      >
+        <Icon name="checkin" class="btn-icon" />
+        {{ checkedInHere ? 'Auschecken' : 'Einchecken' }}
+      </button>
+    </div>
+
+    <div v-if="checkedInHere && checkin" class="checkin-card" :class="checkinState" role="status">
+      <span class="beacon" />
+      <span class="checkin-text">
+        <b>{{ CHECKIN_STATE_TEXT[checkinState] }}</b>
+        <span>Ausstieg {{ checkin.alightName }} · endet spätestens {{ formatTime(checkin.deadline) }}</span>
+      </span>
+    </div>
 
     <p v-if="tripError && !trip" class="error">{{ tripError }}</p>
 
-    <ol v-if="trip" ref="list" class="stops" :style="{ '--accent': accent.bg, '--accent-dark': accent.edge }">
+    <section v-if="picking && trip" class="picker" aria-label="Ausstieg wählen">
+      <h3>Wo steigst du aus?</h3>
+      <p class="hint">
+        Bis dahin teilst du deinen Standort anonym als Position dieses Fahrzeugs. Das macht die Live-Position für alle
+        genauer. Endet am Ausstieg, nach Zeitablauf, wenn du die Strecke verlässt oder wenn du auscheckst. Lass die App
+        dafür geöffnet.
+      </p>
+      <p v-if="otherCheckin" class="warn">
+        Du bist gerade in {{ otherCheckin.line }} eingecheckt. Pro Gerät geht nur ein Fahrzeug, der Check-in dort endet.
+      </p>
+      <ol v-if="alightOptions.length" class="alight-list">
+        <li v-for="o in alightOptions" :key="`${o.index}-${o.stop.id}`">
+          <button class="alight" type="button" @click="pickAlight(o.index)">
+            <span class="stop-name">{{ o.stop.name }}</span>
+            <span class="alight-time">{{ formatTime(o.stop.arr ?? o.stop.scheduledArr ?? o.stop.dep) }}</span>
+          </button>
+        </li>
+      </ol>
+      <p v-else class="hint">Keine Halte mehr vor dem Fahrzeug.</p>
+      <button class="btn cancel" type="button" @click="picking = false">Abbrechen</button>
+    </section>
+
+    <ol v-else-if="trip" ref="list" class="stops" :style="{ '--accent': accent.bg, '--accent-dark': accent.edge }">
       <li
         v-for="(s, i) in trip.stops"
         :key="`${i}-${s.id}`"
@@ -166,7 +281,10 @@ onBeforeUnmount(() => {
         >
           <span class="stop-main">
             <span class="stop-name">{{ s.name }}</span>
-            <span v-if="s.track" class="track">Gl. {{ s.track }}</span>
+            <span v-if="s.track || (checkedInHere && checkin?.alightIndex === i)" class="track">
+              <span v-if="checkedInHere && checkin?.alightIndex === i" class="alight-tag">Ausstieg</span>
+              <template v-if="s.track">Gl. {{ s.track }}</template>
+            </span>
           </span>
           <span class="stop-time">
             <template v-for="t in [stopTimes(s, i, trip.stops.length - 1)]" :key="i">
@@ -266,14 +384,215 @@ header {
   font-weight: 800;
 }
 
-.follow {
-  width: 100%;
+.actions {
+  display: flex;
+  gap: 8px;
   flex-shrink: 0;
 }
 
-.follow-icon {
+/* two buttons side by side on a phone: a bit tighter than the default button */
+.actions .btn {
+  padding: 0 10px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+@media (max-width: 374px) {
+  .actions .btn {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+}
+
+.follow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.checkin-btn {
+  flex: 0 0 auto;
+}
+
+.checkin-btn.on {
+  color: var(--red-dark);
+  border-color: var(--red-soft);
+}
+
+.checkin-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn-icon {
   width: 20px;
   height: 20px;
+  flex-shrink: 0;
+}
+
+.gps-chip {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ---- check-in ---- */
+.checkin-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--green-soft);
+  flex-shrink: 0;
+}
+
+.checkin-card:not(.sharing) {
+  background: var(--surface-soft);
+}
+
+.beacon {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ink-mute);
+}
+
+.sharing .beacon {
+  background: var(--green);
+}
+
+.sharing .beacon::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 3px solid var(--green);
+  animation: ripple 1.8s ease-out infinite;
+}
+
+.off-route .beacon,
+.inaccurate .beacon {
+  background: var(--red);
+}
+
+.checkin-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.checkin-text b {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.checkin-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+}
+
+.picker h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.picker .hint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.picker .warn {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red-dark);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.alight-list {
+  list-style: none;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+}
+
+.alight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  margin: 2px 0;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+}
+
+.alight:hover,
+.alight:focus-visible {
+  border-color: var(--blue);
+  outline: none;
+}
+
+.alight .stop-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.alight-time {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.cancel {
+  margin-top: 10px;
+  flex-shrink: 0;
+}
+
+.alight-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--green);
+  color: #fff;
+  font-weight: 900;
 }
 
 .error {

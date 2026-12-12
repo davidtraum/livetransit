@@ -17,7 +17,7 @@ function apply(p: Position) {
   userPosition.value = { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }
 }
 
-async function ensurePermission() {
+export async function ensurePermission() {
   if (!Capacitor.isNativePlatform()) return // the browser asks on its own
   const status = await Geolocation.checkPermissions()
   if (status.location === 'granted') return

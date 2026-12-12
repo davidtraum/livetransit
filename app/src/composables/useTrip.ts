@@ -1,8 +1,10 @@
+import type { GpsPlacement } from '@shared/checkin'
 import { positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
 import type { TripDetails, TripStop } from '@shared/types'
 import { ref, shallowRef, watch } from 'vue'
 import { fetchTrip } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
+import { gpsPlacement, gpsPosition } from './useGps'
 import { vehiclePosition } from './useVehicles'
 
 const REFRESH_MS = 20_000
@@ -57,15 +59,22 @@ export function tripSegments(): readonly PreparedSegment[] {
   return prepared
 }
 
-/** Live position of the selected vehicle; prefers the detailed trip shape. */
+/** Live position of the selected vehicle: shared GPS first, then the detailed trip shape, then the map data. */
 export function selectedPosition(): VehiclePosition | null {
   const id = selectedId.value
   if (!id) return null
   if (prepared.length) {
-    const p = positionAt(prepared, serverNow())
+    const now = serverNow()
+    const p = gpsPosition(id, prepared, now) ?? positionAt(prepared, now)
     if (p) return p
   }
   return vehiclePosition(id)
+}
+
+/** Shared GPS of the selected vehicle placed on its route; null = nobody on board shares it. */
+export function selectedGps(): GpsPlacement | null {
+  const id = selectedId.value
+  return id && prepared.length ? gpsPlacement(id, prepared) : null
 }
 
 export interface TripProgress {

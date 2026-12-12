@@ -7,6 +7,7 @@ import { reactive, ref, watch } from 'vue'
 import { ApiError, fetchTile } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { pillImageId } from '@/lib/pills'
+import { gpsPosition, gpsVehicles, NO_ROUTE } from './useGps'
 
 export interface LiveVehicle {
   id: string
@@ -80,6 +81,11 @@ function readHiddenModes(): ModeGroup[] {
 
 export function getVehicle(id: string): LiveVehicle | undefined {
   return vehicles.get(id)
+}
+
+/** Where a vehicle is now: shared GPS from people on board wins over the timetable. */
+function currentPosition(v: LiveVehicle, now: number): VehiclePosition | null {
+  return gpsPosition(v.id, v.segments, now) ?? positionAt(v.segments, now)
 }
 
 /** Tiles covering the viewport (+ a margin), nearest to the center first. */
@@ -308,32 +314,35 @@ export function vehicleFeatures(
 
   const features: GeoJSON.Feature<GeoJSON.Point, VehicleFeatureProps>[] = []
   let inView = 0
-  for (const v of vehicles.values()) {
-    if (v.id === excludeId || !isModeShown(v.mode)) continue
-    const p = positionAt(v.segments, now)
-    if (!p) continue
-    const [lon, lat] = p.pos
-    if (lon < west || lon > east || lat < south || lat > north) continue
-    if (bounds.contains(p.pos)) inView++
+  const add = (id: string, mode: ModeGroup, line: string, pos: [number, number]) => {
+    const [lon, lat] = pos
+    if (lon < west || lon > east || lat < south || lat > north) return
+    if (bounds.contains(pos)) inView++
     features.push({
       type: 'Feature',
-      geometry: { type: 'Point', coordinates: p.pos },
-      properties: {
-        id: v.id,
-        mode: v.mode,
-        line: v.line,
-        icon: pillImageId(v.mode, v.line),
-        prio: MODE_PRIORITY[v.mode],
-      },
+      geometry: { type: 'Point', coordinates: pos },
+      properties: { id, mode, line, icon: pillImageId(mode, line), prio: MODE_PRIORITY[mode] },
     })
   }
-  visibleCount.value = inView + (excludeId && vehicles.has(excludeId) ? 1 : 0)
+  for (const v of vehicles.values()) {
+    if (v.id === excludeId || !isModeShown(v.mode)) continue
+    const p = currentPosition(v, now)
+    if (p) add(v.id, v.mode, v.line, p.pos)
+  }
+  // shared GPS of vehicles the timetable data has lost (e.g. running late past its last known stop)
+  for (const g of gpsVehicles()) {
+    if (g.trip === excludeId || vehicles.has(g.trip) || !isModeShown(g.mode)) continue
+    const p = gpsPosition(g.trip, NO_ROUTE, now)
+    if (p) add(g.trip, g.mode, g.line, p.pos)
+  }
+  visibleCount.value = inView + (excludeId && (vehicles.has(excludeId) || gpsPosition(excludeId, NO_ROUTE, now)) ? 1 : 0)
   return { type: 'FeatureCollection', features }
 }
 
 export function vehiclePosition(id: string): VehiclePosition | null {
+  const now = serverNow()
   const v = vehicles.get(id)
-  return v ? positionAt(v.segments, serverNow()) : null
+  return v ? currentPosition(v, now) : gpsPosition(id, NO_ROUTE, now)
 }
 
 export interface VehicleSearchHit {
@@ -353,7 +362,7 @@ export function searchVehicles(query: string, near: { lat: number; lon: number }
   for (const v of vehicles.values()) {
     const line = normalize(v.line)
     if (!line.startsWith(q)) continue
-    const p = positionAt(v.segments, now)
+    const p = currentPosition(v, now)
     if (!p) continue
     const dx = (p.pos[0] - near.lon) * Math.cos((near.lat * Math.PI) / 180)
     const dy = p.pos[1] - near.lat

@@ -17,6 +17,7 @@ defineProps<{
     | 'swap'
     | 'walk'
     | 'history'
+    | 'checkin'
 }>()
 </script>
 
@@ -74,6 +75,11 @@ defineProps<{
     <template v-else-if="name === 'walk'">
       <circle cx="13.5" cy="4.5" r="1.8" fill="currentColor" />
       <path d="M12.5 8.5 11 14l-2.2 6.5M11 14l3 3v3.5M7.5 12.5l2.2-3.8 2.8-.4 2.3 3.2h2.2" />
+    </template>
+    <template v-else-if="name === 'checkin'">
+      <path d="M12 22s-5-4.3-5-8.2a5 5 0 0 1 10 0c0 3.9-5 8.2-5 8.2Z" />
+      <circle cx="12" cy="13.8" r="1.6" fill="currentColor" />
+      <path d="M8.6 6.4a5 5 0 0 1 6.8 0M5.9 3.7a8.8 8.8 0 0 1 12.2 0" />
     </template>
     <template v-else-if="name === 'history'">
       <path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" />

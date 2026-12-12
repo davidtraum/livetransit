@@ -1,6 +1,7 @@
 import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_WINDOW_SECONDS, tileBounds } from '../../shared/tiles'
 import type { StopEventKind, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
+import { parseEnd, parseReport } from './checkins'
 import { toPlaceMatches } from './geocode'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan } from './plan'
@@ -8,9 +9,11 @@ import { buildTripDetails } from './trip'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
 import { loadTile } from './vehicles'
 
+export { CheckinHub } from './checkinHub'
+
 const CORS: Record<string, string> = {
   'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers': 'content-type',
   'access-control-max-age': '86400',
   'access-control-expose-headers': 'retry-after, x-cache',
@@ -188,13 +191,67 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   }
 }
 
+/* ---- GPS check-in ---- */
+
+const hub = (env: Env) => env.CHECKIN_HUB.get(env.CHECKIN_HUB.idFromName('global'))
+const MAX_BODY_BYTES = 2048
+
+async function readJson(req: Request): Promise<unknown> {
+  const text = await req.text()
+  if (text.length > MAX_BODY_BYTES) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+/** POST /api/checkin: latest position of a checked-in device. */
+async function handleCheckin(req: Request, env: Env): Promise<Response> {
+  const report = parseReport(await readJson(req))
+  if (!report) return error(400, 'invalid report')
+  const accepted = await hub(env).report(report)
+  return json(JSON.stringify({ ok: true, accepted }))
+}
+
+/** POST /api/checkin/end: check-out, the position disappears at once. */
+async function handleCheckinEnd(req: Request, env: Env): Promise<Response> {
+  const body = parseEnd(await readJson(req))
+  if (!body) return error(400, 'invalid request')
+  await hub(env).end(body.device, body.trip)
+  return json(JSON.stringify({ ok: true }))
+}
+
+/** Feed refresh interval; everybody in a colo shares one snapshot per bucket. */
+const GPS_BUCKET_SECONDS = 4
+
+/** GET /api/gps: every vehicle with someone on board sharing their position. */
+async function handleGps(env: Env, ctx: ExecutionContext): Promise<Response> {
+  const now = nowSeconds()
+  const bucket = now - (now % GPS_BUCKET_SECONDS)
+  const { body, source } = await cached(`v${CACHE_VERSION}:gps@${bucket}`, GPS_BUCKET_SECONDS, ctx, async () =>
+    JSON.stringify(await hub(env).snapshot()),
+  )
+  return json(body, { maxAge: 2, source })
+}
+
 export default {
   async fetch(req, env, ctx): Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
-    if (req.method !== 'GET') return error(405, 'method not allowed')
 
     const url = new URL(req.url)
     const path = url.pathname
+    if (req.method === 'POST') {
+      try {
+        if (path === '/api/checkin') return await handleCheckin(req, env)
+        if (path === '/api/checkin/end') return await handleCheckinEnd(req, env)
+      } catch (e) {
+        console.error(e)
+        return error(500, 'internal error')
+      }
+    }
+    if (req.method !== 'GET') return error(405, 'method not allowed')
+
     try {
       // `time` lets clients correct a wrong device clock
       if (path === '/api/health') return json(JSON.stringify({ ok: true, time: Date.now() / 1000 }))
@@ -210,6 +267,7 @@ export default {
       if (path === '/api/stop') return await handleStopInfo(url.searchParams.get('id'), env, ctx)
       if (path === '/api/stoptimes') return await handleStopTimes(url, env, ctx)
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
+      if (path === '/api/gps') return await handleGps(env, ctx)
 
       if (path.startsWith('/api/')) return error(404, 'not found')
       // anything else is the web app
