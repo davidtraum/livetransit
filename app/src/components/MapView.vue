@@ -5,7 +5,10 @@ import { Map as MapLibreMap, setWorkerUrl, type GeoJSONSource, type MapMouseEven
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ownDotCovered } from '@shared/checkin'
 import { ALL_MODE_GROUPS } from '@shared/modes'
+import type { LonLat } from '@shared/polyline'
+import { checkin } from '@/composables/useCheckin'
 import { userPosition } from '@/composables/useGeolocation'
 import { mapInstance, overlayInset, searchPin } from '@/composables/useMap'
 import { selectedStopId, stopInfo } from '@/composables/useStation'
@@ -48,6 +51,10 @@ let selectedShown = false
 /** vehicles with shared GPS in the last render: only then the live rings need animating */
 let liveShown = 0
 let lastLivePulse = 0
+/** where the checked-in vehicle is drawn right now; null = not on the map */
+let checkinDrawnAt: LonLat | null = null
+/** the own position dot hides behind the checked-in vehicle while that is drawn right on it */
+let meHidden = false
 let focusPending = false
 let followEaseUntil = 0
 let tripSelectedAt = 0
@@ -411,6 +418,12 @@ function renderVehicles(ts: number) {
   if (!live && liveShown) map.setPaintProperty('vehicle-live-pulse', 'circle-opacity', 0)
   liveShown = live
   void source('vehicles')?.setData(data)
+  // the selected vehicle is drawn by renderSelected
+  const c = checkin.value
+  if (c && c.tripId !== selectedId.value) {
+    const own = data.features.find((f) => f.properties.id === c.tripId)
+    checkinDrawnAt = own ? (own.geometry.coordinates as LonLat) : null
+  }
 }
 
 /** Lets the live rings pulse outwards; costs a repaint, so only while there are any. */
@@ -427,6 +440,7 @@ function renderSelected(ts: number) {
   const id = selectedId.value
   const pos = id ? selectedPosition() : null
   const info = id ? (trip.value ?? getVehicle(id)) : null
+  if (id && id === checkin.value?.tripId) checkinDrawnAt = pos && info ? pos.pos : null
   if (!id || !pos || !info) {
     if (selectedShown) void source('selected')?.setData(EMPTY)
     selectedShown = false
@@ -462,7 +476,17 @@ function loop(ts: number) {
   renderVehicles(ts)
   renderLivePulse(ts)
   renderSelected(ts)
+  renderMe()
   if (stopFocusPending) focusSelectedStop()
+}
+
+/** Checked in and the vehicle is drawn right on the own position: the vehicle shows where you are, the dot only covers it. */
+function renderMe() {
+  if (!map) return
+  const hide = !!checkin.value && ownDotCovered(checkinDrawnAt, userPosition.value, meHidden)
+  if (hide === meHidden) return
+  meHidden = hide
+  for (const layer of ['me-accuracy', 'me-dot']) map.setLayoutProperty(layer, 'visibility', hide ? 'none' : 'visible')
 }
 
 function selectedStop(): { lon: number; lat: number; name: string } | null {
@@ -664,6 +688,14 @@ onMounted(() => {
 })
 
 watch(userPosition, setUserPosition)
+watch(
+  () => checkin.value?.tripId,
+  () => {
+    // a new or ended check-in: find (or forget) its vehicle with the next frame
+    checkinDrawnAt = null
+    forceVehicleRender = true
+  },
+)
 watch(trip, updateRoute)
 watch(hiddenModes, () => (forceVehicleRender = true))
 watch(

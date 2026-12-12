@@ -148,6 +148,29 @@ export function gpsPositionAt(segs: readonly PreparedSegment[], g: GpsPlacement,
   return { pos: [g.raw.lon, g.raw.lat], bearing: 0, moving: false, segment: 0, speed: null }
 }
 
+/**
+ * The checked-in vehicle counts as drawn on the own position this close to it
+ * (plus the fix accuracy, capped). Generous enough for the gap between two fixes
+ * of a fast train and for the snap onto the track.
+ */
+const OWN_DOT_COVER_METERS = 50
+/** once hidden, the dot only comes back this much farther out, so GPS jitter does not make it blink */
+const OWN_DOT_RELEASE = 1.5
+
+/**
+ * Whether the own position dot is redundant because the checked-in vehicle is
+ * drawn right on it. `hidden`: the dot is hidden right now.
+ */
+export function ownDotCovered(
+  vehicle: LonLat | null,
+  fix: { lat: number; lon: number; accuracy: number } | null,
+  hidden: boolean,
+): boolean {
+  if (!vehicle || !fix) return false
+  const limit = (OWN_DOT_COVER_METERS + Math.min(fix.accuracy, 50)) * (hidden ? OWN_DOT_RELEASE : 1)
+  return distance(vehicle, [fix.lon, fix.lat]) <= limit
+}
+
 function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b)
   const mid = s.length >> 1

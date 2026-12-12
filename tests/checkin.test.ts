@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHECKIN, checkinDeadline, firstAlightIndex, gpsPositionAt, judgeFix, placeGps } from '../shared/checkin'
+import { CHECKIN, checkinDeadline, firstAlightIndex, gpsPositionAt, judgeFix, ownDotCovered, placeGps } from '../shared/checkin'
 import { distance, prepareSegment } from '../shared/geo'
 import { encodePolyline, type LonLat } from '../shared/polyline'
 import { matchToRoute } from '../shared/route'
@@ -200,6 +200,37 @@ describe('GPS replaces the timetable position', () => {
 
   it('ignores old fixes', () => {
     expect(placeGps(segs, [fix(A, 1000)], 1100)).toBeNull()
+  })
+})
+
+describe('own position dot while checked in', () => {
+  const me = (p: LonLat, accuracy = 10) => ({ lat: p[1], lon: p[0], accuracy })
+  const at = east(A, HOP / 2)
+
+  it('hides behind the own vehicle drawn right on it', () => {
+    // the GPS-placed vehicle sits on the track a few meters from the fix
+    const g = placeGps(segs, [{ lat: at[1], lon: at[0], acc: 10, time: 1110 }], 1110)!
+    expect(ownDotCovered(gpsPositionAt(segs, g, 1110).pos, me(east(at, 0, 8)), false)).toBe(true)
+    // a fast train runs ahead of the last fix until the next one comes in
+    expect(ownDotCovered(east(at, 40), me(at), false)).toBe(true)
+  })
+
+  it('stays when the vehicle is drawn somewhere else or not at all', () => {
+    expect(ownDotCovered(east(at, 300), me(at), false)).toBe(false)
+    expect(ownDotCovered(null, me(at), false)).toBe(false)
+    expect(ownDotCovered(at, null, false)).toBe(false)
+  })
+
+  it('allows for the fix accuracy, but only so much', () => {
+    expect(ownDotCovered(east(at, 80), me(at, 10), false)).toBe(false)
+    expect(ownDotCovered(east(at, 80), me(at, 40), false)).toBe(true)
+    expect(ownDotCovered(east(at, 150), me(at, 500), false)).toBe(false)
+  })
+
+  it('does not blink when the distance jitters around the limit', () => {
+    expect(ownDotCovered(east(at, 70), me(at), false)).toBe(false)
+    expect(ownDotCovered(east(at, 70), me(at), true)).toBe(true)
+    expect(ownDotCovered(east(at, 120), me(at), true)).toBe(false)
   })
 })
 
