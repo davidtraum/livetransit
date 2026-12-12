@@ -2,14 +2,17 @@
 import { ALL_MODE_GROUPS } from '@shared/modes'
 import type { ModeGroup } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { locate, locating, userPosition } from '@/composables/useGeolocation'
 import { flyTo } from '@/composables/useMap'
 import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
 import { hiddenModes } from '@/composables/useVehicles'
+import { modeLabel } from '@/i18n'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 
+const { t } = useI18n()
 const filterOpen = ref(false)
 const layersBtn = ref<HTMLButtonElement>()
 const filterPanel = ref<HTMLDivElement>()
@@ -37,7 +40,7 @@ async function onLocate() {
     const p = await locate()
     flyTo(p.lon, p.lat, 15)
   } catch {
-    toast('Standort nicht verfügbar. Bitte Ortungsdienste erlauben.')
+    toast(t('map.locationUnavailable'))
   }
 }
 
@@ -56,8 +59,8 @@ function toggleMode(m: ModeGroup) {
       type="button"
       :aria-label="
         isFiltered
-          ? `Verkehrsmittel filtern (${visibleCount} von ${ALL_MODE_GROUPS.length} sichtbar)`
-          : 'Verkehrsmittel filtern'
+          ? t('map.filterActive', { visible: visibleCount, total: ALL_MODE_GROUPS.length })
+          : t('map.filter')
       "
       @click="filterOpen = !filterOpen"
     >
@@ -68,14 +71,14 @@ function toggleMode(m: ModeGroup) {
       class="icon-btn gps"
       :class="{ located: userPosition && !locating }"
       type="button"
-      aria-label="Mein Standort"
+      :aria-label="t('common.myLocation')"
       @click="onLocate"
     >
       <Icon :name="locating ? 'spinner' : 'locate'" />
     </button>
 
     <div v-if="filterOpen" ref="filterPanel" class="filter">
-      <p class="filter-title">Was willst du sehen?</p>
+      <p class="filter-title">{{ t('map.filterTitle') }}</p>
       <button
         v-for="m in ALL_MODE_GROUPS"
         :key="m"
@@ -86,7 +89,7 @@ function toggleMode(m: ModeGroup) {
         @click="toggleMode(m)"
       >
         <span class="swatch" />
-        {{ MODE_STYLE[m].label }}
+        {{ modeLabel(m) }}
       </button>
     </div>
   </div>

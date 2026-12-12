@@ -2,8 +2,9 @@
 import { firstAlightIndex } from '@shared/checkin'
 import type { TripStop } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { checkin, CHECKIN_STATE_TEXT, checkinState, endCheckin, startCheckin } from '@/composables/useCheckin'
+import { checkin, checkinState, checkinStateText, endCheckin, startCheckin } from '@/composables/useCheckin'
 import { isDesktop } from '@/composables/useLayout'
 import { rememberStop } from '@/composables/useStops'
 import {
@@ -17,6 +18,7 @@ import {
   tripProgress,
 } from '@/composables/useTrip'
 import { getVehicle } from '@/composables/useVehicles'
+import { modeLabel } from '@/i18n'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 import DelayChip from './DelayChip.vue'
@@ -24,6 +26,7 @@ import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
 import MapSheet from './MapSheet.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const list = ref<HTMLElement>()
 const expanded = ref(false)
@@ -84,9 +87,7 @@ const currentDelay = computed<number | null>(() => {
 // ---- GPS check-in ----
 /** People checked in on this vehicle right now (this device included). */
 const riders = computed(() => gps.value?.count ?? 0)
-const ridersTitle = computed(() =>
-  riders.value === 1 ? 'Eine Person eingecheckt' : `${riders.value} Personen eingecheckt`,
-)
+const ridersTitle = computed(() => t('trip.riders', riders.value))
 const picking = ref(false)
 const checkedInHere = computed(() => !!checkin.value && checkin.value.tripId === selectedId.value)
 /** a check-in on another vehicle; checking in here ends it (one vehicle per device) */
@@ -180,22 +181,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MapSheet v-model:expanded="expanded" label="Fahrzeugdetails" @close="close">
+  <MapSheet v-model:expanded="expanded" :label="t('trip.label')" @close="close">
     <template #header>
       <header>
         <LineBadge :mode="mode" :line="line" size="lg" />
         <div class="title">
           <div class="headsign">
             <template v-if="trip?.headsign">→ {{ trip.headsign }}</template>
-            <template v-else-if="tripLoading">Lade Fahrt …</template>
-            <template v-else>{{ MODE_STYLE[mode].label }}</template>
+            <template v-else-if="tripLoading">{{ t('trip.loading') }}</template>
+            <template v-else>{{ modeLabel(mode) }}</template>
           </div>
           <div class="sub">
-            {{ MODE_STYLE[mode].label }}<template v-if="trainNumber"> {{ trainNumber }}</template>
+            {{ modeLabel(mode) }}<template v-if="trainNumber"> {{ trainNumber }}</template>
             <template v-if="trip?.operator"> · {{ trip.operator }}</template>
           </div>
         </div>
-        <button v-if="expanded || isDesktop" class="icon-btn close" type="button" aria-label="Schließen" @pointerdown.stop @click="close">
+        <button v-if="expanded || isDesktop" class="icon-btn close" type="button" :aria-label="t('common.close')" @pointerdown.stop @click="close">
           <Icon name="close" />
         </button>
       </header>
@@ -206,18 +207,18 @@ onBeforeUnmount(() => {
       <span
         v-if="gps"
         class="gps-chip"
-        :title="gps.count === 1 ? 'GPS-Position von einer Person an Bord' : `GPS-Position von ${gps.count} Personen an Bord`"
+        :title="t('trip.gpsTitle', gps.count)"
       >
         GPS<template v-if="gps.count > 1"> · {{ gps.count }}</template>
       </span>
-      <span v-if="speed !== null && !trip?.cancelled" class="speed" title="Durchschnitt bis zum nächsten Halt">
+      <span v-if="speed !== null && !trip?.cancelled" class="speed" :title="t('trip.speedTitle')">
         {{ speed }} km/h
       </span>
       <span v-if="nextStop" class="next">
-        {{ progress?.atStop ? 'Hält in' : 'Nächster Halt' }}
+        {{ progress?.atStop ? t('trip.stopsAt') : t('trip.nextStop') }}
         <b>{{ nextStop.name }}</b>
       </span>
-      <span v-else-if="progress?.finished" class="next">Fahrt beendet</span>
+      <span v-else-if="progress?.finished" class="next">{{ t('trip.finished') }}</span>
     </div>
 
     <div class="actions">
@@ -230,7 +231,7 @@ onBeforeUnmount(() => {
         @click="onCheckinButton"
       >
         <Icon name="checkin" class="btn-icon" />
-        <span class="checkin-label">{{ checkedInHere ? 'Auschecken' : 'Einchecken' }}</span>
+        <span class="checkin-label">{{ checkedInHere ? t('trip.checkOut') : t('trip.checkIn') }}</span>
         <span class="riders" :title="ridersTitle" :aria-label="ridersTitle">
           <Icon name="person" class="riders-icon" />
           {{ riders }}
@@ -241,33 +242,28 @@ onBeforeUnmount(() => {
         :class="{ on: following }"
         type="button"
         :aria-pressed="following"
-        :title="following ? 'Verfolgung läuft' : 'Live verfolgen'"
+        :title="following ? t('trip.following') : t('trip.follow')"
         @click="toggleFollow"
       >
         <Icon name="follow" class="btn-icon" />
-        <span class="follow-label">{{ following ? 'Verfolgt' : 'Verfolgen' }}</span>
+        <span class="follow-label">{{ following ? t('trip.followingShort') : t('trip.followShort') }}</span>
       </button>
     </div>
 
     <div v-if="checkedInHere && checkin" class="checkin-card" :class="checkinState" role="status">
       <span class="beacon" />
       <span class="checkin-text">
-        <b>{{ CHECKIN_STATE_TEXT[checkinState] }}</b>
-        <span>Ausstieg {{ checkin.alightName }} · endet spätestens {{ formatTime(checkin.deadline) }}</span>
+        <b>{{ checkinStateText(checkinState) }}</b>
+        <span>{{ t('trip.checkinInfo', { stop: checkin.alightName, time: formatTime(checkin.deadline) }) }}</span>
       </span>
     </div>
 
     <p v-if="tripError && !trip" class="error">{{ tripError }}</p>
 
-    <section v-if="picking && trip" class="picker" aria-label="Ausstieg wählen">
-      <h3>Wo steigst du aus?</h3>
-      <p class="hint">
-        Bis dahin teilst du deinen Standort anonym als Position dieses Fahrzeugs. Das macht die Live-Position für alle
-        genauer. Endet am Ausstieg, nach Zeitablauf, wenn du die Strecke verlässt oder wenn du auscheckst.
-      </p>
-      <p v-if="otherCheckin" class="warn">
-        Du bist gerade in {{ otherCheckin.line }} eingecheckt. Pro Gerät geht nur ein Fahrzeug, der Check-in dort endet.
-      </p>
+    <section v-if="picking && trip" class="picker" :aria-label="t('trip.pickAlight')">
+      <h3>{{ t('trip.whereAlight') }}</h3>
+      <p class="hint">{{ t('trip.pickHint') }}</p>
+      <p v-if="otherCheckin" class="warn">{{ t('trip.otherCheckin', { line: otherCheckin.line }) }}</p>
       <ol v-if="alightOptions.length" class="alight-list">
         <li v-for="o in alightOptions" :key="`${o.index}-${o.stop.id}`">
           <button class="alight" type="button" @click="pickAlight(o.index)">
@@ -276,8 +272,8 @@ onBeforeUnmount(() => {
           </button>
         </li>
       </ol>
-      <p v-else class="hint">Keine Halte mehr vor dem Fahrzeug.</p>
-      <button class="btn cancel" type="button" @click="picking = false">Abbrechen</button>
+      <p v-else class="hint">{{ t('trip.noStopsAhead') }}</p>
+      <button class="btn cancel" type="button" @click="picking = false">{{ t('common.cancel') }}</button>
     </section>
 
     <ol v-else-if="trip" ref="list" class="stops" :style="{ '--accent': accent.bg, '--accent-dark': accent.edge }">
@@ -291,24 +287,24 @@ onBeforeUnmount(() => {
         <component
           :is="s.id ? 'button' : 'div'"
           class="stop-link"
-          v-bind="s.id ? { type: 'button', title: 'Abfahrten an diesem Halt' } : {}"
+          v-bind="s.id ? { type: 'button', title: t('trip.stopDepartures') } : {}"
           @click="openStop(s)"
         >
           <span class="stop-main">
             <span class="stop-name">{{ s.name }}</span>
             <span v-if="s.track || (checkedInHere && checkin?.alightIndex === i)" class="track">
-              <span v-if="checkedInHere && checkin?.alightIndex === i" class="alight-tag">Ausstieg</span>
-              <template v-if="s.track">Gl. {{ s.track }}</template>
+              <span v-if="checkedInHere && checkin?.alightIndex === i" class="alight-tag">{{ t('trip.alight') }}</span>
+              <template v-if="s.track">{{ t('common.track', { track: s.track }) }}</template>
             </span>
           </span>
           <span class="stop-time">
-            <template v-for="t in [stopTimes(s, i, trip.stops.length - 1)]" :key="i">
-              <span v-if="s.cancelled" class="rt late">entfällt</span>
-              <template v-else-if="t.delay !== null && t.delay !== 0">
-                <span class="sched strike">{{ formatTime(t.scheduled) }}</span>
-                <span class="rt" :class="t.delay > 0 ? 'late' : 'early'">{{ formatTime(t.actual) }}</span>
+            <template v-for="st in [stopTimes(s, i, trip.stops.length - 1)]" :key="i">
+              <span v-if="s.cancelled" class="rt late">{{ t('trip.stopCancelled') }}</span>
+              <template v-else-if="st.delay !== null && st.delay !== 0">
+                <span class="sched strike">{{ formatTime(st.scheduled) }}</span>
+                <span class="rt" :class="st.delay > 0 ? 'late' : 'early'">{{ formatTime(st.actual) }}</span>
               </template>
-              <span v-else class="sched" :class="{ ontime: t.delay === 0 }">{{ formatTime(t.scheduled) }}</span>
+              <span v-else class="sched" :class="{ ontime: st.delay === 0 }">{{ formatTime(st.scheduled) }}</span>
             </template>
           </span>
         </component>

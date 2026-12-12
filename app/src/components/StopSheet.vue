@@ -2,6 +2,7 @@
 import { distance } from '@shared/geo'
 import type { ModeGroup, StopEvent } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { userPosition } from '@/composables/useGeolocation'
 import { isDesktop } from '@/composables/useLayout'
@@ -17,12 +18,14 @@ import {
   stopInfo,
 } from '@/composables/useStation'
 import { getStop, isRailStop } from '@/composables/useStops'
+import { formatDistance, modeLabel } from '@/i18n'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
 import MapSheet from './MapSheet.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const board = ref<HTMLElement>()
 const expanded = ref(false)
@@ -36,12 +39,12 @@ const RAIL_MODES: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 
 
 /** What the map already knows, shown until the details arrive. */
 const marker = computed(() => (selectedStopId.value ? getStop(selectedStopId.value) : undefined))
-const name = computed(() => marker.value?.name ?? stopInfo.value?.name ?? 'Haltestelle')
+const name = computed(() => marker.value?.name ?? stopInfo.value?.name ?? t('stop.label'))
 const modes = computed<ModeGroup[]>(() => (stopInfo.value?.modes.length ? stopInfo.value.modes : (marker.value?.modes ?? [])))
 const topMode = computed<ModeGroup>(() => modes.value[0] ?? 'bus')
 const kindLabel = computed(() => {
-  if (!modes.value.length) return 'Haltestelle'
-  return isRailStop(modes.value) ? 'Bahnhof' : 'Haltestelle'
+  if (!modes.value.length) return t('stop.label')
+  return isRailStop(modes.value) ? t('stop.station') : t('stop.label')
 })
 
 const distanceLabel = computed(() => {
@@ -49,7 +52,7 @@ const distanceLabel = computed(() => {
   const s = marker.value ?? stopInfo.value
   if (!p || !s) return null
   const m = distance([p.lon, p.lat], [s.lon, s.lat])
-  return m < 1000 ? `${Math.round(m / 10) * 10} m entfernt` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km entfernt`
+  return t('common.away', { distance: formatDistance(m) })
 })
 
 /** One row per vehicle class, so 37 regional trains at a hub do not hide its S- and U-Bahn. */
@@ -80,13 +83,13 @@ function delay(e: StopEvent): number | null {
 
 function countdown(e: StopEvent): string {
   const min = Math.round((e.time - now.value) / 60)
-  if (min <= 0) return 'jetzt'
-  return min < 60 ? `${min} min` : ''
+  if (min <= 0) return t('stop.now')
+  return min < 60 ? t('time.minutes', { m: min }) : ''
 }
 
 function trackLabel(e: StopEvent): string | null {
   if (!e.track) return null
-  return `${RAIL_MODES.has(e.mode) ? 'Gl.' : 'Steig'} ${e.track}`
+  return t(RAIL_MODES.has(e.mode) ? 'common.track' : 'common.bay', { track: e.track })
 }
 
 function openTrip(e: StopEvent) {
@@ -107,7 +110,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
 </script>
 
 <template>
-  <MapSheet v-model:expanded="expanded" label="Haltestelle" peek="44%" @close="close">
+  <MapSheet v-model:expanded="expanded" :label="t('stop.label')" peek="44%" @close="close">
     <template #header>
       <header>
         <span
@@ -125,21 +128,21 @@ onBeforeUnmount(() => clearInterval(nowTimer))
               :key="m"
               class="mode-dot"
               :style="{ background: MODE_STYLE[m].color }"
-              :title="MODE_STYLE[m].label"
+              :title="modeLabel(m)"
             />
             <span class="sub-text">
               {{ kindLabel }}<template v-if="distanceLabel"> · {{ distanceLabel }}</template>
             </span>
           </div>
         </div>
-        <button v-if="expanded || isDesktop" class="icon-btn close" type="button" aria-label="Schließen" @pointerdown.stop @click="close">
+        <button v-if="expanded || isDesktop" class="icon-btn close" type="button" :aria-label="t('common.close')" @pointerdown.stop @click="close">
           <Icon name="close" />
         </button>
       </header>
     </template>
 
-    <div v-if="lineGroups.length && (expanded || isDesktop)" class="lines" aria-label="Linien">
-      <div v-for="g in lineGroups" :key="g.mode" class="line-row" :aria-label="MODE_STYLE[g.mode].label">
+    <div v-if="lineGroups.length && (expanded || isDesktop)" class="lines" :aria-label="t('stop.lines')">
+      <div v-for="g in lineGroups" :key="g.mode" class="line-row" :aria-label="modeLabel(g.mode)">
         <LineBadge
           v-for="n in showAllLines ? g.names : g.names.slice(0, LINES_PER_MODE)"
           :key="n"
@@ -151,7 +154,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
           v-if="!showAllLines && g.names.length > LINES_PER_MODE"
           class="more-lines"
           type="button"
-          :aria-label="`${g.names.length - LINES_PER_MODE} weitere Linien anzeigen`"
+          :aria-label="t('stop.moreLines', { n: g.names.length - LINES_PER_MODE })"
           @click="showAllLines = true"
         >
           +{{ g.names.length - LINES_PER_MODE }}
@@ -159,7 +162,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
       </div>
     </div>
 
-    <div class="tabs" role="tablist" aria-label="Anzeigetafel">
+    <div class="tabs" role="tablist" :aria-label="t('stop.board')">
       <button
         class="tab"
         :class="{ active: boardKind === 'departures' }"
@@ -168,7 +171,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
         :aria-selected="boardKind === 'departures'"
         @click="boardKind = 'departures'"
       >
-        Abfahrten
+        {{ t('stop.departures') }}
       </button>
       <button
         class="tab"
@@ -178,7 +181,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
         :aria-selected="boardKind === 'arrivals'"
         @click="boardKind = 'arrivals'"
       >
-        Ankünfte
+        {{ t('stop.arrivals') }}
       </button>
     </div>
 
@@ -188,7 +191,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
       </div>
       <p v-else-if="boardError && !events.length" class="note error">{{ boardError }}</p>
       <p v-else-if="!events.length" class="note">
-        {{ boardKind === 'departures' ? 'In nächster Zeit fährt hier nichts ab.' : 'In nächster Zeit kommt hier nichts an.' }}
+        {{ boardKind === 'departures' ? t('stop.noDepartures') : t('stop.noArrivals') }}
       </p>
 
       <ol v-if="events.length" class="events">
@@ -205,12 +208,13 @@ onBeforeUnmount(() => clearInterval(nowTimer))
             </span>
             <span class="main">
               <span class="direction">
-                <template v-if="boardKind === 'arrivals'">von </template>{{ shortDirection(e.direction) || MODE_STYLE[e.mode].label }}
+                <template v-if="boardKind === 'arrivals'">{{ t('stop.from', { place: shortDirection(e.direction) || modeLabel(e.mode) }) }}</template>
+                <template v-else>{{ shortDirection(e.direction) || modeLabel(e.mode) }}</template>
               </span>
               <span v-if="trackLabel(e)" class="track" :class="{ changed: e.trackChanged }">{{ trackLabel(e) }}</span>
             </span>
-            <span v-if="e.cancelled" class="in late">fällt aus</span>
-            <span v-else class="in" :class="{ now: countdown(e) === 'jetzt' }">{{ countdown(e) }}</span>
+            <span v-if="e.cancelled" class="in late">{{ t('stop.cancelled') }}</span>
+            <span v-else class="in" :class="{ now: countdown(e) === t('stop.now') }">{{ countdown(e) }}</span>
           </button>
         </li>
       </ol>
@@ -223,7 +227,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
         @click="loadMoreEvents"
       >
         <Icon v-if="boardLoadingMore" name="spinner" class="later-icon" />
-        Später
+        {{ t('common.later') }}
       </button>
     </div>
   </MapSheet>

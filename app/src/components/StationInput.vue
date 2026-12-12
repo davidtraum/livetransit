@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { PlaceMatch } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { userPosition } from '@/composables/useGeolocation'
 import { recentPlaces, type PlannerPlace } from '@/composables/usePlanner'
+import { modeLabel } from '@/i18n'
 import { geocode } from '@/lib/api'
 import { matchRecents } from '@/lib/recents'
 import { MODE_STYLE } from '@/lib/theme'
@@ -15,6 +17,7 @@ const props = defineProps<{
   allowMine?: boolean
 }>()
 const model = defineModel<PlannerPlace | null>({ required: true })
+const { t } = useI18n()
 
 const input = ref<HTMLInputElement>()
 const text = ref(model.value?.name ?? '')
@@ -78,7 +81,7 @@ function pick(p: PlannerPlace) {
 
 function pickMine() {
   const pos = userPosition.value
-  pick({ id: 'mine', name: 'Mein Standort', type: 'PLACE', lat: pos?.lat ?? 0, lon: pos?.lon ?? 0, area: null, mine: true })
+  pick({ id: 'mine', name: t('common.myLocation'), type: 'PLACE', lat: pos?.lat ?? 0, lon: pos?.lon ?? 0, area: null, mine: true })
 }
 
 function pickFirst() {
@@ -135,7 +138,7 @@ onBeforeUnmount(() => {
       @keydown.enter.prevent="pickFirst"
     />
     <Icon v-if="loading" name="spinner" class="trail" />
-    <button v-else-if="text" class="clear" type="button" :aria-label="`${label} leeren`" @mousedown.prevent @click="clear">
+    <button v-else-if="text" class="clear" type="button" :aria-label="t('planner.clearField', { field: label })" @mousedown.prevent @click="clear">
       <Icon name="close" />
     </button>
 
@@ -143,10 +146,10 @@ onBeforeUnmount(() => {
       <template v-if="showSuggestions">
         <button v-if="allowMine" class="row" type="button" @mousedown.prevent @click="pickMine">
           <span class="place-icon mine"><Icon name="locate" /></span>
-          <span class="row-text"><span class="row-title">Mein Standort</span></span>
+          <span class="row-text"><span class="row-title">{{ t('common.myLocation') }}</span></span>
         </button>
         <template v-if="recents.length">
-          <h3>Letzte Stationen</h3>
+          <h3>{{ t('planner.recentStations') }}</h3>
           <button v-for="p in recents" :key="p.id" class="row" type="button" @mousedown.prevent @click="pick(p)">
             <span class="place-icon"><Icon name="history" /></span>
             <span class="row-text">
@@ -177,13 +180,13 @@ onBeforeUnmount(() => {
                 :key="m"
                 class="mode-dot"
                 :style="{ background: MODE_STYLE[m].color }"
-                :title="MODE_STYLE[m].label"
+                :title="modeLabel(m)"
               />
               {{ p.area ?? '' }}
             </span>
           </span>
         </button>
-        <p v-if="empty" class="empty">Nichts gefunden.</p>
+        <p v-if="empty" class="empty">{{ t('common.nothingFound') }}</p>
       </template>
     </div>
   </div>

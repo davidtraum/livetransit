@@ -2,6 +2,7 @@ import { CHECKIN, checkinDeadline, judgeFix, type CheckinEndReason } from '@shar
 import { prepareSegment, type PreparedSegment } from '@shared/geo'
 import type { ModeGroup, TripDetails } from '@shared/types'
 import { ref, shallowRef } from 'vue'
+import { t } from '@/i18n'
 import { fetchTrip, sendCheckin, sendCheckout } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { deviceId } from '@/lib/device'
@@ -36,13 +37,17 @@ export type CheckinState = 'locating' | 'sharing' | 'waiting' | 'off-route' | 'i
 export const checkin = shallowRef<ActiveCheckin | null>(null)
 export const checkinState = ref<CheckinState>('locating')
 
-export const CHECKIN_STATE_TEXT: Record<CheckinState, string> = {
-  locating: 'Suche GPS-Signal …',
-  sharing: 'Du teilst deine Position',
-  waiting: 'Wartet aufs Fahrzeug',
-  'off-route': 'Nicht auf der Strecke',
-  inaccurate: 'GPS zu ungenau',
-  'no-route': 'Lade Strecke …',
+const STATE_KEY: Record<CheckinState, string> = {
+  locating: 'locating',
+  sharing: 'sharing',
+  waiting: 'waiting',
+  'off-route': 'offRoute',
+  inaccurate: 'inaccurate',
+  'no-route': 'noRoute',
+}
+
+export function checkinStateText(state: CheckinState): string {
+  return t(`checkin.state.${STATE_KEY[state]}`)
 }
 
 const STORAGE_KEY = 'livetransit.checkin'
@@ -100,13 +105,13 @@ export async function endCheckin(reason: CheckinEndReason = 'user'): Promise<voi
   save(null)
   void sendCheckout(c.tripId, deviceId()).catch(() => undefined)
   const message: Record<CheckinEndReason, string | null> = {
-    arrived: `Angekommen in ${c.alightName}. Check-in beendet.`,
-    timeout: 'Check-in automatisch beendet (Zeit abgelaufen).',
-    'off-route': 'Check-in beendet: Du bist nicht mehr auf der Strecke.',
-    user: 'Check-in beendet.',
+    arrived: t('checkin.end.arrived', { stop: c.alightName }),
+    timeout: t('checkin.end.timeout'),
+    'off-route': t('checkin.end.offRoute'),
+    user: t('checkin.end.user'),
     replaced: null,
-    denied: 'Ohne Standortfreigabe ist kein Check-in möglich.',
-    unavailable: 'Standort nicht verfügbar. Check-in beendet.',
+    denied: t('checkin.end.denied'),
+    unavailable: t('checkin.end.unavailable'),
   }
   const text = message[reason]
   if (text) toast(text, 4500)
@@ -122,7 +127,7 @@ export function resumeCheckin() {
   }
   checkin.value = c
   void run()
-  toast(`Check-in in ${c.line} läuft weiter.`)
+  toast(t('checkin.resumed', { line: c.line }))
 }
 
 async function run() {

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 
 /** Main navigation: bottom tab bar on phones, top toolbar on tablets & desktop. */
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -18,10 +20,10 @@ watch(
 )
 
 const tabs = computed(() => [
-  { id: 'map', label: 'Karte', icon: 'map' as const, active: onMap.value, to: lastMapPath.value },
+  { id: 'map', label: t('nav.map'), icon: 'map' as const, active: onMap.value, to: lastMapPath.value },
   {
     id: 'planner',
-    label: 'Verbindungen',
+    label: t('nav.planner'),
     icon: 'route' as const,
     active: route.name === 'planner',
     to: '/verbindungen',
@@ -34,7 +36,7 @@ function go(to: string, active: boolean) {
 </script>
 
 <template>
-  <nav class="nav" aria-label="Hauptnavigation">
+  <nav class="nav" :aria-label="t('nav.main')">
     <span class="brand">livetransit</span>
     <div class="tabs" role="tablist">
       <button

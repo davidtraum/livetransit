@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   /** seconds, null = no realtime data */
@@ -7,14 +8,16 @@ const props = defineProps<{
   cancelled?: boolean
 }>()
 
+const { t } = useI18n()
+
 const state = computed(() => {
-  if (props.cancelled) return { cls: 'red', text: 'Fällt aus' }
-  if (props.delay === null) return { cls: 'grey', text: 'Fahrplan' }
+  if (props.cancelled) return { cls: 'red', text: t('delay.cancelled') }
+  if (props.delay === null) return { cls: 'grey', text: t('delay.scheduled') }
   const min = Math.round(props.delay / 60)
-  if (min <= -1) return { cls: 'blue', text: `${-min} min früher` }
-  if (min === 0) return { cls: 'green', text: 'Pünktlich' }
-  if (min < 5) return { cls: 'orange', text: `+${min} min` }
-  return { cls: 'red', text: `+${min} min` }
+  if (min <= -1) return { cls: 'blue', text: t('delay.early', { n: -min }) }
+  if (min === 0) return { cls: 'green', text: t('delay.onTime') }
+  if (min < 5) return { cls: 'orange', text: t('delay.late', { n: min }) }
+  return { cls: 'red', text: t('delay.late', { n: min }) }
 })
 </script>
 

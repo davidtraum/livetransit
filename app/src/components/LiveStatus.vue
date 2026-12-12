@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { mapInstance } from '@/composables/useMap'
 import { currentDataZoom, loadError, serverBusy, visibleCount } from '@/composables/useVehicles'
 
+const { t } = useI18n()
+
 const state = computed(() => {
-  if (!mapInstance.value) return { cls: 'loading', text: 'Lade Karte …' }
-  if (currentDataZoom.value === null) return { cls: 'hint', text: 'Zu weit weg für Fahrzeuge' }
-  if (serverBusy.value && visibleCount.value === 0) return { cls: 'error', text: 'Datenquelle ausgelastet, gleich geht’s weiter' }
-  if (loadError.value && visibleCount.value === 0) return { cls: 'error', text: 'Keine Verbindung zum Server' }
+  if (!mapInstance.value) return { cls: 'loading', text: t('live.loadingMap') }
+  if (currentDataZoom.value === null) return { cls: 'hint', text: t('live.tooFar') }
+  if (serverBusy.value && visibleCount.value === 0) return { cls: 'error', text: t('live.busy') }
+  if (loadError.value && visibleCount.value === 0) return { cls: 'error', text: t('live.offline') }
   // all good: no badge, the vehicles on the map speak for themselves
   return null
 })
@@ -20,11 +23,11 @@ const more = computed(() => {
   if (!mapInstance.value) return null
   switch (currentDataZoom.value) {
     case null:
-      return { label: 'Züge', zoom: 5.8 }
+      return { label: t('live.moreTrains'), zoom: 5.8 }
     case 5:
-      return { label: 'Regio & S-Bahn', zoom: 7.4 }
+      return { label: t('live.moreRegional'), zoom: 7.4 }
     case 7:
-      return { label: 'Bus & Tram', zoom: 10.4 }
+      return { label: t('live.moreLocal'), zoom: 10.4 }
     default:
       return null
   }

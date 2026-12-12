@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { ModeGroup } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { checkin, CHECKIN_STATE_TEXT, checkinState, endCheckin } from '@/composables/useCheckin'
+import { checkin, checkinState, checkinStateText, endCheckin } from '@/composables/useCheckin'
 import { serverNow } from '@/lib/clock'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
 
 /** The vehicle you are checked in to: quick access to its trip and how long you have been on board. */
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -16,14 +18,14 @@ const shown = computed(() => {
   return c && !(route.name === 'trip' && route.params.id === c.tripId) ? c : null
 })
 
-const TITLE: Record<ModeGroup, string> = {
-  longdistance: 'Mein Zug',
-  regional: 'Mein Zug',
-  suburban: 'Meine S-Bahn',
-  subway: 'Meine U-Bahn',
-  tram: 'Meine Tram',
-  bus: 'Mein Bus',
-  coach: 'Mein Bus',
+const TITLE_KEY: Record<ModeGroup, string> = {
+  longdistance: 'myTrip.train',
+  regional: 'myTrip.train',
+  suburban: 'myTrip.suburban',
+  subway: 'myTrip.subway',
+  tram: 'myTrip.tram',
+  bus: 'myTrip.bus',
+  coach: 'myTrip.bus',
 }
 
 const now = ref(serverNow())
@@ -58,18 +60,18 @@ function open() {
 
 <template>
   <div v-if="shown" class="badge" :class="checkinState">
-    <button class="open" type="button" title="Fahrt öffnen" @click="open">
+    <button class="open" type="button" :title="t('myTrip.open')" @click="open">
       <LineBadge :mode="shown.mode" :line="shown.line" size="sm" />
       <span class="text">
-        <b>{{ TITLE[shown.mode] }}<template v-if="shown.headsign"> · {{ shown.headsign }}</template></b>
-        <span class="state"><span class="beacon" />{{ CHECKIN_STATE_TEXT[checkinState] }}</span>
+        <b>{{ t(TITLE_KEY[shown.mode]) }}<template v-if="shown.headsign"> · {{ shown.headsign }}</template></b>
+        <span class="state"><span class="beacon" />{{ checkinStateText(checkinState) }}</span>
       </span>
-      <span class="timer" title="Eingecheckt seit">
+      <span class="timer" :title="t('myTrip.since')">
         <Icon name="clock" />
         {{ elapsed }}
       </span>
     </button>
-    <button class="end" type="button" aria-label="Auschecken" title="Auschecken" @click="endCheckin('user')">
+    <button class="end" type="button" :aria-label="t('trip.checkOut')" :title="t('trip.checkOut')" @click="endCheckin('user')">
       <Icon name="close" />
     </button>
   </div>

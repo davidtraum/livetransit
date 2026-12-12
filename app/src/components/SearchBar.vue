@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PlaceMatch } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { userPosition } from '@/composables/useGeolocation'
 import { flyTo, mapCenter, searchPin } from '@/composables/useMap'
@@ -13,11 +14,13 @@ import {
   vehicleDataVersion,
   type VehicleSearchHit,
 } from '@/composables/useVehicles'
+import { formatDistance, modeLabel } from '@/i18n'
 import { geocode } from '@/lib/api'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const input = ref<HTMLInputElement>()
 const query = ref('')
@@ -122,8 +125,6 @@ function onBlur() {
   setTimeout(() => (focused.value = false), 150)
 }
 
-const distanceLabel = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`)
-
 onBeforeUnmount(() => {
   stopSearchCoverage()
   clearTimeout(debounce)
@@ -139,32 +140,32 @@ onBeforeUnmount(() => {
         ref="input"
         v-model="query"
         type="search"
-        placeholder="Haltestelle, Ort oder Linie"
+        :placeholder="t('search.placeholder')"
         autocomplete="off"
         autocorrect="off"
         spellcheck="false"
         enterkeyhint="search"
-        aria-label="Suche"
+        :aria-label="t('search.label')"
         @focus="focused = true"
         @blur="onBlur"
         @keydown.esc="close"
         @keydown.enter.prevent="pickFirst"
       />
       <Icon v-if="loading" name="spinner" class="trail" />
-      <button v-else-if="query" class="clear" type="button" aria-label="Suche leeren" @mousedown.prevent @click="clear">
+      <button v-else-if="query" class="clear" type="button" :aria-label="t('search.clear')" @mousedown.prevent @click="clear">
         <Icon name="close" />
       </button>
     </label>
 
     <div v-if="open && (vehicleHits.length || places.length || empty)" class="results">
       <section v-if="vehicleHits.length">
-        <h3>Gerade unterwegs</h3>
+        <h3>{{ t('search.vehicles') }}</h3>
         <button v-for="hit in vehicleHits" :key="hit.vehicle.id" class="row" type="button" @click="pickVehicle(hit)">
           <LineBadge :mode="hit.vehicle.mode" :line="hit.vehicle.line" size="sm" />
           <span class="row-text">
-            <span class="row-title">{{ hit.nextStop ?? MODE_STYLE[hit.vehicle.mode].label }}</span>
+            <span class="row-title">{{ hit.nextStop ?? modeLabel(hit.vehicle.mode) }}</span>
             <span class="row-sub">
-              {{ hit.nextStop ? 'nächster Halt · ' : '' }}{{ distanceLabel(hit.distance) }} entfernt
+              <template v-if="hit.nextStop">{{ t('search.nextStop') }} · </template>{{ t('common.away', { distance: formatDistance(hit.distance) }) }}
             </span>
           </span>
           <Icon name="chevron" class="chev" />
@@ -172,7 +173,7 @@ onBeforeUnmount(() => {
       </section>
 
       <section v-if="places.length">
-        <h3>Orte</h3>
+        <h3>{{ t('search.places') }}</h3>
         <button v-for="p in places" :key="p.id" class="row" type="button" @click="pickPlace(p)">
           <span class="place-icon" :class="{ stop: p.type === 'STOP' }">
             <Icon :name="p.type === 'STOP' ? 'stop' : 'pin'" />
@@ -180,14 +181,14 @@ onBeforeUnmount(() => {
           <span class="row-text">
             <span class="row-title">{{ p.name }}</span>
             <span class="row-sub">
-              <span v-for="m in p.modes.slice(0, 5)" :key="m" class="mode-dot" :style="{ background: MODE_STYLE[m].color }" :title="MODE_STYLE[m].label" />
+              <span v-for="m in p.modes.slice(0, 5)" :key="m" class="mode-dot" :style="{ background: MODE_STYLE[m].color }" :title="modeLabel(m)" />
               {{ p.area ?? '' }}
             </span>
           </span>
         </button>
       </section>
 
-      <p v-if="empty" class="empty">Nichts gefunden. Versuch es mit einem anderen Namen.</p>
+      <p v-if="empty" class="empty">{{ t('search.empty') }}</p>
     </div>
   </div>
 </template>

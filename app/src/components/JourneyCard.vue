@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { Journey, JourneyStop, JourneyTransitLeg, JourneyWalkLeg } from '@shared/types'
 import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { formatDistance, modeLabel } from '@/i18n'
 import { formatDuration, formatTime } from '@/lib/clock'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 import Icon from './Icon.vue'
@@ -16,6 +18,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ live: [tripId: string] }>()
+const { t } = useI18n()
 
 const expanded = ref(false)
 const openStops = reactive(new Set<number>())
@@ -104,8 +107,10 @@ function toggleStops(i: number) {
   else openStops.add(i)
 }
 
-const walkText = (w: JourneyWalkLeg) =>
-  `${formatDuration(w.arr - w.dep)} Fußweg${w.distance ? ` (${w.distance < 1000 ? `${Math.round(w.distance / 10) * 10} m` : `${(w.distance / 1000).toFixed(1)} km`})` : ''}`
+const walkText = (w: JourneyWalkLeg) => {
+  const duration = formatDuration(w.arr - w.dep)
+  return w.distance ? t('journey.walkDistance', { duration, distance: formatDistance(w.distance) }) : t('journey.walk', { duration })
+}
 </script>
 
 <template>
@@ -128,7 +133,7 @@ const walkText = (w: JourneyWalkLeg) =>
         <div class="meta">
           <span class="duration">{{ formatDuration(journey.arr - journey.dep) }}</span>
           <span class="transfers">
-            {{ rides.length === 0 ? 'zu Fuß' : journey.transfers === 0 ? 'Direkt' : journey.transfers === 1 ? '1 Umstieg' : `${journey.transfers} Umstiege` }}
+            {{ rides.length === 0 ? t('journey.walkOnly') : t('journey.transfers', journey.transfers) }}
           </span>
         </div>
       </div>
@@ -153,11 +158,12 @@ const walkText = (w: JourneyWalkLeg) =>
       </div>
 
       <div class="info">
-        <span v-if="cancelled" class="warn">Fahrt fällt aus</span>
-        <span v-else-if="broken" class="warn">Anschluss gefährdet</span>
+        <span v-if="cancelled" class="warn">{{ t('journey.cancelled') }}</span>
+        <span v-else-if="broken" class="warn">{{ t('journey.atRisk') }}</span>
         <span v-if="firstRide" class="first">
           <template v-if="firstRide.from.track">
-            ab <span :class="{ changed: firstRide.from.trackChanged }">Gl. {{ firstRide.from.track }}</span> ·
+            {{ t('journey.departsFrom') }}
+            <span :class="{ changed: firstRide.from.trackChanged }">{{ t('common.track', { track: firstRide.from.track }) }}</span> ·
           </template>
           {{ firstRide.from.name }}
         </span>
@@ -167,7 +173,7 @@ const walkText = (w: JourneyWalkLeg) =>
     <div v-if="liveRides.length && !expanded" class="live-row">
       <button v-for="r in liveRides" :key="r.tripId" class="live-chip" type="button" @click="emit('live', r.tripId)">
         <span class="pulse" />
-        {{ lineLabel(r) }} live
+        {{ t('journey.liveChip', { line: lineLabel(r) }) }}
         <Icon name="chevron" />
       </button>
     </div>
@@ -182,32 +188,32 @@ const walkText = (w: JourneyWalkLeg) =>
             </div>
             <span class="node" />
             <span class="stop-name">{{ s.leg.from.name }}</span>
-            <span v-if="s.leg.from.track" class="track" :class="{ changed: s.leg.from.trackChanged }">Gl. {{ s.leg.from.track }}</span>
+            <span v-if="s.leg.from.track" class="track" :class="{ changed: s.leg.from.trackChanged }">{{ t('common.track', { track: s.leg.from.track }) }}</span>
           </div>
 
           <div class="ride-body">
             <div class="ride-head">
               <LineBadge :mode="s.leg.mode" :line="s.leg.line" size="sm" />
-              <span class="headsign">{{ s.leg.headsign ? `→ ${s.leg.headsign}` : MODE_STYLE[s.leg.mode].label }}</span>
+              <span class="headsign">{{ s.leg.headsign ? `→ ${s.leg.headsign}` : modeLabel(s.leg.mode) }}</span>
             </div>
             <div class="ride-sub">
-              <template v-if="splitLineName(s.leg.line).number">{{ MODE_STYLE[s.leg.mode].label }} {{ splitLineName(s.leg.line).number }} · </template>
+              <template v-if="splitLineName(s.leg.line).number">{{ modeLabel(s.leg.mode) }} {{ splitLineName(s.leg.line).number }} · </template>
               <template v-if="s.leg.operator">{{ s.leg.operator }} · </template>
               {{ formatDuration((s.leg.to.time ?? 0) - (s.leg.from.time ?? 0)) }}
             </div>
-            <p v-if="s.leg.cancelled" class="warn-line">Diese Fahrt fällt aus.</p>
+            <p v-if="s.leg.cancelled" class="warn-line">{{ t('journey.rideCancelled') }}</p>
 
             <button v-if="isLive(s.leg)" class="btn btn-primary live-btn" type="button" @click="emit('live', s.leg.tripId)">
               <Icon name="follow" />
-              Live verfolgen
+              {{ t('journey.follow') }}
             </button>
             <p v-else-if="!s.leg.cancelled && s.leg.runStart && now < s.leg.runStart" class="hint">
-              Live ab {{ formatTime(s.leg.runStart - LIVE_LEAD_SECONDS) }}, sobald der Zug unterwegs ist
+              {{ t('journey.liveFrom', { time: formatTime(s.leg.runStart - LIVE_LEAD_SECONDS) }) }}
             </p>
 
             <button v-if="s.leg.intermediate.length" class="stops-toggle" type="button" :aria-expanded="openStops.has(si)" @click="toggleStops(si)">
               <Icon name="chevron" :class="{ open: openStops.has(si) }" />
-              {{ s.leg.intermediate.length === 1 ? '1 Zwischenhalt' : `${s.leg.intermediate.length} Zwischenhalte` }}
+              {{ t('journey.stops', s.leg.intermediate.length) }}
             </button>
             <ul v-if="openStops.has(si)" class="intermediate">
               <li v-for="(m, mi) in s.leg.intermediate" :key="mi" :class="{ cancelled: m.cancelled }">
@@ -227,14 +233,14 @@ const walkText = (w: JourneyWalkLeg) =>
             </div>
             <span class="node" />
             <span class="stop-name">{{ s.leg.to.name }}</span>
-            <span v-if="s.leg.to.track" class="track" :class="{ changed: s.leg.to.trackChanged }">Gl. {{ s.leg.to.track }}</span>
+            <span v-if="s.leg.to.track" class="track" :class="{ changed: s.leg.to.trackChanged }">{{ t('common.track', { track: s.leg.to.track }) }}</span>
           </div>
         </li>
 
         <li v-else-if="s.kind === 'transfer'" class="gap-step" :class="{ tight: s.tight }">
           <Icon :name="s.walk ? 'walk' : 'clock'" />
           <span>
-            <b>{{ s.tight ? 'Anschluss gefährdet' : 'Umstieg' }}</b> · {{ formatDuration(Math.max(0, s.seconds)) }}
+            <b>{{ s.tight ? t('journey.atRisk') : t('journey.transfer') }}</b> · {{ formatDuration(Math.max(0, s.seconds)) }}
             <template v-if="s.walk"> · {{ walkText(s.walk) }}</template>
           </span>
         </li>
@@ -243,7 +249,7 @@ const walkText = (w: JourneyWalkLeg) =>
           <Icon name="walk" />
           <span>
             <b>{{ walkText(s.leg) }}</b>
-            <span class="walk-to"> {{ si === 0 ? `von ${s.from}` : `nach ${s.to}` }}</span>
+            <span class="walk-to"> {{ si === 0 ? t('journey.walkFrom', { place: s.from }) : t('journey.walkTo', { place: s.to }) }}</span>
           </span>
         </li>
       </template>

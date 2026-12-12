@@ -6,6 +6,7 @@ import './styles/main.css'
 import { Capacitor } from '@capacitor/core'
 import { createApp } from 'vue'
 import App from './App.vue'
+import { i18n } from './i18n'
 import { router } from './router'
 
 async function boot() {
@@ -14,7 +15,7 @@ async function boot() {
     document.fonts.load('800 13px Nunito'),
     new Promise((resolve) => setTimeout(resolve, 1500)),
   ]).catch(() => undefined)
-  createApp(App).use(router).mount('#app')
+  createApp(App).use(i18n).use(router).mount('#app')
 }
 
 void boot()

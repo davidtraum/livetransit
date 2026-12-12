@@ -1,5 +1,6 @@
 import type { Journey, PlaceMatch } from '@shared/types'
 import { computed, ref, shallowRef, watch } from 'vue'
+import { t } from '@/i18n'
 import { ApiError, fetchPlan, type PlanQuery } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { pushRecent } from '@/lib/recents'
@@ -37,16 +38,23 @@ export const recentSearches = ref<RecentSearch[]>([])
 
 const searchKey = (s: RecentSearch) => `${s.from.id}>${s.to.id}`
 
+/** "Mein Standort" is stored with its name: show it in the current language. */
+function localized<T extends PlannerPlace | null>(p: T): T {
+  return p?.mine ? { ...p, name: t('common.myLocation') } : p
+}
+
 // Preferences answer asynchronously: whatever the user did in the meantime wins.
 void Promise.all([
   loadJson<{ from: PlannerPlace | null; to: PlannerPlace | null }>(PLACES_KEY, { from: null, to: null }),
   loadJson<PlannerPlace[]>(RECENT_KEY, []),
   loadJson<RecentSearch[]>(SEARCHES_KEY, []),
 ]).then(([places, stations, searches]) => {
-  fromPlace.value ??= places.from
-  toPlace.value ??= places.to
+  fromPlace.value ??= localized(places.from)
+  toPlace.value ??= localized(places.to)
   if (recentPlaces.value.length === 0) recentPlaces.value = stations
-  if (recentSearches.value.length === 0) recentSearches.value = searches
+  if (recentSearches.value.length === 0) {
+    recentSearches.value = searches.map((s) => ({ from: localized(s.from), to: localized(s.to) }))
+  }
 })
 
 watch([fromPlace, toPlace], ([from, to]) => saveJson(PLACES_KEY, { from, to }))
@@ -121,11 +129,11 @@ class PlannerInputError extends Error {}
 function messageFor(e: unknown): string {
   if (e instanceof PlannerInputError) return e.message
   if (e instanceof ApiError) {
-    if (e.status === 503) return 'Der Fahrplandienst ist gerade ausgelastet. Bitte gleich noch einmal versuchen.'
-    if (e.status === 422) return 'Für diese Anfrage gibt es keine Verbindung. Prüfe Start, Ziel und Zeit.'
-    if (e.status === 504) return 'Die Suche hat zu lange gedauert. Bitte noch einmal versuchen.'
+    if (e.status === 503) return t('planner.errors.busy')
+    if (e.status === 422) return t('planner.errors.noRoute')
+    if (e.status === 504) return t('planner.errors.timeout')
   }
-  return 'Verbindungen konnten nicht geladen werden.'
+  return t('planner.errors.failed')
 }
 
 async function resolve(p: PlannerPlace): Promise<PlannerPlace> {
@@ -149,7 +157,7 @@ export async function search() {
     try {
       ;[a, b] = await Promise.all([resolve(from), resolve(to)])
     } catch {
-      throw new PlannerInputError('Dein Standort ist nicht verfügbar. Erlaube den Standortzugriff oder wähle eine Haltestelle.')
+      throw new PlannerInputError(t('planner.errors.location'))
     }
     const query: PlanQuery = {
       from: placeParam(a),
@@ -157,7 +165,7 @@ export async function search() {
       arriveBy: arriveBy.value,
       time: when.value ?? undefined,
     }
-    if (query.from === query.to) throw new PlannerInputError('Start und Ziel sind gleich.')
+    if (query.from === query.to) throw new PlannerInputError(t('planner.errors.same'))
     const plan = await fetchPlan(query, ctrl.signal)
     if (ctrl.signal.aborted) return
     lastQuery = query

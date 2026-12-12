@@ -58,6 +58,16 @@ HTTP 429. Der Worker ruft deshalb höchstens 3 Anfragen gleichzeitig ab, pausier
 `Retry-After`, sonst 20 s), merkt sich Fehler 10 s lang und liefert währenddessen die letzte gute Kachel aus. Die
 App lädt höchstens 4 Kacheln parallel, Bildmitte zuerst, und hält bei `503 + Retry-After` komplett inne.
 
+### Sprachen (i18n)
+
+Die App spricht Deutsch und Englisch ([vue-i18n](https://vue-i18n.intlify.dev)). Die Sprache folgt automatisch der
+Browser- bzw. Gerätesprache (`navigator.languages`, erste passende gewinnt); alles außer Deutsch bekommt Englisch.
+
+- Texte: `app/src/i18n/de.ts` (Quelle) und `app/src/i18n/en.ts` (gleiche Schlüssel, per Typ und Test erzwungen)
+- In Komponenten `const { t } = useI18n()`, in Composables/Helfern `t` aus `@/i18n`
+- Zeiten, Daten und Zahlen werden passend zur Sprache formatiert (`intlLocale`, `formatDistance`, `formatNumber`)
+- Haltestellen- und Zielnamen kommen weiter von Transitous und werden nicht übersetzt
+
 ## Entwicklung
 
 Voraussetzung: Node ≥ 22.19.

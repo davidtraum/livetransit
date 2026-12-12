@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { checkin } from '@/composables/useCheckin'
 import { locate, userPosition } from '@/composables/useGeolocation'
@@ -12,6 +13,7 @@ import {
   vehicleDataVersion,
   type VehicleSearchHit,
 } from '@/composables/useVehicles'
+import { formatDistance, formatNumber } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import DelayChip from './DelayChip.vue'
 import Icon from './Icon.vue'
@@ -26,6 +28,7 @@ const RADIUS = 2000
 const COVERAGE_REFRESH_MS = 60_000
 const LIST_REFRESH_MS = 3000
 
+const { t } = useI18n()
 const router = useRouter()
 const open = ref(false)
 const phase = ref<'locating' | 'denied' | 'list'>('locating')
@@ -66,7 +69,7 @@ function loadHeadsigns() {
 function direction(h: VehicleSearchHit): string {
   const id = h.vehicle.id
   if (!headsigns.has(id)) return '…'
-  return headsigns.get(id) ?? (h.nextStop ? `über ${h.nextStop}` : 'Ziel unbekannt')
+  return headsigns.get(id) ?? (h.nextStop ? t('nearby.via', { stop: h.nextStop }) : t('nearby.unknownDestination'))
 }
 
 function refresh() {
@@ -117,14 +120,12 @@ watch(checkin, (c) => c && open.value && close())
 onBeforeUnmount(close)
 
 const searching = computed(() => hits.value.length === 0 && (warmingUp.value || loadingCount.value > 0))
-
-const distanceText = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`)
 </script>
 
 <template>
   <button v-if="!checkin" class="badge" type="button" @click="show">
     <Icon name="locate" />
-    Hier Einchecken
+    {{ t('nearby.button') }}
   </button>
 
   <Teleport to="body">
@@ -132,19 +133,17 @@ const distanceText = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10
       <div v-if="open" class="backdrop" @click.self="close">
         <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="nearby-title">
           <header>
-            <h2 id="nearby-title">Hier Einchecken</h2>
-            <button class="close" type="button" aria-label="Schließen" @click="close"><Icon name="close" /></button>
+            <h2 id="nearby-title">{{ t('nearby.button') }}</h2>
+            <button class="close" type="button" :aria-label="t('common.close')" @click="close"><Icon name="close" /></button>
           </header>
 
           <p v-if="phase === 'locating'" class="info">
             <Icon name="spinner" class="spin" />
-            Suche deinen Standort …
+            {{ t('nearby.locating') }}
           </p>
-          <p v-else-if="phase === 'denied'" class="info">
-            Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.
-          </p>
+          <p v-else-if="phase === 'denied'" class="info">{{ t('nearby.denied') }}</p>
           <template v-else>
-            <p class="hint">Sitzt du schon drin? Wähl dein Fahrzeug und check ein.</p>
+            <p class="hint">{{ t('nearby.hint') }}</p>
             <ul v-if="hits.length" class="list">
               <li v-for="h in hits" :key="h.vehicle.id">
                 <button type="button" class="row" @click="pick(h)">
@@ -155,16 +154,16 @@ const distanceText = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10
                       <DelayChip :delay="h.vehicle.delay" />
                     </span>
                   </span>
-                  <span class="dist">{{ distanceText(h.distance) }}</span>
+                  <span class="dist">{{ formatDistance(h.distance) }}</span>
                   <Icon name="chevron" class="chev" />
                 </button>
               </li>
             </ul>
             <p v-else-if="searching" class="info">
               <Icon name="spinner" class="spin" />
-              Suche Fahrzeuge …
+              {{ t('nearby.searching') }}
             </p>
-            <p v-else class="info">Gerade keine Fahrzeuge im Umkreis von {{ RADIUS / 1000 }} km.</p>
+            <p v-else class="info">{{ t('nearby.none', { km: formatNumber(RADIUS / 1000) }) }}</p>
           </template>
         </section>
       </div>

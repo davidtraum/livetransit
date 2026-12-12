@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Journey } from '@shared/types'
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import JourneyCard from '@/components/JourneyCard.vue'
@@ -29,6 +30,7 @@ import { following } from '@/composables/useTrip'
 import { formatDay, formatTime, sameDay, serverNow } from '@/lib/clock'
 
 /** Second tab: connection search from A to B, like a railway app. */
+const { t } = useI18n()
 const router = useRouter()
 const now = ref(serverNow())
 const nowTimer = setInterval(() => (now.value = serverNow()), 15_000)
@@ -79,9 +81,9 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
 </script>
 
 <template>
-  <section class="page" aria-label="Verbindungen">
+  <section class="page" :aria-label="t('planner.title')">
     <div class="inner">
-      <h1>Verbindungen</h1>
+      <h1>{{ t('planner.title') }}</h1>
 
       <form class="form" @submit.prevent="submit">
         <div class="places">
@@ -91,42 +93,42 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
             <span class="m-end"><Icon name="pin" /></span>
           </div>
           <div class="fields">
-            <StationInput v-model="fromPlace" label="Von" allow-mine />
+            <StationInput v-model="fromPlace" :label="t('planner.from')" allow-mine />
             <span class="divider" />
-            <StationInput v-model="toPlace" label="Nach" />
+            <StationInput v-model="toPlace" :label="t('planner.to')" />
           </div>
-          <button class="icon-btn swap" type="button" aria-label="Start und Ziel tauschen" @click="swapPlaces">
+          <button class="icon-btn swap" type="button" :aria-label="t('planner.swap')" @click="swapPlaces">
             <Icon name="swap" />
           </button>
         </div>
 
         <div class="when">
-          <div class="segmented" role="radiogroup" aria-label="Zeit gilt für">
+          <div class="segmented" role="radiogroup" :aria-label="t('planner.timeMode')">
             <button type="button" role="radio" :aria-checked="!arriveBy" :class="{ on: !arriveBy }" @click="arriveBy = false">
-              Abfahrt
+              {{ t('planner.departure') }}
             </button>
             <button type="button" role="radio" :aria-checked="arriveBy" :class="{ on: arriveBy }" @click="arriveBy = true">
-              Ankunft
+              {{ t('planner.arrival') }}
             </button>
           </div>
           <label class="time-field">
             <Icon name="clock" />
-            <input v-model="whenInput" type="datetime-local" aria-label="Datum und Uhrzeit" />
+            <input v-model="whenInput" type="datetime-local" :aria-label="t('planner.dateTime')" />
           </label>
-          <button class="now" type="button" :class="{ on: when === null }" @click="when = null">Jetzt</button>
+          <button class="now" type="button" :class="{ on: when === null }" @click="when = null">{{ t('planner.now') }}</button>
         </div>
 
         <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
           <Icon v-if="searching" name="spinner" />
           <Icon v-else name="search" />
-          Verbindungen suchen
+          {{ t('planner.search') }}
         </button>
       </form>
 
       <div class="results" aria-live="polite">
         <p v-if="planError" class="error">
           {{ planError }}
-          <button type="button" class="link" @click="submit">Erneut versuchen</button>
+          <button type="button" class="link" @click="submit">{{ t('planner.retry') }}</button>
         </p>
 
         <div v-if="showSkeleton" class="skeleton">
@@ -138,18 +140,16 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
             <span class="route-name">{{ resultPlaces.from.name }} → {{ resultPlaces.to.name }}</span>
             <button type="button" class="link" :disabled="searching" @click="submit">
               <Icon :name="searching ? 'spinner' : 'history'" />
-              Stand {{ formatTime(searchedAt) }}
+              {{ t('planner.asOf', { time: formatTime(searchedAt) }) }}
             </button>
           </div>
 
-          <p v-if="journeys.length === 0 && !planError" class="empty">
-            Keine Verbindung gefunden. Versuch eine andere Zeit oder Haltestelle.
-          </p>
+          <p v-if="journeys.length === 0 && !planError" class="empty">{{ t('planner.empty') }}</p>
 
           <template v-else>
             <button v-if="canPageEarlier" class="btn page-btn" type="button" :disabled="!!paging" @click="page('earlier')">
               <Icon v-if="paging === 'earlier'" name="spinner" />
-              Früher
+              {{ t('common.earlier') }}
             </button>
 
             <template v-for="r in rows" :key="`${r.journey.dep}-${r.journey.arr}-${r.journey.legs.length}`">
@@ -165,13 +165,13 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
 
             <button v-if="canPageLater" class="btn page-btn" type="button" :disabled="!!paging" @click="page('later')">
               <Icon v-if="paging === 'later'" name="spinner" />
-              Später
+              {{ t('common.later') }}
             </button>
           </template>
         </template>
 
         <template v-else-if="!searching && !planError && recentSearches.length">
-          <h2 class="day">Letzte Suchen</h2>
+          <h2 class="day">{{ t('planner.recentSearches') }}</h2>
           <ul class="recent">
             <li v-for="s in recentSearches" :key="`${s.from.id}>${s.to.id}`">
               <button type="button" class="recent-main" @click="repeatSearch(s)">
@@ -184,7 +184,7 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
               <button
                 type="button"
                 class="recent-remove"
-                :aria-label="`Suche ${s.from.name} nach ${s.to.name} entfernen`"
+                :aria-label="t('planner.removeSearch', { from: s.from.name, to: s.to.name })"
                 @click="forgetSearch(s)"
               >
                 <Icon name="close" />
@@ -195,10 +195,11 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
 
         <div v-else-if="!searching && !planError" class="intro">
           <span class="intro-icon"><Icon name="route" /></span>
-          <p>
-            Start und Ziel eingeben – Züge, die schon unterwegs sind, kannst du direkt
-            <b>live auf der Karte</b> verfolgen.
-          </p>
+          <i18n-t keypath="planner.intro" tag="p" scope="global">
+            <template #live>
+              <b>{{ t('planner.introLive') }}</b>
+            </template>
+          </i18n-t>
         </div>
       </div>
     </div>

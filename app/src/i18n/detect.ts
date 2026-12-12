@@ -1,0 +1,26 @@
+export const LOCALES = ['de', 'en'] as const
+export type Locale = (typeof LOCALES)[number]
+
+/** For languages the app does not speak: English is understood more widely than German. */
+export const DEFAULT_LOCALE: Locale = 'en'
+
+/**
+ * Picks the app language from the user's preferred languages (most preferred
+ * first, as in `navigator.languages`): the first one we have wins, regional
+ * variants included ("de-AT" → de, "en-US" → en).
+ */
+export function detectLocale(preferred: readonly string[]): Locale {
+  for (const tag of preferred) {
+    const base = tag.toLowerCase().split(/[-_]/)[0]
+    const hit = LOCALES.find((l) => l === base)
+    if (hit) return hit
+  }
+  return DEFAULT_LOCALE
+}
+
+/** The browser's / device's preferred languages; the webview of the native apps follows the OS setting. */
+export function preferredLanguages(): string[] {
+  if (typeof navigator === 'undefined') return []
+  if (navigator.languages?.length) return [...navigator.languages]
+  return navigator.language ? [navigator.language] : []
+}

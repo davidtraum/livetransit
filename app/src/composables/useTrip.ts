@@ -2,6 +2,7 @@ import type { GpsPlacement } from '@shared/checkin'
 import { positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
 import type { TripDetails, TripStop } from '@shared/types'
 import { ref, shallowRef, watch } from 'vue'
+import { t } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { gpsPlacement, gpsPosition } from './useGps'
@@ -33,7 +34,7 @@ async function load(id: string, initial: boolean) {
     tripError.value = null
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (initial) tripError.value = 'Fahrtdetails konnten nicht geladen werden.'
+    if (initial) tripError.value = t('trip.loadFailed')
   } finally {
     if (selectedId.value === id) tripLoading.value = false
   }

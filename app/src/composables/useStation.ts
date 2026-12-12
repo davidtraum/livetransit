@@ -1,5 +1,6 @@
 import type { StopEvent, StopEventKind, StopInfo } from '@shared/types'
 import { ref, shallowRef, watch } from 'vue'
+import { t } from '@/i18n'
 import { fetchStopBoard, fetchStopInfo } from '@/lib/api'
 
 const REFRESH_MS = 30_000
@@ -54,7 +55,7 @@ async function loadBoard(id: string, kind: StopEventKind, initial: boolean) {
     boardError.value = null
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (initial) boardError.value = kind === 'departures' ? 'Abfahrten konnten nicht geladen werden.' : 'Ankünfte konnten nicht geladen werden.'
+    if (initial) boardError.value = t(kind === 'departures' ? 'stop.departuresFailed' : 'stop.arrivalsFailed')
   } finally {
     if (selectedStopId.value === id && boardKind.value === kind) boardLoading.value = false
   }

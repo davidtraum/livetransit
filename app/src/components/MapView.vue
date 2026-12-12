@@ -21,6 +21,7 @@ import {
   tripSegments,
 } from '@/composables/useTrip'
 import { getVehicle, hiddenModes, startVehicleLoading, vehicleFeatures } from '@/composables/useVehicles'
+import { t } from '@/i18n'
 import { BASE_STYLE_URL, brightenBaseStyle, LABEL_FONT } from '@/lib/mapStyle'
 import { drawPill, parsePillImageId, pillImageId } from '@/lib/pills'
 import { MODE_STYLE } from '@/lib/theme'
@@ -600,7 +601,7 @@ onMounted(() => {
     touchPitch: false,
     attributionControl: {
       compact: true,
-      customAttribution: 'Fahrplandaten: <a href="https://transitous.org" target="_blank">Transitous</a>',
+      customAttribution: `${t('map.timetableData')}: <a href="https://transitous.org" target="_blank">Transitous</a>`,
     },
   })
   map = m
@@ -620,7 +621,7 @@ onMounted(() => {
     if (!m.isStyleLoaded() && !styleFailed) {
       styleFailed = true
       console.error(e.error)
-      toast('Karte konnte nicht geladen werden. Bist du online?')
+      toast(t('map.loadFailed'))
     }
   })
 
