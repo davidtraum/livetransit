@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { positionAt, prepareSegment } from '../shared/geo'
 import { encodePolyline, type LonLat } from '../shared/polyline'
-import { toPlaceMatches } from '../worker/src/geocode'
+import { searchOrigin, sortByDistance, toPlaceMatches } from '../worker/src/geocode'
 import { buildTripDetails } from '../worker/src/trip'
 import type { UpItinerary, UpTripSegment } from '../worker/src/upstream'
 import { buildVehicles } from '../worker/src/vehicles'
@@ -104,5 +104,27 @@ describe('toPlaceMatches', () => {
     ])
     expect(out.map((p) => p.id)).toEqual(['s1', 'p'])
     expect(out[0]).toMatchObject({ area: 'Frankfurt am Main', modes: ['subway', 'tram'] })
+  })
+})
+
+describe('search near the user', () => {
+  const place = (id: string, lat: number, lon: number) =>
+    ({ id, name: id, type: 'STOP', lat, lon, area: null, modes: [] }) as const
+
+  it('sorts results nearest first, keeping relevance within a distance band', () => {
+    const munich = { lat: 48.14, lon: 11.56 }
+    const out = sortByDistance(
+      [place('paris', 48.86, 2.35), place('vienna', 48.2, 16.37), place('munich-a', 48.14, 11.58), place('munich-b', 48.15, 11.55)],
+      munich,
+    )
+    expect(out.map((p) => p.id)).toEqual(['munich-a', 'munich-b', 'vienna', 'paris'])
+  })
+
+  it('prefers the GPS position the app sent over the IP location', () => {
+    const cf = { latitude: '52.52', longitude: '13.40' }
+    expect(searchOrigin(new URL('https://x/api/geocode?q=a&lat=48.137&lon=11.575'), cf)).toEqual({ lat: 48.1, lon: 11.6 })
+    expect(searchOrigin(new URL('https://x/api/geocode?q=a'), cf)).toEqual({ lat: 52.5, lon: 13.4 })
+    expect(searchOrigin(new URL('https://x/api/geocode?q=a&lat=abc&lon=1'), undefined)).toBeNull()
+    expect(searchOrigin(new URL('https://x/api/geocode?q=a'), {})).toBeNull()
   })
 })

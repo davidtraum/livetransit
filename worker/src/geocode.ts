@@ -6,7 +6,53 @@ import type { UpMatch } from './upstream'
 /** Stops closer than this with the same idea of a name are treated as one. */
 const DUPLICATE_RADIUS_M = 250
 
-export function toPlaceMatches(matches: UpMatch[]): PlaceMatch[] {
+function coord(v: unknown, max: number): number | null {
+  if (v === null || v === undefined || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) && Math.abs(n) <= max ? n : null
+}
+
+/**
+ * Where the user is, for biasing and sorting the search: the position the app
+ * sent (GPS), else the rough location of the IP address that Cloudflare
+ * attaches to every request. Rounded to ~10 km so nearby users share cache
+ * entries and no exact position is kept.
+ */
+export function searchOrigin(
+  url: URL,
+  cf: { latitude?: unknown; longitude?: unknown } | undefined,
+): { lat: number; lon: number } | null {
+  let lat = coord(url.searchParams.get('lat'), 90)
+  let lon = coord(url.searchParams.get('lon'), 180)
+  if (lat === null || lon === null) {
+    lat = coord(cf?.latitude, 90)
+    lon = coord(cf?.longitude, 180)
+  }
+  if (lat === null || lon === null) return null
+  return { lat: Number(lat.toFixed(1)), lon: Number(lon.toFixed(1)) }
+}
+
+/**
+ * Distance bands (meters) for sorting search results by how far they are from
+ * the user. Within a band the upstream relevance order is kept, so a better
+ * match a few kilometers further away is not pushed below a worse one.
+ */
+const DISTANCE_BANDS = [15_000, 50_000, 150_000, 500_000, 1_500_000]
+
+function band(m: number): number {
+  const i = DISTANCE_BANDS.findIndex((b) => m < b)
+  return i === -1 ? DISTANCE_BANDS.length : i
+}
+
+/** Nearest first (by band), keeping the given order inside a band. */
+export function sortByDistance(places: PlaceMatch[], from: { lat: number; lon: number }): PlaceMatch[] {
+  return places
+    .map((p, i) => ({ p, i, b: band(distance([from.lon, from.lat], [p.lon, p.lat])) }))
+    .sort((a, b) => a.b - b.b || a.i - b.i)
+    .map((x) => x.p)
+}
+
+export function toPlaceMatches(matches: UpMatch[], near?: { lat: number; lon: number }): PlaceMatch[] {
   const places = matches.map((m): PlaceMatch => {
     const areas = m.areas ?? []
     const area = areas.find((a) => a.default) ?? areas[areas.length - 1]
@@ -34,5 +80,5 @@ export function toPlaceMatches(matches: UpMatch[]): PlaceMatch[] {
   // stops first (in upstream relevance order), then everything else
   const ordered = places.filter((p) => keep.has(p))
   ordered.push(...places.filter((p) => p.type !== 'STOP'))
-  return ordered
+  return near ? sortByDistance(ordered, near) : ordered
 }

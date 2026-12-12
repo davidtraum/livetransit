@@ -2,6 +2,7 @@
 import type { PlaceMatch } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { userPosition } from '@/composables/useGeolocation'
 import { flyTo, mapCenter, searchPin } from '@/composables/useMap'
 import { rememberStop } from '@/composables/useStops'
 import { following } from '@/composables/useTrip'
@@ -56,7 +57,7 @@ watch(query, (raw) => {
   debounce = setTimeout(async () => {
     controller = new AbortController()
     try {
-      places.value = await geocode(q, mapCenter(), controller.signal)
+      places.value = await geocode(q, userPosition.value ?? undefined, controller.signal)
       searched.value = q
     } catch (e) {
       if ((e as Error).name !== 'AbortError') places.value = []

@@ -53,6 +53,7 @@ export function fetchTrip(id: string, signal?: AbortSignal): Promise<TripDetails
   return getJson(`/api/trip?id=${encodeURIComponent(id)}`, signal)
 }
 
+/** `near` = the user's GPS position; without it the worker uses the location of the IP address. Results come nearest first. */
 export function geocode(q: string, near?: { lat: number; lon: number }, signal?: AbortSignal): Promise<PlaceMatch[]> {
   const params = new URLSearchParams({ q })
   if (near) {

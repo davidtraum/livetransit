@@ -2,7 +2,7 @@ import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_
 import type { StopEventKind, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { parseEnd, parseReport } from './checkins'
-import { toPlaceMatches } from './geocode'
+import { searchOrigin, toPlaceMatches } from './geocode'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan } from './plan'
 import { buildTripDetails } from './trip'
@@ -137,22 +137,15 @@ async function handleStopTimes(url: URL, env: Env, ctx: ExecutionContext): Promi
   }
 }
 
-async function handleGeocode(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function handleGeocode(req: Request, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const q = (url.searchParams.get('q') ?? '').trim()
   if (q.length < 2) return json('[]', { maxAge: 3600 })
   if (q.length > 100) return error(400, 'query too long')
-  const lat = Number(url.searchParams.get('lat'))
-  const lon = Number(url.searchParams.get('lon'))
-  const hasBias = url.searchParams.has('lat') && Number.isFinite(lat) && Number.isFinite(lon)
-  // round the bias so nearby users share cache entries
-  const biasKey = hasBias ? `${lat.toFixed(1)},${lon.toFixed(1)}` : '-'
-  const { body, source } = await cached(`v${CACHE_VERSION}:geo:${q.toLowerCase()}@${biasKey}`, 86_400, ctx, async () => {
-    const matches = await new Upstream(env).geocode(
-      q,
-      hasBias ? Number(lat.toFixed(1)) : undefined,
-      hasBias ? Number(lon.toFixed(1)) : undefined,
-    )
-    return JSON.stringify(toPlaceMatches(matches))
+  const origin = searchOrigin(url, req.cf as IncomingRequestCfProperties | undefined)
+  const biasKey = origin ? `${origin.lat},${origin.lon}` : '-'
+  const { body, source } = await cached(`v${CACHE_VERSION}:geo2:${q.toLowerCase()}@${biasKey}`, 86_400, ctx, async () => {
+    const matches = await new Upstream(env).geocode(q, origin?.lat, origin?.lon)
+    return JSON.stringify(toPlaceMatches(matches, origin ?? undefined))
   })
   return json(body, { maxAge: 3600, source })
 }
@@ -260,7 +253,7 @@ export default {
       if (tile) return await handleTile(Number(tile[1]), Number(tile[2]), Number(tile[3]), env, ctx)
 
       if (path === '/api/trip') return await handleTrip(url.searchParams.get('id'), env, ctx)
-      if (path === '/api/geocode') return await handleGeocode(url, env, ctx)
+      if (path === '/api/geocode') return await handleGeocode(req, url, env, ctx)
 
       const stopTile = path.match(/^\/api\/stops\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/)
       if (stopTile) return await handleStopTile(Number(stopTile[1]), Number(stopTile[2]), Number(stopTile[3]), env, ctx)

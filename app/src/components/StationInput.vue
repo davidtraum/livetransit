@@ -2,7 +2,6 @@
 import type { PlaceMatch } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { userPosition } from '@/composables/useGeolocation'
-import { mapCenter } from '@/composables/useMap'
 import { recentPlaces, type PlannerPlace } from '@/composables/usePlanner'
 import { geocode } from '@/lib/api'
 import { matchRecents } from '@/lib/recents'
@@ -47,7 +46,7 @@ watch(query, (q) => {
   debounce = setTimeout(async () => {
     controller = new AbortController()
     try {
-      results.value = await geocode(q, userPosition.value ?? mapCenter(), controller.signal)
+      results.value = await geocode(q, userPosition.value ?? undefined, controller.signal)
       searched.value = q
     } catch (e) {
       if ((e as Error).name !== 'AbortError') results.value = []
