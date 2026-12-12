@@ -56,6 +56,8 @@ body,
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--surface-soft);
+  /* iOS Safari ignoriert user-scalable=no: Doppeltipp-Zoom hier abschalten */
+  touch-action: manipulation;
 }
 
 button,
