@@ -134,7 +134,8 @@ onBeforeUnmount(() => {
 .status {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 18px);
+  /* close to the tab bar on phones */
+  bottom: calc(var(--safe-bottom) + 8px);
   transform: translateX(-50%);
   z-index: 10;
   pointer-events: none;
@@ -161,6 +162,10 @@ onBeforeUnmount(() => {
     width: 380px;
     left: calc(var(--safe-left) + 16px);
     top: calc(var(--safe-top) + 16px);
+  }
+
+  .status {
+    bottom: calc(var(--safe-bottom) + 18px);
   }
 
   .controls-slot {
