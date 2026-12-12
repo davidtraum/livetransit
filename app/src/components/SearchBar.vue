@@ -4,7 +4,13 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { flyTo, mapCenter, searchPin } from '@/composables/useMap'
 import { following } from '@/composables/useTrip'
-import { searchVehicles, type VehicleSearchHit } from '@/composables/useVehicles'
+import {
+  searchVehicles,
+  startSearchCoverage,
+  stopSearchCoverage,
+  vehicleDataVersion,
+  type VehicleSearchHit,
+} from '@/composables/useVehicles'
 import { geocode } from '@/lib/api'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
@@ -37,6 +43,9 @@ watch(query, (raw) => {
   clearTimeout(debounce)
   controller?.abort()
   vehicleHits.value = q ? searchVehicles(q, mapCenter()) : []
+  // zoomed out, buses/trams/regional trains are not loaded yet: fetch them around the map center
+  if (q) startSearchCoverage(mapCenter())
+  else stopSearchCoverage()
   if (q.length < 2) {
     places.value = []
     loading.value = false
@@ -54,6 +63,17 @@ watch(query, (raw) => {
       if (query.value.trim() === q) loading.value = false
     }
   }, 250)
+})
+
+// finer tiles arrive in the background: keep the vehicle results up to date
+watch(vehicleDataVersion, () => {
+  const q = query.value.trim()
+  if (q && focused.value) vehicleHits.value = searchVehicles(q, mapCenter())
+})
+
+watch(focused, (on) => {
+  if (!on) stopSearchCoverage()
+  else if (query.value.trim()) startSearchCoverage(mapCenter())
 })
 
 function close() {
@@ -96,6 +116,7 @@ function onBlur() {
 const distanceLabel = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`)
 
 onBeforeUnmount(() => {
+  stopSearchCoverage()
   clearTimeout(debounce)
   controller?.abort()
 })

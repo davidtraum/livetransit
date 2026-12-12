@@ -1,6 +1,6 @@
 import { positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
 import { MODE_PRIORITY } from '@shared/modes'
-import { currentBucket, dataZoomFor, lonLatToTile, MODES_AT_DATA_ZOOM, TILE_BUCKET_SECONDS } from '@shared/tiles'
+import { currentBucket, DATA_ZOOMS, dataZoomFor, lonLatToTile, MODES_AT_DATA_ZOOM, TILE_BUCKET_SECONDS } from '@shared/tiles'
 import type { ModeGroup, VehicleTile } from '@shared/types'
 import type { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl'
 import { reactive, ref, watch } from 'vue'
@@ -43,6 +43,21 @@ const STALE_AFTER = TILE_BUCKET_SECONDS * 4
 // Plain (non-reactive) maps: they change many times per second.
 const vehicles = new Map<string, LiveVehicle>()
 const tiles = new Map<string, TileState>()
+
+/*
+ * Search coverage. When zoomed out, the map only loads coarse tiles (long
+ * distance / regional), so a search for "S1" or "Bus 100" would find nothing.
+ * While the search is open we additionally load the finer tile levels around
+ * the map center: the same cached /api/vehicles tiles, a 3x3 block per level,
+ * at most once per time bucket, and only after the viewport tiles.
+ */
+const SEARCH_RING = 1
+/** Search coverage ends this long after the last keystroke if nobody closes it. */
+const SEARCH_TTL_MS = 90_000
+let searchUntil = 0
+let searchCenter: { lat: number; lon: number } | null = null
+/** Bumped whenever new vehicle data arrived, so open search results can refresh. */
+export const vehicleDataVersion = ref(0)
 
 export const visibleCount = ref(0)
 export const loadingCount = ref(0)
@@ -90,6 +105,41 @@ function wantedTiles(map: MapLibreMap): { key: string; z: number; x: number; y: 
   return out.slice(0, MAX_TILES)
 }
 
+/** Finer tiles around the search center (only levels the viewport does not load already). */
+function searchTiles(viewZoom: number | null): { key: string; z: number; x: number; y: number }[] {
+  if (!searchCenter || Date.now() > searchUntil) return []
+  const out: { key: string; z: number; x: number; y: number; d: number }[] = []
+  for (const z of Object.keys(DATA_ZOOMS).map(Number)) {
+    if (viewZoom !== null && z <= viewZoom) continue
+    const c = lonLatToTile(searchCenter.lon, searchCenter.lat, z)
+    const n = 2 ** z
+    for (let dx = -SEARCH_RING; dx <= SEARCH_RING; dx++) {
+      for (let dy = -SEARCH_RING; dy <= SEARCH_RING; dy++) {
+        const x = c.x + dx
+        const y = c.y + dy
+        if (x < 0 || y < 0 || x >= n || y >= n) continue
+        out.push({ key: `${z}/${x}/${y}`, z, x, y, d: dx * dx + dy * dy })
+      }
+    }
+  }
+  // center tiles of every level first, then the rings
+  out.sort((a, b) => a.d - b.d)
+  return out
+}
+
+/** Starts (or refreshes) loading finer tiles around `center` for the search. */
+export function startSearchCoverage(center: { lat: number; lon: number }) {
+  searchCenter = center
+  searchUntil = Date.now() + SEARCH_TTL_MS
+  scheduleTick?.()
+}
+
+export function stopSearchCoverage() {
+  searchCenter = null
+  searchUntil = 0
+  scheduleTick?.()
+}
+
 function ingest(tile: VehicleTile) {
   for (const v of tile.vehicles) {
     const existing = vehicles.get(v.id)
@@ -128,6 +178,7 @@ async function loadTile(st: TileState) {
     // an older window means the server fell back to its last good tile: ask again later, not every tick
     if (tile.windowStart < currentBucket(serverNow())) st.retryAt = Date.now() + 10_000
     ingest(tile)
+    vehicleDataVersion.value++
     onDataChanged?.()
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
@@ -160,6 +211,12 @@ export function startVehicleLoading(map: MapLibreMap, onChange: () => void): () 
   const tick = () => {
     const wanted = wantedTiles(map)
     const keys = new Set(wanted.map((t) => t.key))
+    // search tiles come after the viewport, so the map itself always fills in first
+    for (const t of searchTiles(currentDataZoom.value)) {
+      if (keys.has(t.key)) continue
+      keys.add(t.key)
+      wanted.push(t)
+    }
     for (const [key, st] of tiles) {
       if (!keys.has(key)) {
         st.controller?.abort()
