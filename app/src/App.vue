@@ -9,6 +9,7 @@ import LiveStatus from './components/LiveStatus.vue'
 import MapControls from './components/MapControls.vue'
 import MapView from './components/MapView.vue'
 import MyTripBadge from './components/MyTripBadge.vue'
+import NearbyVehicles from './components/NearbyVehicles.vue'
 import SearchBar from './components/SearchBar.vue'
 import Toast from './components/Toast.vue'
 import { resumeCheckin } from './composables/useCheckin'
@@ -78,6 +79,7 @@ onBeforeUnmount(() => {
 
       <div v-show="onMap" class="status" :class="{ 'with-sheet': withSheet }">
         <MyTripBadge />
+        <NearbyVehicles />
         <LiveStatus />
       </div>
 

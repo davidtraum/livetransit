@@ -354,6 +354,13 @@ export interface VehicleSearchHit {
   distance: number
 }
 
+/** Good enough at city scale: equirectangular distance in meters. */
+function metersBetween(pos: [number, number], near: { lat: number; lon: number }): number {
+  const dx = (pos[0] - near.lon) * Math.cos((near.lat * Math.PI) / 180)
+  const dy = pos[1] - near.lat
+  return Math.sqrt(dx * dx + dy * dy) * 111_195
+}
+
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, '')
 
 /** Finds loaded vehicles by line name, closest to `near` first. */
@@ -367,9 +374,7 @@ export function searchVehicles(query: string, near: { lat: number; lon: number }
     if (!line.startsWith(q)) continue
     const p = currentPosition(v, now)
     if (!p) continue
-    const dx = (p.pos[0] - near.lon) * Math.cos((near.lat * Math.PI) / 180)
-    const dy = p.pos[1] - near.lat
-    const distance = Math.sqrt(dx * dx + dy * dy) * 111_195
+    const distance = metersBetween(p.pos, near)
     hits.push({
       vehicle: v,
       nextStop: v.segments[p.segment]?.to ?? null,
@@ -378,5 +383,20 @@ export function searchVehicles(query: string, near: { lat: number; lon: number }
     })
   }
   hits.sort((a, b) => a.score - b.score)
+  return hits.slice(0, limit)
+}
+
+/** Loaded vehicles within `radius` meters of `near`, closest first (e.g. to find the one you are sitting in). */
+export function nearbyVehicles(near: { lat: number; lon: number }, radius = 2000, limit = 15): VehicleSearchHit[] {
+  const now = serverNow()
+  const hits: VehicleSearchHit[] = []
+  for (const v of vehicles.values()) {
+    const p = currentPosition(v, now)
+    if (!p) continue
+    const distance = metersBetween(p.pos, near)
+    if (distance > radius) continue
+    hits.push({ vehicle: v, nextStop: v.segments[p.segment]?.to ?? null, distance })
+  }
+  hits.sort((a, b) => a.distance - b.distance)
   return hits.slice(0, limit)
 }
