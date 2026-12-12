@@ -22,6 +22,7 @@ import { getVehicle } from '@/composables/useVehicles'
 import { modeLabel } from '@/i18n'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
+import AlightSheet from './AlightSheet.vue'
 import DelayChip from './DelayChip.vue'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
@@ -30,6 +31,7 @@ import MapSheet from './MapSheet.vue'
 const { t } = useI18n()
 const router = useRouter()
 const list = ref<HTMLElement>()
+const checkinButton = ref<HTMLButtonElement>()
 const expanded = ref(false)
 const now = ref(serverNow())
 
@@ -113,20 +115,22 @@ function onCheckinButton() {
     void endCheckin('user')
     return
   }
-  picking.value = !picking.value
-  if (picking.value && !isDesktop.value) expanded.value = true
+  picking.value = true
+}
+
+function closePicker() {
+  picking.value = false
+  checkinButton.value?.focus()
 }
 
 async function pickAlight(index: number) {
   const t = trip.value
   if (!t) return
-  picking.value = false
+  closePicker()
   await startCheckin(t, index)
 }
 
 watch(selectedId, () => (picking.value = false))
-// the stop list comes back after picking: show the current stop again
-watch(picking, (v) => !v && scrollToCurrent())
 
 const nextStop = computed<TripStop | null>(() => {
   const t = trip.value
@@ -233,11 +237,12 @@ onBeforeUnmount(() => {
 
     <div class="actions">
       <button
+        ref="checkinButton"
         class="btn checkin-btn"
-        :class="checkedInHere ? 'on' : picking ? 'btn-blue' : 'btn-primary'"
+        :class="checkedInHere ? 'on' : 'btn-primary'"
         type="button"
         :disabled="!checkedInHere && (!trip || progress?.finished)"
-        :aria-expanded="picking"
+        :aria-haspopup="checkedInHere ? undefined : 'dialog'"
         @click="onCheckinButton"
       >
         <Icon name="checkin" class="btn-icon" />
@@ -281,23 +286,7 @@ onBeforeUnmount(() => {
 
     <p v-if="tripError && !trip" class="error">{{ tripError }}</p>
 
-    <section v-if="picking && trip" class="picker" :aria-label="t('trip.pickAlight')">
-      <h3>{{ t('trip.whereAlight') }}</h3>
-      <p class="hint">{{ t('trip.pickHint') }}</p>
-      <p v-if="otherCheckin" class="warn">{{ t('trip.otherCheckin', { line: otherCheckin.line }) }}</p>
-      <ol v-if="alightOptions.length" class="alight-list">
-        <li v-for="o in alightOptions" :key="`${o.index}-${o.stop.id}`">
-          <button class="alight" type="button" @click="pickAlight(o.index)">
-            <span class="stop-name">{{ o.stop.name }}</span>
-            <span class="alight-time">{{ formatTime(o.stop.arr ?? o.stop.scheduledArr ?? o.stop.dep) }}</span>
-          </button>
-        </li>
-      </ol>
-      <p v-else class="hint">{{ t('trip.noStopsAhead') }}</p>
-      <button class="btn cancel" type="button" @click="picking = false">{{ t('common.cancel') }}</button>
-    </section>
-
-    <ol v-else-if="trip" ref="list" class="stops" :style="{ '--accent': accent.bg, '--accent-dark': accent.edge }">
+    <ol v-if="trip" ref="list" class="stops" :style="{ '--accent': accent.bg, '--accent-dark': accent.edge }">
       <li
         v-for="(s, i) in trip.stops"
         :key="`${i}-${s.id}`"
@@ -334,6 +323,16 @@ onBeforeUnmount(() => {
     <div v-else-if="tripLoading" class="skeleton">
       <span v-for="n in 4" :key="n" />
     </div>
+
+    <AlightSheet
+      :open="picking && !!trip"
+      :mode="mode"
+      :line="line"
+      :options="alightOptions"
+      :other-line="otherCheckin?.line"
+      @pick="pickAlight"
+      @close="closePicker"
+    />
   </MapSheet>
 </template>
 
@@ -621,84 +620,6 @@ header {
   line-height: 16px;
   letter-spacing: 0;
   text-align: center;
-}
-
-.picker {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  margin-top: 14px;
-}
-
-.picker h3 {
-  margin: 0 0 4px;
-  font-size: 17px;
-  font-weight: 900;
-}
-
-.picker .hint {
-  margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--ink-soft);
-}
-
-.picker .warn {
-  margin: 0 0 10px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--red-soft);
-  color: var(--red-dark);
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.alight-list {
-  list-style: none;
-  margin: 0 -16px;
-  padding: 0 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  flex: 1;
-  min-height: 0;
-}
-
-.alight {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
-  margin: 2px 0;
-  border: 2px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: inherit;
-  text-align: left;
-}
-
-.alight:hover,
-.alight:focus-visible {
-  border-color: var(--blue);
-  outline: none;
-}
-
-.alight .stop-name {
-  flex: 1;
-  min-width: 0;
-}
-
-.alight-time {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.cancel {
-  margin-top: 10px;
-  flex-shrink: 0;
 }
 
 .alight-tag {
