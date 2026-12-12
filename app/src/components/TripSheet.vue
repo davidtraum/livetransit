@@ -263,8 +263,7 @@ onBeforeUnmount(() => {
       <h3>Wo steigst du aus?</h3>
       <p class="hint">
         Bis dahin teilst du deinen Standort anonym als Position dieses Fahrzeugs. Das macht die Live-Position für alle
-        genauer. Endet am Ausstieg, nach Zeitablauf, wenn du die Strecke verlässt oder wenn du auscheckst. Lass die App
-        dafür geöffnet.
+        genauer. Endet am Ausstieg, nach Zeitablauf, wenn du die Strecke verlässt oder wenn du auscheckst.
       </p>
       <p v-if="otherCheckin" class="warn">
         Du bist gerade in {{ otherCheckin.line }} eingecheckt. Pro Gerät geht nur ein Fahrzeug, der Check-in dort endet.
