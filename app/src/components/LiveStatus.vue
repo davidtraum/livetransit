@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { mapInstance } from '@/composables/useMap'
-import { currentDataZoom, loadError, loadingCount, serverBusy, visibleCount } from '@/composables/useVehicles'
+import { currentDataZoom, loadError, serverBusy, visibleCount } from '@/composables/useVehicles'
 
 const state = computed(() => {
   if (!mapInstance.value) return { cls: 'loading', text: 'Lade Karte …' }
   if (currentDataZoom.value === null) return { cls: 'hint', text: 'Zu weit weg für Fahrzeuge' }
   if (serverBusy.value && visibleCount.value === 0) return { cls: 'error', text: 'Datenquelle ausgelastet, gleich geht’s weiter' }
   if (loadError.value && visibleCount.value === 0) return { cls: 'error', text: 'Keine Verbindung zum Server' }
-  if (loadingCount.value > 0 && visibleCount.value === 0) return { cls: 'loading', text: 'Lade Fahrzeuge …' }
   // all good: no badge, the vehicles on the map speak for themselves
   return null
 })
