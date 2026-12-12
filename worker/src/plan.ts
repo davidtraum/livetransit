@@ -62,6 +62,30 @@ function toLeg(leg: UpPlanLeg): JourneyLeg | null {
   }
 }
 
+/**
+ * Timetable start and end of a connection. Walks have no timetable: MOTIS shifts
+ * them along with a delayed vehicle and reports the shifted time as "scheduled"
+ * too, so a walk to a late train would look punctual. Derive the ends from the
+ * first and last ride instead, with the walks around them added on.
+ */
+function scheduledEnds(legs: JourneyLeg[], dep: number, arr: number): { scheduledDep: number; scheduledArr: number } {
+  const firstRide = legs.findIndex((l) => l.kind === 'transit')
+  if (firstRide < 0) return { scheduledDep: dep, scheduledArr: arr }
+  let lastRide = firstRide
+  legs.forEach((l, i) => {
+    if (l.kind === 'transit') lastRide = i
+  })
+  const first = legs[firstRide]
+  const last = legs[lastRide]
+  if (first.kind !== 'transit' || last.kind !== 'transit') return { scheduledDep: dep, scheduledArr: arr }
+  const walkBefore = (first.from.time ?? dep) - dep
+  const walkAfter = arr - (last.to.time ?? arr)
+  return {
+    scheduledDep: (first.from.scheduled ?? first.from.time ?? dep) - walkBefore,
+    scheduledArr: (last.to.scheduled ?? last.to.time ?? arr) + walkAfter,
+  }
+}
+
 function toJourney(it: UpPlanItinerary): Journey | null {
   const legs: JourneyLeg[] = []
   for (const raw of it.legs) {
@@ -74,13 +98,10 @@ function toJourney(it: UpPlanItinerary): Journey | null {
   const dep = toEpoch(it.startTime)
   const arr = toEpoch(it.endTime)
   if (legs.length === 0 || dep === null || arr === null) return null
-  const first = it.legs[0]
-  const last = it.legs[it.legs.length - 1]
   return {
     dep,
     arr,
-    scheduledDep: toEpoch(first.scheduledStartTime) ?? dep,
-    scheduledArr: toEpoch(last.scheduledEndTime) ?? arr,
+    ...scheduledEnds(legs, dep, arr),
     transfers: it.transfers,
     legs,
   }

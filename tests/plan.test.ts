@@ -72,6 +72,31 @@ describe('buildJourneyPlan', () => {
     })
   })
 
+  it('takes the timetable ends of a connection from its rides, not from walks shifted by a delay', () => {
+    // train planned 2940 → 4680, running 29 min late (1740 s); walks of 120 s on both ends
+    const late = ride({
+      dep: 4680,
+      arr: 6420,
+      from: place('Wuppertal-Oberbarmen', { departure: iso(4680), scheduledDeparture: iso(2940) }),
+      to: place('Düsseldorf Hbf', { arrival: iso(6420), scheduledArrival: iso(4680) }),
+    })
+    const plan = buildJourneyPlan({
+      itineraries: [
+        {
+          startTime: iso(4560),
+          endTime: iso(6540),
+          transfers: 0,
+          legs: [
+            { ...walk(4560, 4680, 'START', 'Wuppertal-Oberbarmen'), scheduledStartTime: iso(4560) },
+            late,
+            { ...walk(6420, 6540, 'Düsseldorf Hbf', 'END'), scheduledEndTime: iso(6540) },
+          ],
+        },
+      ],
+    })
+    expect(plan.journeys[0]).toMatchObject({ dep: 4560, arr: 6540, scheduledDep: 2820, scheduledArr: 4800 })
+  })
+
   it('drops connections with vehicles the app cannot show and sorts by departure', () => {
     const plan = buildJourneyPlan({
       itineraries: [
