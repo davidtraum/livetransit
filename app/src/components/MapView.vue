@@ -38,10 +38,14 @@ let lastVehicleRender = 0
 let selectedShown = false
 let focusPending = false
 let followEaseUntil = 0
+let tripSelectedAt = 0
 let stopFocusPending = false
 let stopSelectedAt = 0
-/** The sheet settles its height a moment after opening; until then keep the station clear of it. */
-const STOP_REFOCUS_MS = 3000
+/**
+ * A sheet settles its height a moment after opening, and its padding animation cuts off a running
+ * camera move. Until then, aim at the selected vehicle or station again whenever the padding changes.
+ */
+const REFOCUS_MS = 3000
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const INK = '#4b4b4b'
@@ -375,7 +379,7 @@ function renderSelected(ts: number) {
     const visible = map.getBounds().contains(pos.pos) && map.getZoom() >= 11
     if (!visible) {
       followEaseUntil = performance.now() + 900
-      map.easeTo({ center: pos.pos, zoom: Math.max(map.getZoom(), 13.5), duration: 800 })
+      map.easeTo({ center: pos.pos, zoom: Math.max(map.getZoom(), 13.5), padding: currentPadding(), duration: 800 })
     }
   }
   if (following.value && ts > followEaseUntil) map.jumpTo({ center: pos.pos })
@@ -580,13 +584,16 @@ watch(
   () => {
     applyPadding(true)
     // re-check (and re-aim a camera move the padding animation just cut off)
-    if (selectedStopId.value && performance.now() - stopSelectedAt < STOP_REFOCUS_MS) stopFocusPending = true
+    const now = performance.now()
+    if (selectedId.value && now - tripSelectedAt < REFOCUS_MS) focusPending = true
+    if (selectedStopId.value && now - stopSelectedAt < REFOCUS_MS) stopFocusPending = true
   },
   { deep: true },
 )
 watch(selectedId, (id) => {
   forceVehicleRender = true
   focusPending = !!id
+  tripSelectedAt = performance.now()
   updateRoute()
 })
 watch(following, (on) => {
