@@ -225,13 +225,13 @@ h1 {
 
 .markers {
   position: relative;
-  height: 106px;
+  height: 126px;
 }
 
 .m-start {
   position: absolute;
   left: 9px;
-  top: 19px;
+  top: 24px;
   width: 14px;
   height: 14px;
   border-radius: 50%;
@@ -242,15 +242,15 @@ h1 {
 .m-line {
   position: absolute;
   left: 14.5px;
-  top: 36px;
-  height: 36px;
+  top: 41px;
+  height: 46px;
   border-left: 3px dotted var(--line-dark);
 }
 
 .m-end {
   position: absolute;
   left: 4px;
-  top: 67px;
+  top: 82px;
   color: var(--red);
 }
 

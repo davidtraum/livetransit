@@ -181,9 +181,8 @@ onBeforeUnmount(() => {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1;
   min-width: 0;
-  height: 52px;
+  height: 62px;
 }
 
 input {
