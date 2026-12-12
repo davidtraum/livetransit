@@ -405,17 +405,28 @@ function updateSelectedStop() {
   )
 }
 
+/** Half a typical station label's width, and its height below the marker. */
+const LABEL_MARGIN_X = 70
+const LABEL_MARGIN_BOTTOM = 44
+
 /** Brings the selected station into the part of the map the sheet and search bar leave free. */
 function focusSelectedStop() {
   const s = selectedStop()
   if (!map || !s) return // coordinates arrive with the station details
+  // judge where the station ends up, not where a padding animation happens to have it right now
+  if (map.isMoving()) return
   stopFocusPending = false
   const p = map.project([s.lon, s.lat])
   const pad = currentPadding()
   const canvas = map.getCanvas()
   const w = canvas.clientWidth
   const h = canvas.clientHeight
-  const inView = p.x > pad.left + 24 && p.x < w - 24 && p.y > pad.top && p.y < h - pad.bottom - 24
+  // the name sits centered below the marker: leave room for it, not just for the dot
+  const inView =
+    p.x > pad.left + LABEL_MARGIN_X &&
+    p.x < w - LABEL_MARGIN_X &&
+    p.y > pad.top + 20 &&
+    p.y < h - pad.bottom - LABEL_MARGIN_BOTTOM
   if (inView && map.getZoom() >= 13) return
   const center: [number, number] = [s.lon, s.lat]
   const zoom = Math.max(map.getZoom(), 15.5)
@@ -566,7 +577,11 @@ onMounted(() => {
     m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
     m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''))
   }
-  m.on('dragstart', () => (following.value = false))
+  m.on('dragstart', () => {
+    following.value = false
+    // whoever pans away from the selected station means it
+    stopFocusPending = false
+  })
   m.on('moveend', () => {
     forceVehicleRender = true
     const c = m.getCenter()
