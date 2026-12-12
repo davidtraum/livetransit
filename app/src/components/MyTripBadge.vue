@@ -24,6 +24,7 @@ const TITLE_KEY: Record<ModeGroup, string> = {
   regional: 'myTrip.train',
   suburban: 'myTrip.suburban',
   subway: 'myTrip.subway',
+  monorail: 'myTrip.monorail',
   tram: 'myTrip.tram',
   bus: 'myTrip.bus',
   coach: 'myTrip.bus',

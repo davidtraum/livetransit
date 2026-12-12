@@ -1,9 +1,8 @@
 import { distance } from '../../shared/geo'
-import { MODE_PRIORITY, toModeGroup } from '../../shared/modes'
+import { MODE_PRIORITY, RAIL_MODE_GROUPS, toModeGroup } from '../../shared/modes'
 import type { ModeGroup, StopBoard, StopEvent, StopEventKind, StopInfo, StopLine, StopMarker } from '../../shared/types'
 import { toEpoch, type UpPlace, type UpStopDetails, type UpStopTimes } from './upstream'
 
-const RAIL: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban', 'subway'])
 /**
  * Other feeds list big stations again under their own name ("Francfort sur le
  * Main" next to "Frankfurt (Main) Hauptbahnhof"). A rail-only station this close
@@ -11,7 +10,7 @@ const RAIL: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'subur
  */
 const DUPLICATE_RADIUS_M = 250
 /** Line lists only make sense where lines have short names people know. */
-const LINE_MODES: ReadonlySet<ModeGroup> = new Set(['regional', 'suburban', 'subway', 'tram', 'bus'])
+const LINE_MODES: ReadonlySet<ModeGroup> = new Set(['regional', 'suburban', 'subway', 'monorail', 'tram', 'bus'])
 const MAX_LINE_NAME = 8
 
 const round = (v: number, digits: number) => Number(v.toFixed(digits))
@@ -43,7 +42,7 @@ export function buildStopMarkers(places: UpPlace[]): StopMarker[] {
 
   const kept: StopMarker[] = []
   for (const s of stops) {
-    const railOnly = s.modes.every((m) => RAIL.has(m))
+    const railOnly = s.modes.every((m) => RAIL_MODE_GROUPS.has(m))
     const duplicate =
       railOnly &&
       kept.some(

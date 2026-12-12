@@ -13,6 +13,7 @@ export const MODE_STYLE: Record<ModeGroup, ModeStyle> = {
   regional: { color: '#1cb0f6', dark: '#1899d6', text: '#ffffff' },
   suburban: { color: '#58cc02', dark: '#58a700', text: '#ffffff' },
   subway: { color: '#2b70c9', dark: '#1f5aa6', text: '#ffffff' },
+  monorail: { color: '#00c2a8', dark: '#00a08b', text: '#ffffff' },
   tram: { color: '#ff9600', dark: '#e08300', text: '#ffffff' },
   bus: { color: '#ce82ff', dark: '#a568cc', text: '#ffffff' },
   coach: { color: '#ffc800', dark: '#e0a800', text: '#4b4b4b' },

@@ -32,7 +32,7 @@ describe('buildStopMarkers', () => {
       { name: 'Köln Seilbahn Zoo', stopId: 'zoo', lat: 50.9601, lon: 6.9758, importance: 0.0001, modes: ['AERIAL_LIFT'] },
     ])
     expect(out.map((s) => [s.id, s.modes])).toEqual([
-      ['ohl', ['subway']],
+      ['ohl', ['monorail']],
       ['zoo', ['tram']],
     ])
   })
@@ -56,6 +56,22 @@ describe('buildStopInfo', () => {
     expect(info.lines.map((l) => l.name)).toEqual(['S2', 'S10', '37', '64'])
     // modes come from the routes too, not only from the stop itself
     expect(info.modes).toEqual(['longdistance', 'suburban', 'coach', 'bus'])
+  })
+
+  it('lists the Schwebebahn line as a monorail between rail and bus', () => {
+    const info = buildStopInfo({
+      place: { name: 'Wuppertal Hbf', stopId: 'w', lat: 51.254, lon: 7.15, modes: ['REGIONAL_RAIL', 'OTHER', 'BUS'] },
+      routes: [
+        { mode: 'BUS', routeShortName: '600' },
+        { mode: 'OTHER', routeShortName: '60' },
+        { mode: 'SUBURBAN', routeShortName: 'S8' },
+      ],
+    })
+    expect(info.lines).toEqual([
+      { mode: 'suburban', name: 'S8' },
+      { mode: 'monorail', name: '60' },
+      { mode: 'bus', name: '600' },
+    ])
   })
 })
 

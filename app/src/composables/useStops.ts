@@ -1,3 +1,4 @@
+import { RAIL_MODE_GROUPS } from '@shared/modes'
 import { lonLatToTile, MIN_STOP_ZOOM, STOP_TILE_ZOOM } from '@shared/tiles'
 import type { ModeGroup, StopMarker } from '@shared/types'
 import type { Map as MapLibreMap } from 'maplibre-gl'
@@ -14,8 +15,6 @@ const MAX_PARALLEL = 2
 const MAX_CACHED_TILES = 60
 /** Hard cap on tiles per viewport (huge screens). */
 const MAX_WANTED = 16
-
-const RAIL: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban', 'subway'])
 
 interface TileState {
   stops: StopMarker[] | null
@@ -39,7 +38,7 @@ export function rememberStop(stop: StopMarker) {
   if (!known.has(stop.id)) known.set(stop.id, stop)
 }
 
-export const isRailStop = (modes: readonly ModeGroup[]) => modes.some((m) => RAIL.has(m))
+export const isRailStop = (modes: readonly ModeGroup[]) => modes.some((m) => RAIL_MODE_GROUPS.has(m))
 
 export interface StopFeatureProps {
   id: string

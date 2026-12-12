@@ -66,6 +66,11 @@ const line = computed(() => trip.value?.line ?? live.value?.line ?? '…')
 const accent = computed(() => ({ bg: MODE_STYLE[mode.value].color, edge: MODE_STYLE[mode.value].dark }))
 
 const trainNumber = computed(() => splitLineName(line.value).number)
+/** Left out when it only repeats the vehicle class (the Wuppertal Schwebebahn is run by "Schwebebahn"). */
+const operator = computed(() => {
+  const o = trip.value?.operator
+  return o && o.toLocaleLowerCase() !== modeLabel(mode.value).toLocaleLowerCase() ? o : null
+})
 
 /** Seconds the GPS shows the vehicle behind the data from the API. */
 const gpsLag = computed(() => gps.value?.lag ?? null)
@@ -198,7 +203,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="sub">
             {{ modeLabel(mode) }}<template v-if="trainNumber"> {{ trainNumber }}</template>
-            <template v-if="trip?.operator"> · {{ trip.operator }}</template>
+            <template v-if="operator"> · {{ operator }}</template>
           </div>
         </div>
         <button v-if="expanded || isDesktop" class="icon-btn close" type="button" :aria-label="t('common.close')" @pointerdown.stop @click="close">

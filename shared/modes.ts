@@ -14,10 +14,9 @@ const MODE_TO_GROUP: Record<string, ModeGroup> = {
   /*
    * Monorails (GTFS 12 / 405) end up as OTHER upstream: Transitous sets the Wuppertal
    * Schwebebahn, the Dortmund H-Bahn and the Düsseldorf SkyTrain to 405 on purpose.
-   * They run like a subway on their own track. Upstream OTHER also holds rarities
-   * such as elevators; those show up as subway too.
+   * Upstream OTHER also holds rarities such as elevators; those show up as monorail too.
    */
-  OTHER: 'subway',
+  OTHER: 'monorail',
   TRAM: 'tram',
   FUNICULAR: 'tram',
   /** cable cars and gondolas */
@@ -38,10 +37,11 @@ export function toModeGroup(mode: string | undefined | null): ModeGroup | null {
 
 /** Draw order: higher = on top. */
 export const MODE_PRIORITY: Record<ModeGroup, number> = {
-  longdistance: 7,
-  regional: 6,
-  suburban: 5,
-  subway: 4,
+  longdistance: 8,
+  regional: 7,
+  suburban: 6,
+  subway: 5,
+  monorail: 4,
   tram: 3,
   coach: 2,
   bus: 1,
@@ -52,7 +52,11 @@ export const ALL_MODE_GROUPS: ModeGroup[] = [
   'regional',
   'suburban',
   'subway',
+  'monorail',
   'tram',
   'bus',
   'coach',
 ]
+
+/** Vehicle classes on their own track: their stations are stations ("Gl."), not stops ("Steig"). */
+export const RAIL_MODE_GROUPS: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban', 'subway', 'monorail'])

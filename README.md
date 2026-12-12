@@ -156,9 +156,10 @@ Standortberechtigung ist in `Info.plist` und `AndroidManifest.xml` eingetragen.
 Hell, rund, kräftige Farben, Buttons mit „3D“-Unterkante, Schrift Nunito. Jedes Verkehrsmittel hat eine feste Farbe –
 auf der Karte, im Badge und in der Halteliste gleich:
 
-| Fernverkehr | Regio | S-Bahn | U-Bahn | Tram | Bus | Fernbus |
-| --- | --- | --- | --- | --- | --- | --- |
-| rot | hellblau | grün | blau | orange | lila | gelb |
+| Fernverkehr | Regio | S-Bahn | U-Bahn | Schwebebahn | Tram | Bus | Fernbus |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| rot | hellblau | grün | blau | türkis | orange | lila | gelb |
 
-Einschienenbahnen wie die Wuppertaler Schwebebahn, die H-Bahn in Dortmund oder der SkyTrain in Düsseldorf zählen als
-U-Bahn, Seil- und Standseilbahnen als Tram.
+„Schwebebahn“ (englisch „Monorail“) sind die Einschienenbahnen: die Wuppertaler Schwebebahn, die H-Bahn in Dortmund,
+der SkyTrain in Düsseldorf. Transitous liefert sie als Verkehrsmittel `OTHER`, unter dem auch Seltenes wie Aufzüge
+landen kann. Seil- und Standseilbahnen zählen als Tram.

@@ -39,12 +39,12 @@ describe('buildVehicles', () => {
     expect(vs[0].segments.map((s) => s.to)).toEqual(['B', 'C'])
   })
 
-  it('shows monorails like the Wuppertal Schwebebahn (upstream mode OTHER) as subway', () => {
+  it('shows monorails like the Wuppertal Schwebebahn (upstream mode OTHER) as such', () => {
     const [v] = buildVehicles(
       [segment({ dep: 1000, arr: 1100, coords: [[7.15, 51.25], [7.16, 51.25]], trips: [{ tripId: 'schwebebahn', displayName: '60' }], mode: 'OTHER' })],
       { start: 1000, end: 1300, precision: 5 },
     )
-    expect(v).toMatchObject({ id: 'schwebebahn', line: '60', mode: 'subway' })
+    expect(v).toMatchObject({ id: 'schwebebahn', line: '60', mode: 'monorail' })
   })
 
   it('trims long hops to the time window without moving the vehicle', () => {

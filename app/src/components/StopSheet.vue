@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { distance } from '@shared/geo'
+import { RAIL_MODE_GROUPS } from '@shared/modes'
 import type { ModeGroup, StopEvent } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -35,7 +36,6 @@ const nowTimer = setInterval(() => (now.value = serverNow()), 10_000)
 
 /** Lines per vehicle class before the rest hides behind "+N" (one row in the panel). */
 const LINES_PER_MODE = 5
-const RAIL_MODES: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban', 'subway'])
 
 /** What the map already knows, shown until the details arrive. */
 const marker = computed(() => (selectedStopId.value ? getStop(selectedStopId.value) : undefined))
@@ -89,7 +89,7 @@ function countdown(e: StopEvent): string {
 
 function trackLabel(e: StopEvent): string | null {
   if (!e.track) return null
-  return t(RAIL_MODES.has(e.mode) ? 'common.track' : 'common.bay', { track: e.track })
+  return t(RAIL_MODE_GROUPS.has(e.mode) ? 'common.track' : 'common.bay', { track: e.track })
 }
 
 function openTrip(e: StopEvent) {
