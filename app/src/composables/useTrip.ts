@@ -6,7 +6,7 @@ import { t } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { gpsPlacement, gpsPosition, NO_ROUTE } from './useGps'
-import { getVehicle, vehiclePosition } from './useVehicles'
+import { drawnPosition, getVehicle, glideVehicle, setDetailedVehicle, vehiclePosition } from './useVehicles'
 
 const REFRESH_MS = 20_000
 
@@ -29,8 +29,14 @@ async function load(id: string, initial: boolean) {
   try {
     const details = await fetchTrip(id, controller.signal)
     if (selectedId.value !== id) return
+    const before = rawPosition(id, prepared)
     trip.value = details
     prepared = details.segments.map((s) => prepareSegment(s, details.precision))
+    setDetailedVehicle(prepared.length ? id : null)
+    // the trip details are newer than the map data (and than the last refresh) and can put
+    // the vehicle a bit elsewhere: it glides over instead of jumping
+    const after = rawPosition(id, prepared)
+    if (before && after) glideVehicle(id, before.pos, after.pos)
     tripError.value = null
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
@@ -40,8 +46,17 @@ async function load(id: string, initial: boolean) {
   }
 }
 
+/** The selection ends: the vehicle goes back to the map data and glides there from where it was drawn. */
+function handBack(id: string) {
+  const before = rawPosition(id, prepared)
+  setDetailedVehicle(null)
+  const after = vehiclePosition(id)
+  if (before && after) glideVehicle(id, before.pos, after.pos)
+}
+
 watch(selectedId, (id, old) => {
   if (id === old) return
+  if (old) handBack(old)
   clearInterval(timer)
   controller?.abort()
   trip.value = null
@@ -60,16 +75,25 @@ export function tripSegments(): readonly PreparedSegment[] {
   return prepared
 }
 
-/** Live position of the selected vehicle: shared GPS first, then the detailed trip shape, then the map data. */
-export function selectedPosition(): VehiclePosition | null {
-  const id = selectedId.value
-  if (!id) return null
-  if (prepared.length) {
+/** Position by shared GPS, else on the given trip shape, else from the map data; no smoothing. */
+function rawPosition(id: string, segs: PreparedSegment[]): VehiclePosition | null {
+  if (segs.length) {
     const now = serverNow()
-    const p = gpsPosition(id, prepared, now) ?? positionAt(prepared, now)
+    const p = gpsPosition(id, segs, now) ?? positionAt(segs, now)
     if (p) return p
   }
   return vehiclePosition(id)
+}
+
+/**
+ * Live position of the selected vehicle: shared GPS first, then the detailed trip shape, then the map data.
+ * `pos` is where it is drawn, still gliding for a moment when newer data has moved it.
+ */
+export function selectedPosition(): VehiclePosition | null {
+  const id = selectedId.value
+  if (!id) return null
+  const p = rawPosition(id, prepared)
+  return p && { ...p, pos: drawnPosition(id, p.pos) }
 }
 
 /**

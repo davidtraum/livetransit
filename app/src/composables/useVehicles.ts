@@ -1,5 +1,7 @@
 import { positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
+import { Glides } from '@shared/glide'
 import { MODE_PRIORITY } from '@shared/modes'
+import type { LonLat } from '@shared/polyline'
 import { currentBucket, DATA_ZOOMS, dataZoomFor, lonLatToTile, MODES_AT_DATA_ZOOM, TILE_BUCKET_SECONDS } from '@shared/tiles'
 import type { ModeGroup, VehicleTile } from '@shared/types'
 import type { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl'
@@ -44,6 +46,11 @@ const STALE_AFTER = TILE_BUCKET_SECONDS * 4
 // Plain (non-reactive) maps: they change many times per second.
 const vehicles = new Map<string, LiveVehicle>()
 const tiles = new Map<string, TileState>()
+
+/** Lets vehicles glide instead of jump when newer data moves them (see shared/glide). */
+const glides = new Glides()
+/** The selected vehicle, once it is drawn from its own trip details: newer map data must not move it. */
+let detailedId: string | null = null
 
 /*
  * Search coverage. When zoomed out, the map only loads coarse tiles (long
@@ -147,9 +154,18 @@ export function stopSearchCoverage() {
 }
 
 function ingest(tile: VehicleTile) {
+  const now = serverNow()
+  const nowMs = performance.now()
+  /** Newer times (e.g. a changed delay) can move a vehicle: let it glide over from where it was. */
+  const glide = (id: string, before: VehiclePosition | null) => {
+    const v = vehicles.get(id)
+    const after = before && v ? currentPosition(v, now) : null
+    if (before && after) glides.start(id, before.pos, after.pos, nowMs)
+  }
   for (const v of tile.vehicles) {
     const existing = vehicles.get(v.id)
     if (existing && existing.windowStart > tile.windowStart) continue
+    const before = existing && v.id !== detailedId ? currentPosition(existing, now) : null
     const segments = v.segments.map((s) => prepareSegment(s, tile.precision))
     if (existing && existing.windowStart === tile.windowStart) {
       // same time window from a neighbouring tile: add the hops we did not have yet
@@ -158,6 +174,7 @@ function ingest(tile: VehicleTile) {
       }
       existing.segments.sort((a, b) => a.dep - b.dep)
       if (v.delay !== null) existing.delay = v.delay
+      glide(v.id, before)
       continue
     }
     vehicles.set(v.id, {
@@ -169,6 +186,7 @@ function ingest(tile: VehicleTile) {
       segments,
       windowStart: tile.windowStart,
     })
+    glide(v.id, before)
   }
 }
 
@@ -283,6 +301,7 @@ function collectGarbage() {
   for (const [id, v] of vehicles) {
     if (now - v.windowStart > STALE_AFTER || positionAt(v.segments, now) === null) vehicles.delete(id)
   }
+  glides.prune(performance.now())
 }
 
 export function isModeShown(mode: ModeGroup): boolean {
@@ -307,6 +326,7 @@ export function vehicleFeatures(
   excludeId: string | null,
 ): GeoJSON.FeatureCollection<GeoJSON.Point, VehicleFeatureProps> {
   const now = serverNow()
+  const nowMs = performance.now()
   const padLon = (bounds.getEast() - bounds.getWest()) * 0.5
   const padLat = (bounds.getNorth() - bounds.getSouth()) * 0.5
   const west = bounds.getWest() - padLon
@@ -316,7 +336,8 @@ export function vehicleFeatures(
 
   const features: GeoJSON.Feature<GeoJSON.Point, VehicleFeatureProps>[] = []
   let inView = 0
-  const add = (id: string, mode: ModeGroup, line: string, pos: [number, number], live: boolean) => {
+  const add = (id: string, mode: ModeGroup, line: string, raw: LonLat, live: boolean) => {
+    const pos = glides.apply(id, raw, nowMs)
     const [lon, lat] = pos
     if (lon < west || lon > east || lat < south || lat > north) return
     if (bounds.contains(pos)) inView++
@@ -342,10 +363,26 @@ export function vehicleFeatures(
   return { type: 'FeatureCollection', features }
 }
 
+/** Where the map data puts a vehicle now, without smoothing (see `drawnPosition`). */
 export function vehiclePosition(id: string): VehiclePosition | null {
   const now = serverNow()
   const v = vehicles.get(id)
   return v ? currentPosition(v, now) : gpsPosition(id, NO_ROUTE, now)
+}
+
+/** Where to draw a vehicle whose data puts it at `pos`: still gliding after a change of its data. */
+export function drawnPosition(id: string, pos: LonLat): LonLat {
+  return glides.apply(id, pos, performance.now())
+}
+
+/** The data a vehicle is drawn from now puts it at `after` instead of `before`: glide over, do not jump. */
+export function glideVehicle(id: string, before: LonLat, after: LonLat) {
+  glides.start(id, before, after, performance.now())
+}
+
+/** Marks the vehicle drawn from its own trip details (null = none), so map tiles leave its glide alone. */
+export function setDetailedVehicle(id: string | null) {
+  detailedId = id
 }
 
 export interface VehicleSearchHit {
