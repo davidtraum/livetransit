@@ -26,10 +26,18 @@ interface Cut {
   point: LonLat
 }
 
+/** A pass of the shape by a stop counts if it gets this close to the closest one (meters). */
+const PASS_SLACK = 60
+/** A pass is over once the shape is this much farther from the stop than at its closest point so far. */
+const PASS_END = 25
+
 /**
- * Finds where each stop sits on the shape. Searches forward only, and takes the
- * earliest edge that is nearly as close as the best one, so loops in the line
- * do not make a stop jump ahead.
+ * Finds where each stop sits on the shape. Searches forward only. When the line
+ * passes a stop more than once (loops, out-and-back lines), the earliest pass
+ * that is nearly as close as the best one wins, so a stop does not jump ahead.
+ * Within that pass the stop sits at the closest point: the shape leading up to
+ * the stop also comes within the slack, and cutting there would put the stop
+ * (and every vehicle on the hop) up to PASS_SLACK meters short of where it is.
  */
 function cutShape(coords: LonLat[], stops: TripStop[]): Cut[] {
   const cuts: Cut[] = []
@@ -47,7 +55,17 @@ function cutShape(coords: LonLat[], stops: TripStop[]): Cut[] {
       candidates.push({ edge: e, dist: r.dist, point: r.point })
       if (r.dist < best) best = r.dist
     }
-    const pick = candidates.find((c) => c.dist <= best + 60) ?? candidates[candidates.length - 1]
+    let pick: (typeof candidates)[number] | undefined
+    for (const c of candidates) {
+      if (!pick) {
+        if (c.dist <= best + PASS_SLACK) pick = c
+        continue
+      }
+      // the shape has moved on from the first pass by the stop
+      if (c.dist > best + PASS_SLACK || c.dist > pick.dist + PASS_END) break
+      if (c.dist < pick.dist) pick = c
+    }
+    pick ??= candidates[candidates.length - 1]
     // a shape far away from the stop is useless here; fall back to the stop itself
     cuts.push({ edge: pick.edge, point: pick.dist > 2000 ? p : pick.point })
     start = pick.edge

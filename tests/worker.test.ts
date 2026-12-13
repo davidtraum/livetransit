@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { positionAt, prepareSegment } from '../shared/geo'
-import { encodePolyline, type LonLat } from '../shared/polyline'
+import { distance, positionAt, prepareSegment } from '../shared/geo'
+import { decodePolyline, encodePolyline, type LonLat } from '../shared/polyline'
+import type { TripDetails } from '../shared/types'
 import { searchOrigin, sortByDistance, toPlaceMatches } from '../worker/src/geocode'
 import { buildTripDetails } from '../worker/src/trip'
 import type { UpItinerary, UpTripSegment } from '../worker/src/upstream'
@@ -100,6 +101,77 @@ describe('buildTripDetails', () => {
     const prepared = d.segments.map((s) => prepareSegment(s, d.precision))
     // halfway through the second hop the tram is halfway between B and C
     expect(positionAt(prepared, 1190)!.pos[0]).toBeCloseTo(8.15, 3)
+  })
+
+  // a street grid in meters: x east, y north
+  const LAT = 51.27
+  const M_PER_DEG_LON = 111_195 * Math.cos((LAT * Math.PI) / 180)
+  const xy = (x: number, y: number): LonLat => [7.18 + x / M_PER_DEG_LON, LAT + y / 111_195]
+  const bus = (shape: LonLat[], stops: { name: string; at: LonLat; arr: number; dep: number }[]): UpItinerary => {
+    const place = (s: (typeof stops)[number]) => ({ name: s.name, lon: s.at[0], lat: s.at[1], arrival: iso(s.arr), departure: iso(s.dep) })
+    return {
+      legs: [
+        {
+          mode: 'BUS',
+          displayName: '622',
+          realTime: false,
+          from: place(stops[0]),
+          intermediateStops: stops.slice(1, -1).map(place),
+          to: place(stops[stops.length - 1]),
+          legGeometry: { points: encodePolyline(shape, 6), precision: 6 },
+        },
+      ],
+    }
+  }
+  const ends = (d: TripDetails) =>
+    d.segments.map((s) => {
+      const c = decodePolyline(s.poly, d.precision)
+      return [c[0], c[c.length - 1]]
+    })
+
+  it('cuts the shape right at the stops, not where it first comes near them', () => {
+    // straight street with a shape point every 10 m, stops 8 m beside it
+    const shape = Array.from({ length: 61 }, (_, i) => xy(i * 10, 0))
+    const d = buildTripDetails(
+      't',
+      bus(shape, [
+        { name: 'A', at: xy(0, -8), arr: 1000, dep: 1000 },
+        { name: 'B', at: xy(300, -8), arr: 1060, dep: 1060 },
+        { name: 'C', at: xy(600, -8), arr: 1120, dep: 1120 },
+      ]),
+    )!
+    const [[a, b1], [b2, c]] = ends(d)
+    expect(distance(a, xy(0, 0))).toBeLessThan(2)
+    expect(distance(b1, xy(300, 0))).toBeLessThan(2)
+    expect(distance(b2, xy(300, 0))).toBeLessThan(2)
+    expect(distance(c, xy(600, 0))).toBeLessThan(2)
+
+    // the same place the map data (hops cut by the server) puts the bus at
+    const prepared = d.segments.map((s) => prepareSegment(s, d.precision))
+    for (const [t, x] of [[1030, 150], [1060, 300], [1090, 450]]) {
+      expect(distance(positionAt(prepared, t)!.pos, xy(x, 0))).toBeLessThan(2)
+    }
+  })
+
+  it('keeps a stop on the first pass when the line comes back past it even closer', () => {
+    // out east on y = 0, back west on y = 6; B is closer to the way back than to the way out
+    const shape = [
+      ...Array.from({ length: 61 }, (_, i) => xy(i * 10, 0)),
+      ...Array.from({ length: 61 }, (_, i) => xy(600 - i * 10, 6)),
+    ]
+    const d = buildTripDetails(
+      't',
+      bus(shape, [
+        { name: 'A', at: xy(0, -8), arr: 1000, dep: 1000 },
+        { name: 'B', at: xy(300, 4), arr: 1060, dep: 1070 },
+        { name: 'T', at: xy(606, 3), arr: 1130, dep: 1140 },
+        { name: 'C', at: xy(300, 14), arr: 1200, dep: 1210 },
+        { name: 'D', at: xy(0, 14), arr: 1270, dep: 1270 },
+      ]),
+    )!
+    const cuts = [ends(d)[0][0], ...ends(d).map(([, end]) => end)]
+    const expected = [xy(0, 0), xy(300, 0), xy(600, 3), xy(300, 6), xy(0, 6)]
+    cuts.forEach((p, i) => expect(distance(p, expected[i])).toBeLessThan(2))
   })
 })
 
