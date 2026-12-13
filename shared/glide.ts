@@ -23,7 +23,7 @@ interface Glide {
   start: number
 }
 
-/** Running glides by vehicle id. Times are milliseconds of a monotonic clock (see FrameClock). */
+/** Running glides by vehicle id. Times are milliseconds of a monotonic clock (performance.now()). */
 export class Glides {
   private running = new Map<string, Glide>()
 
@@ -65,28 +65,5 @@ export class Glides {
   /** Forgets finished glides, also of vehicles that are not drawn any more. */
   prune(nowMs: number) {
     for (const [id, g] of this.running) if (nowMs - g.start >= GLIDE_MS) this.running.delete(id)
-  }
-}
-
-/** Longest step the glide clock takes per animation frame. */
-export const MAX_FRAME_MS = 50
-
-/**
- * Clock for glides that advances with the drawn frames, at most `MAX_FRAME_MS` each. A slow frame
- * (a sheet opening while the trip details arrive) would otherwise use up most of a glide at once,
- * and the vehicle would still jump. While nothing is drawn (hidden tab) glides wait.
- */
-export class FrameClock {
-  private t = 0
-  private last: number | null = null
-
-  now(): number {
-    return this.t
-  }
-
-  /** Called once per animation frame with its timestamp. */
-  tick(frameMs: number) {
-    if (this.last !== null) this.t += Math.min(Math.max(0, frameMs - this.last), MAX_FRAME_MS)
-    this.last = frameMs
   }
 }

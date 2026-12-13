@@ -23,7 +23,7 @@ import {
   tripProgress,
   tripSegments,
 } from '@/composables/useTrip'
-import { getVehicle, hiddenModes, startVehicleLoading, tickGlides, vehicleFeatures } from '@/composables/useVehicles'
+import { getVehicle, hiddenModes, startVehicleLoading, vehicleFeatures } from '@/composables/useVehicles'
 import { t } from '@/i18n'
 import { BASE_STYLE_URL, brightenBaseStyle, LABEL_FONT } from '@/lib/mapStyle'
 import { drawPill, parsePillImageId, pillImageId } from '@/lib/pills'
@@ -473,7 +473,6 @@ function renderSelected(ts: number) {
 function loop(ts: number) {
   raf = requestAnimationFrame(loop)
   if (!map || document.hidden) return
-  tickGlides(ts)
   renderVehicles(ts)
   renderLivePulse(ts)
   renderSelected(ts)
