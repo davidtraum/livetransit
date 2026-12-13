@@ -642,7 +642,8 @@ header {
 }
 
 .off-route .beacon,
-.inaccurate .beacon {
+.inaccurate .beacon,
+.no-gps .beacon {
   background: var(--red);
 }
 

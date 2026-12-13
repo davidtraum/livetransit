@@ -17,6 +17,9 @@ import { toast } from './useToast'
  * of the vehicle. Ends at the alighting stop, after a timeout, when the device
  * leaves the route, or whenever the user checks out. One vehicle per device:
  * a new check-in replaces the old one (also across tabs).
+ * Without a usable position (refused, unavailable) the check-in still runs, so
+ * the chat on board works; nothing is shared then, and only shared positions
+ * count for the points of an account.
  */
 
 export interface ActiveCheckin {
@@ -35,7 +38,7 @@ export interface ActiveCheckin {
 }
 
 /** What the check-in is doing right now, for the UI. */
-export type CheckinState = 'locating' | 'sharing' | 'waiting' | 'off-route' | 'inaccurate' | 'no-route'
+export type CheckinState = 'locating' | 'sharing' | 'waiting' | 'off-route' | 'inaccurate' | 'no-route' | 'no-gps'
 
 export const checkin = shallowRef<ActiveCheckin | null>(null)
 export const checkinState = ref<CheckinState>('locating')
@@ -47,6 +50,7 @@ const STATE_KEY: Record<CheckinState, string> = {
   'off-route': 'offRoute',
   inaccurate: 'inaccurate',
   'no-route': 'noRoute',
+  'no-gps': 'noGps',
 }
 
 export function checkinStateText(state: CheckinState): string {
@@ -58,6 +62,8 @@ const TRIP_REFRESH_MS = 20_000
 const TICK_MS = 5000
 /** Without a new fix, share the last one again this often (see `tick`). */
 const HEARTBEAT_SECONDS = 10
+/** Location unavailable (not refused): try to start it again this often. */
+const RETRY_LOCATION_SECONDS = 60
 
 let location: LocationWatch | null = null
 let trip: TripDetails | null = null
@@ -68,6 +74,12 @@ let lastFix: Fix | null = null
 let measuredAt = 0
 let lastSentAt = 0
 let lastLag = 0
+/** the location permission was refused: no new attempts during this check-in */
+let locationDenied = false
+/** when the location watch was last started (server clock) */
+let locationTriedAt = 0
+/** the hint that this check-in runs without GPS was shown */
+let noGpsHinted = false
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 let tickTimer: ReturnType<typeof setInterval> | undefined
 /** bumped on every start/stop, so late async results of an old check-in are ignored */
@@ -116,8 +128,6 @@ export async function endCheckin(reason: CheckinEndReason = 'user'): Promise<voi
     'off-route': t('checkin.end.offRoute'),
     user: t('checkin.end.user'),
     replaced: null,
-    denied: t('checkin.end.denied'),
-    unavailable: t('checkin.end.unavailable'),
   }
   const text = message[reason]
   if (text) toast(text, 4500)
@@ -144,15 +154,35 @@ async function run() {
   offRouteSince = null
   lastFix = null
   lastSentAt = 0
+  locationDenied = false
+  noGpsHinted = false
   refreshTimer = setInterval(() => void refreshTrip(), TRIP_REFRESH_MS)
   tickTimer = setInterval(tick, TICK_MS)
   if (!trip) void refreshTrip()
+  await startLocation(gen)
+}
+
+async function startLocation(gen: number) {
+  locationTriedAt = serverNow()
   try {
     const w = await watchLocation(onFix, onLocationError)
-    if (gen !== generation) return void w.stop()
+    if (gen !== generation || location) return void w.stop()
     location = w
   } catch (e) {
-    if (gen === generation) void endCheckin(e instanceof LocationDenied ? 'denied' : 'unavailable')
+    if (gen !== generation) return
+    if (e instanceof LocationDenied) locationDenied = true
+    noGps()
+  }
+}
+
+/** No usable position: the check-in (and the chat) goes on, but nothing is shared and no points are counted. */
+function noGps() {
+  lastFix = null
+  checkinState.value = 'no-gps'
+  setOwnFix(null, null)
+  if (!noGpsHinted) {
+    noGpsHinted = true
+    toast(t('checkin.noGpsHint'), 5000)
   }
 }
 
@@ -202,8 +232,15 @@ function onFix(fix: Fix) {
 }
 
 function onLocationError(e: Error) {
-  if (e instanceof LocationDenied) void endCheckin('denied')
-  // timeouts and the like: keep waiting for the next fix
+  if (e instanceof LocationDenied) {
+    locationDenied = true
+    void location?.stop()
+    location = null
+    noGps()
+    return
+  }
+  // timeouts and the like: keep waiting for the next fix, meanwhile without GPS
+  if (checkinState.value === 'locating') noGps()
 }
 
 function evaluate(fix: Fix) {
@@ -262,6 +299,7 @@ function tick() {
     void endCheckin('timeout')
     return
   }
+  if (!location && !locationDenied && serverNow() - locationTriedAt >= RETRY_LOCATION_SECONDS) void startLocation(generation)
   if (!lastFix || checkinState.value !== 'sharing' || serverNow() - lastSentAt < HEARTBEAT_SECONDS) return
   // browsers only report a new fix when the position changes: while the vehicle stands, the last
   // one is still true and is shared with the current time, so the vehicle does not drop back to its estimate

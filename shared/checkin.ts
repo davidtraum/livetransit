@@ -45,7 +45,7 @@ const GPS_MATCH_METERS = 150
  */
 const GPS_OPEN_END_METERS = 30
 
-export type CheckinEndReason = 'arrived' | 'timeout' | 'off-route' | 'user' | 'replaced' | 'denied' | 'unavailable'
+export type CheckinEndReason = 'arrived' | 'timeout' | 'off-route' | 'user' | 'replaced'
 
 export type FixVerdict =
   | { kind: 'share'; match: RouteMatch; offRouteSince: null }

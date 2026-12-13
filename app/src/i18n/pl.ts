@@ -103,7 +103,7 @@ const pl: Messages = {
     pickAlight: 'Wybierz, gdzie wysiadasz',
     whereAlight: 'Gdzie wysiadasz?',
     pickHint:
-      'Do tego czasu anonimowo udostępniasz swoją lokalizację jako pozycję tego pojazdu. Dzięki temu pozycja na żywo jest dokładniejsza dla wszystkich. Kończy się na Twoim przystanku, po upływie czasu, gdy opuścisz trasę lub gdy się wymeldujesz.',
+      'Do tego czasu anonimowo udostępniasz swoją lokalizację jako pozycję tego pojazdu. Dzięki temu pozycja na żywo jest dokładniejsza dla wszystkich. Kończy się na Twoim przystanku, po upływie czasu, gdy opuścisz trasę lub gdy się wymeldujesz. Bez GPS nadal możesz się zameldować i pisać na czacie, ale punkty są przyznawane tylko z lokalizacją GPS.',
     otherCheckin:
       'Masz aktywne zameldowanie w {line}. Na jednym urządzeniu działa tylko jeden pojazd, więc tamto zameldowanie się zakończy.',
     noStopsAhead: 'Przed pojazdem nie ma już przystanków.',
@@ -155,16 +155,16 @@ const pl: Messages = {
       offRoute: 'Poza trasą',
       inaccurate: 'GPS zbyt niedokładny',
       noRoute: 'Ładowanie trasy …',
+      noGps: 'Bez GPS · bez punktów',
     },
     end: {
       arrived: 'Jesteś na miejscu: {stop}. Zameldowanie zakończone.',
       timeout: 'Zameldowanie zakończone automatycznie (upłynął czas).',
       offRoute: 'Zameldowanie zakończone: nie jesteś już na trasie.',
       user: 'Zameldowanie zakończone.',
-      denied: 'Bez dostępu do lokalizacji zameldowanie nie jest możliwe.',
-      unavailable: 'Lokalizacja niedostępna. Zameldowanie zakończone.',
     },
     resumed: 'Zameldowanie w {line} trwa dalej.',
+    noGpsHint: 'Brak lokalizacji GPS: nadal jesteś zameldowany i możesz pisać na czacie. Punkty dostajesz tylko wtedy, gdy udostępniasz swoją pozycję przez GPS.',
   },
   chat: {
     open: 'Czat',
@@ -229,7 +229,7 @@ const pl: Messages = {
     points: '{n} punkt | {n} punkty | {n} punktów',
     toNextLevel:
       'Jeszcze {n} punkt do poziomu {level} | Jeszcze {n} punkty do poziomu {level} | Jeszcze {n} punktów do poziomu {level}',
-    pointsRule: 'Za każdą minutę zameldowania w pojeździe dostajesz jeden punkt.',
+    pointsRule: 'Za każdą minutę zameldowania w pojeździe z udostępnianą pozycją GPS dostajesz jeden punkt.',
     rides: 'Twoje przejazdy',
     noRides: 'Brak przejazdów. Zamelduj się w pojeździe, a przejazd pojawi się tutaj.',
     rideActive: 'w trakcie',
