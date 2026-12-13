@@ -98,8 +98,9 @@ const currentDelay = computed<number | null>(() => {
 
 // ---- where the position on the map comes from ----
 /**
- * gps: people checked in on board share theirs; realtime: worked out from the
- * realtime times at the stops; timetable: from the timetable alone, an estimate.
+ * gps: people checked in on board share theirs, the only measured position.
+ * Everything from the API is an estimate: the vehicle is moved along its route
+ * between the times at the stops, with delays (realtime) or without (timetable).
  */
 type PositionSource = 'gps' | 'realtime' | 'timetable'
 
@@ -117,9 +118,8 @@ const positionLabel = computed(() => {
     case 'gps':
       return gps.value && gps.value.count > 1 ? `${t('trip.position.gps')} · ${gps.value.count}` : t('trip.position.gps')
     case 'realtime':
-      return t('trip.position.realtime')
     case 'timetable':
-      return t('trip.position.timetable')
+      return t('trip.position.estimated')
     default:
       return ''
   }
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
       <button
         v-if="positionSource"
         class="position-chip"
-        :class="positionSource"
+        :class="{ gps: positionSource === 'gps' }"
         type="button"
         :title="positionHint"
         :aria-label="positionHint"
@@ -576,10 +576,11 @@ header {
   flex-shrink: 0;
   /* the border replaces 2px of padding: as tall as the delay chip next to it */
   padding: 2px 9px 2px 6px;
-  border: 2px solid transparent;
+  /* an estimate: only an outline */
+  border: 2px dashed var(--line);
   border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--ink);
+  background: none;
+  color: var(--ink-soft);
   font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
@@ -593,17 +594,11 @@ header {
 }
 
 .position-chip.gps {
+  border-color: transparent;
   background: var(--green-soft);
   color: var(--green-dark);
   font-weight: 900;
   letter-spacing: 0.04em;
-}
-
-/* an estimate: only an outline */
-.position-chip.timetable {
-  border: 2px dashed var(--line);
-  background: none;
-  color: var(--ink-soft);
 }
 
 /* ---- check-in ---- */

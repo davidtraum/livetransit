@@ -80,12 +80,11 @@ const pl: Messages = {
     loadFailed: 'Nie udało się załadować szczegółów kursu.',
     position: {
       gps: 'GPS',
-      realtime: 'Dokładna',
-      timetable: 'Szacowana',
+      estimated: 'Szacowana',
       gpsHint:
         'Pozycja GPS od jednej zameldowanej osoby na pokładzie | Pozycja GPS od {n} zameldowanych osób na pokładzie | Pozycja GPS od {n} zameldowanych osób na pokładzie',
-      realtimeHint: 'Pozycja dokładna: obliczona z danych na żywo (odjazd i przyjazd na każdym przystanku)',
-      timetableHint: 'Pozycja szacowana: obliczona z rozkładu jazdy, bez danych na żywo',
+      realtimeHint: 'Pozycja szacowana: z danych na żywo z uwzględnieniem opóźnień, obliczona między przystankami',
+      timetableHint: 'Pozycja szacowana: tylko z rozkładu jazdy, bez danych na żywo',
     },
     speedTitle: 'Średnia do następnego przystanku',
     stopsAt: 'Teraz na przystanku',

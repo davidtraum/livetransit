@@ -4,8 +4,8 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 
 - **Hauptbildschirm:** Vollbildkarte mit allen Fahrzeugen, Suchzeile (Haltestellen, Orte, Linien) und GPS-Button
 - **Live-Tracking:** Fahrzeug antippen → Sheet mit Ziel, Verspätung, Halteliste; „Live verfolgen“ hält die Kamera auf dem Fahrzeug.
-  Eine Plakette zeigt, woher die Position kommt: „GPS“ (eingecheckte Fahrgäste teilen ihren Standort), „Genau“ (aus
-  Echtzeitdaten) oder „Geschätzt“ (nur Fahrplan); antippen erklärt sie
+  Eine Plakette zeigt, woher die Position kommt: „GPS“ (eingecheckte Fahrgäste teilen ihren Standort) oder „Geschätzt“
+  (alles aus der API); antippen erklärt sie und sagt, ob mit Echtzeitdaten oder nur nach Fahrplan geschätzt wird
 - **Bahnhöfe & Haltestellen:** ab Zoom 12 Bahnhöfe, weiter reingezoomt auch Bus- und Tramhalte. Antippen (oder in der Suche
   wählen) → Sheet mit Verkehrsmitteln, Linien und den nächsten Abfahrten/Ankünften inkl. Verspätung und Gleis; eine Zeile
   antippen öffnet die Fahrt
@@ -35,8 +35,9 @@ tests/    Vitest-Tests für shared/ und die Worker-Transformationen
 
 Wichtig: Die Positionen sind **aus Fahrplan- und Echtzeitdaten interpoliert** (Abfahrt/Ankunft je Halt inkl. Verspätung,
 entlang der echten Streckengeometrie). Es sind keine GPS-Positionen der Fahrzeuge. Ohne Echtzeitdaten zeigt die App
-„Fahrplan“ statt einer Verspätung und nennt die Position „Geschätzt“. GPS gibt es nur, wenn jemand an Bord eingecheckt
-ist und seinen Standort teilt; dann ersetzt er die berechnete Position.
+„Fahrplan“ statt einer Verspätung. In den Fahrtdetails heißt jede Position aus der API deshalb „Geschätzt“, auch mit
+Echtzeitdaten. GPS gibt es nur, wenn jemand an Bord eingecheckt ist und seinen Standort teilt; dann ersetzt er die
+berechnete Position.
 
 ### Worker-API
 
