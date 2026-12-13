@@ -71,7 +71,7 @@ const de = {
     clear: 'Suche leeren',
     vehicles: 'Gerade unterwegs',
     places: 'Orte',
-    nextStop: 'nächster Halt',
+    destination: 'Ziel',
     empty: 'Nichts gefunden. Versuch es mit einem anderen Namen.',
   },
   trip: {

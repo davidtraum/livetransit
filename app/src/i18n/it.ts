@@ -72,7 +72,7 @@ const it: Messages = {
     clear: 'Cancella ricerca',
     vehicles: 'In circolazione',
     places: 'Luoghi',
-    nextStop: 'prossima fermata',
+    destination: 'destinazione',
     empty: 'Nessun risultato. Prova con un altro nome.',
   },
   trip: {

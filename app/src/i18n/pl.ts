@@ -72,7 +72,7 @@ const pl: Messages = {
     clear: 'Wyczyść wyszukiwanie',
     vehicles: 'Teraz w drodze',
     places: 'Miejsca',
-    nextStop: 'następny przystanek',
+    destination: 'cel',
     empty: 'Nic nie znaleziono. Spróbuj innej nazwy.',
   },
   trip: {

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { checkin } from '@/composables/useCheckin'
 import { locate, userPosition } from '@/composables/useGeolocation'
+import { useHeadsigns } from '@/composables/useHeadsigns'
 import { flyTo } from '@/composables/useMap'
 import {
   loadingCount,
@@ -14,7 +15,6 @@ import {
   type VehicleSearchHit,
 } from '@/composables/useVehicles'
 import { formatDistance, formatNumber } from '@/i18n'
-import { fetchTrip } from '@/lib/api'
 import DelayChip from './DelayChip.vue'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
@@ -40,43 +40,19 @@ let listTimer: ReturnType<typeof setInterval> | undefined
 let coverageTimer: ReturnType<typeof setInterval> | undefined
 let warmTimer: ReturnType<typeof setTimeout> | undefined
 
-/*
- * Tiles only know the stretch a vehicle covers right now, not where it is
- * heading. The direction comes from the trip details (cached by the worker),
- * loaded for the listed vehicles only and kept for the session.
- */
-const MAX_PARALLEL = 4
-/** trip id → final stop; null = could not be loaded */
-const headsigns = reactive(new Map<string, string | null>())
-const pending = new Set<string>()
-
-function loadHeadsigns() {
-  for (const h of hits.value) {
-    if (pending.size >= MAX_PARALLEL) return
-    const id = h.vehicle.id
-    if (headsigns.has(id) || pending.has(id)) continue
-    pending.add(id)
-    fetchTrip(id)
-      .then((d) => headsigns.set(id, d.headsign ?? d.stops[d.stops.length - 1]?.name ?? null))
-      .catch(() => headsigns.set(id, null))
-      .finally(() => {
-        pending.delete(id)
-        if (open.value) loadHeadsigns()
-      })
-  }
-}
+const { want: wantHeadsigns, headsign } = useHeadsigns()
 
 function direction(h: VehicleSearchHit): string {
-  const id = h.vehicle.id
-  if (!headsigns.has(id)) return '…'
-  return headsigns.get(id) ?? (h.nextStop ? t('nearby.via', { stop: h.nextStop }) : t('nearby.unknownDestination'))
+  const dest = headsign(h.vehicle.id)
+  if (dest === undefined) return '…'
+  return dest ?? (h.nextStop ? t('nearby.via', { stop: h.nextStop }) : t('nearby.unknownDestination'))
 }
 
 function refresh() {
   const p = userPosition.value
   if (!open.value || phase.value !== 'list' || !p) return
   hits.value = nearbyVehicles(p, RADIUS)
-  loadHeadsigns()
+  wantHeadsigns(hits.value.map((h) => h.vehicle.id))
 }
 
 async function show() {
@@ -107,6 +83,7 @@ function close() {
   clearInterval(coverageTimer)
   clearTimeout(warmTimer)
   stopSearchCoverage()
+  wantHeadsigns([])
 }
 
 function pick(hit: VehicleSearchHit) {
@@ -149,7 +126,7 @@ const searching = computed(() => hits.value.length === 0 && (warmingUp.value || 
                 <button type="button" class="row" @click="pick(h)">
                   <span class="line"><LineBadge :mode="h.vehicle.mode" :line="h.vehicle.line" size="sm" /></span>
                   <span class="text">
-                    <b :class="{ loading: !headsigns.has(h.vehicle.id) }">→ {{ direction(h) }}</b>
+                    <b :class="{ loading: headsign(h.vehicle.id) === undefined }">→ {{ direction(h) }}</b>
                     <span class="meta">
                       <DelayChip :delay="h.vehicle.delay" />
                     </span>

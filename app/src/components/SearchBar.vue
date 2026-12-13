@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { userPosition } from '@/composables/useGeolocation'
+import { useHeadsigns } from '@/composables/useHeadsigns'
 import { flyTo, mapCenter, searchPin } from '@/composables/useMap'
 import { rememberStop } from '@/composables/useStops'
 import { following } from '@/composables/useTrip'
@@ -30,10 +31,15 @@ const vehicleHits = ref<VehicleSearchHit[]>([])
 const loading = ref(false)
 const searched = ref('')
 
+const { want: wantHeadsigns, headsign } = useHeadsigns()
+
 let debounce: ReturnType<typeof setTimeout> | undefined
 let controller: AbortController | null = null
 
 const open = computed(() => focused.value && query.value.trim().length > 0)
+// vehicles are listed by where they are heading: load the destinations of those shown
+watch([vehicleHits, open], ([hits, on]) => wantHeadsigns(on ? hits.map((h) => h.vehicle.id) : []))
+
 const empty = computed(
   () =>
     !loading.value &&
@@ -127,6 +133,7 @@ function onBlur() {
 
 onBeforeUnmount(() => {
   stopSearchCoverage()
+  wantHeadsigns([])
   clearTimeout(debounce)
   controller?.abort()
 })
@@ -163,9 +170,10 @@ onBeforeUnmount(() => {
         <button v-for="hit in vehicleHits" :key="hit.vehicle.id" class="row" type="button" @click="pickVehicle(hit)">
           <LineBadge :mode="hit.vehicle.mode" :line="hit.vehicle.line" size="sm" />
           <span class="row-text">
-            <span class="row-title">{{ hit.nextStop ?? modeLabel(hit.vehicle.mode) }}</span>
+            <span v-if="headsign(hit.vehicle.id) === undefined" class="row-title loading">…</span>
+            <span v-else class="row-title">{{ headsign(hit.vehicle.id) ?? modeLabel(hit.vehicle.mode) }}</span>
             <span class="row-sub">
-              <template v-if="hit.nextStop">{{ t('search.nextStop') }} · </template>{{ t('common.away', { distance: formatDistance(hit.distance) }) }}
+              <template v-if="headsign(hit.vehicle.id) !== null">{{ t('search.destination') }} · </template>{{ t('common.away', { distance: formatDistance(hit.distance) }) }}
             </span>
           </span>
           <Icon name="chevron" class="chev" />
@@ -320,6 +328,10 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.row-title.loading {
+  color: var(--ink-mute);
 }
 
 .row-sub {

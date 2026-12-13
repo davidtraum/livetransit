@@ -67,7 +67,7 @@ const en: Messages = {
     clear: 'Clear search',
     vehicles: 'On the move',
     places: 'Places',
-    nextStop: 'next stop',
+    destination: 'destination',
     empty: 'Nothing found. Try a different name.',
   },
   trip: {
