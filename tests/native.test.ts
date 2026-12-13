@@ -48,6 +48,15 @@ describe('iOS permission texts', () => {
     for (const [key, text] of texts) expect(text.trim().length, key).toBeGreaterThan(10)
   })
 
+  it('builds every translation and the privacy manifest into the app', () => {
+    const project = readFileSync(new URL('../App.xcodeproj/project.pbxproj', iosApp), 'utf8')
+    for (const locale of LOCALES) expect(project).toContain(`path = ${locale}.lproj/InfoPlist.strings;`)
+    expect(project).toContain('/* InfoPlist.strings in Resources */,')
+    expect(project).toContain('/* PrivacyInfo.xcprivacy in Resources */,')
+    const regions = project.match(/knownRegions = \(([^)]*)\)/)?.[1] ?? ''
+    for (const locale of LOCALES) expect(regions).toMatch(new RegExp(`\\b${locale},`))
+  })
+
   it('falls back to the English texts', () => {
     const en = parseStrings(readFileSync(new URL('en.lproj/InfoPlist.strings', iosApp), 'utf8'))
     expect(en).toEqual(base)
