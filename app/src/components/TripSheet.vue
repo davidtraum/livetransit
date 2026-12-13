@@ -8,6 +8,7 @@ import { chatUnread } from '@/composables/useChat'
 import { checkin, checkinState, checkinStateText, endCheckin, startCheckin } from '@/composables/useCheckin'
 import { isDesktop } from '@/composables/useLayout'
 import { rememberStop } from '@/composables/useStops'
+import { toast } from '@/composables/useToast'
 import {
   following,
   selectedGps,
@@ -39,8 +40,11 @@ const nowTimer = setInterval(() => (now.value = serverNow()), 5000)
 
 /** km/h on the current hop, null while standing or when the timetable is too coarse to tell. */
 const speed = ref<number | null>(null)
-function updateSpeed() {
+/** The vehicle is on the map right now (not before its data starts or after its run). */
+const positioned = ref(false)
+function updatePosition() {
   const p = selectedPosition()
+  positioned.value = !!p
   speed.value = p?.moving && p.speed !== null ? Math.round(p.speed * 3.6) : null
 }
 
@@ -53,11 +57,11 @@ function updateGps() {
 
 // own, faster timer: the value jumps at every stop and should not lag behind the map
 const speedTimer = setInterval(() => {
-  updateSpeed()
+  updatePosition()
   updateGps()
 }, 1000)
 watch([selectedId, trip], () => {
-  updateSpeed()
+  updatePosition()
   updateGps()
 }, { immediate: true })
 
@@ -91,6 +95,53 @@ const currentDelay = computed<number | null>(() => {
   const scheduled = stop.arr != null ? stop.scheduledArr : stop.scheduledDep
   return actual != null && scheduled != null ? actual - scheduled + (lag ?? 0) : lag
 })
+
+// ---- where the position on the map comes from ----
+/**
+ * gps: people checked in on board share theirs; realtime: worked out from the
+ * realtime times at the stops; timetable: from the timetable alone, an estimate.
+ */
+type PositionSource = 'gps' | 'realtime' | 'timetable'
+
+const positionSource = computed<PositionSource | null>(() => {
+  if (!positioned.value || trip.value?.cancelled) return null
+  if (gps.value) return 'gps'
+  // until the trip is loaded, the map data tells: it only has a delay with realtime data
+  const realtime = trip.value ? trip.value.realtime : live.value ? live.value.delay !== null : null
+  if (realtime === null) return null
+  return realtime ? 'realtime' : 'timetable'
+})
+
+const positionLabel = computed(() => {
+  switch (positionSource.value) {
+    case 'gps':
+      return gps.value && gps.value.count > 1 ? `${t('trip.position.gps')} · ${gps.value.count}` : t('trip.position.gps')
+    case 'realtime':
+      return t('trip.position.realtime')
+    case 'timetable':
+      return t('trip.position.timetable')
+    default:
+      return ''
+  }
+})
+
+const positionHint = computed(() => {
+  switch (positionSource.value) {
+    case 'gps':
+      return t('trip.position.gpsHint', gps.value?.count ?? 1)
+    case 'realtime':
+      return t('trip.position.realtimeHint')
+    case 'timetable':
+      return t('trip.position.timetableHint')
+    default:
+      return ''
+  }
+})
+
+/** Tooltips do not work on touch screens: a tap explains the chip. */
+function explainPosition() {
+  if (positionHint.value) toast(positionHint.value, 4500)
+}
 
 // ---- GPS check-in ----
 /** People checked in on this vehicle right now (this device included). */
@@ -195,7 +246,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MapSheet v-model:expanded="expanded" :label="t('trip.label')" @close="close">
+  <!-- peek: header, chips, next stop, buttons and the current stop -->
+  <MapSheet v-model:expanded="expanded" :label="t('trip.label')" peek="38%" @close="close">
     <template #header>
       <header>
         <LineBadge :mode="mode" :line="line" size="lg" />
@@ -218,13 +270,18 @@ onBeforeUnmount(() => {
 
     <div class="status-row">
       <DelayChip :delay="currentDelay" :cancelled="trip?.cancelled" />
-      <span
-        v-if="gps"
-        class="gps-chip"
-        :title="t('trip.gpsTitle', gps.count)"
+      <button
+        v-if="positionSource"
+        class="position-chip"
+        :class="positionSource"
+        type="button"
+        :title="positionHint"
+        :aria-label="positionHint"
+        @click="explainPosition"
       >
-        GPS<template v-if="gps.count > 1"> · {{ gps.count }}</template>
-      </span>
+        <Icon name="pin" class="position-icon" />
+        {{ positionLabel }}
+      </button>
       <span v-if="speed !== null && !trip?.cancelled" class="speed" :title="t('trip.speedTitle')">
         {{ speed }} km/h
       </span>
@@ -383,8 +440,9 @@ header {
 
 .status-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   margin-bottom: 12px;
   min-width: 0;
 }
@@ -400,7 +458,9 @@ header {
   white-space: nowrap;
 }
 
+/* a line of its own below the chips, so it does not jump when a chip comes or goes */
 .next {
+  flex-basis: 100%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -509,16 +569,41 @@ header {
   flex-shrink: 0;
 }
 
-.gps-chip {
+.position-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
-  padding: 4px 10px;
+  /* the border replaces 2px of padding: as tall as the delay chip next to it */
+  padding: 2px 9px 2px 6px;
+  border: 2px solid transparent;
   border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.position-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.position-chip.gps {
   background: var(--green-soft);
   color: var(--green-dark);
-  font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.04em;
-  white-space: nowrap;
+}
+
+/* an estimate: only an outline */
+.position-chip.timetable {
+  border: 2px dashed var(--line);
+  background: none;
+  color: var(--ink-soft);
 }
 
 /* ---- check-in ---- */

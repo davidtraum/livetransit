@@ -5,8 +5,8 @@ import { ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
-import { gpsPlacement, gpsPosition } from './useGps'
-import { vehiclePosition } from './useVehicles'
+import { gpsPlacement, gpsPosition, NO_ROUTE } from './useGps'
+import { getVehicle, vehiclePosition } from './useVehicles'
 
 const REFRESH_MS = 20_000
 
@@ -72,10 +72,14 @@ export function selectedPosition(): VehiclePosition | null {
   return vehiclePosition(id)
 }
 
-/** Shared GPS of the selected vehicle placed on its route; null = nobody on board shares it. */
+/**
+ * Shared GPS of the selected vehicle placed on its route; null = nobody on board shares it.
+ * Until the full trip is loaded, on the route from the map data, like `selectedPosition`.
+ */
 export function selectedGps(): GpsPlacement | null {
   const id = selectedId.value
-  return id && prepared.length ? gpsPlacement(id, prepared) : null
+  if (!id) return null
+  return gpsPlacement(id, prepared.length ? prepared : (getVehicle(id)?.segments ?? NO_ROUTE))
 }
 
 export interface TripProgress {

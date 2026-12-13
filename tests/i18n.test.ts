@@ -121,7 +121,8 @@ describe('Polish in vue-i18n', () => {
       '25 nowych wiadomości',
     ])
     expect(t('journey.transfers', 3)).toBe('3 przesiadki')
-    expect(t('trip.gpsTitle', 1)).toBe('Pozycja GPS od jednej osoby na pokładzie')
+    expect(t('trip.position.gpsHint', 1)).toBe('Pozycja GPS od jednej zameldowanej osoby na pokładzie')
+    expect(t('trip.position.gpsHint', 3)).toBe('Pozycja GPS od 3 zameldowanych osób na pokładzie')
   })
 
   it('fills in values', () => {
@@ -141,8 +142,8 @@ describe('Italian in vue-i18n', () => {
       '5 nuovi messaggi',
     ])
     expect([0, 1, 3].map((n) => t('journey.transfers', n))).toEqual(['Diretto', '1 cambio', '3 cambi'])
-    expect(t('trip.gpsTitle', 1)).toBe('Posizione GPS da una persona a bordo')
-    expect(t('trip.gpsTitle', 4)).toBe('Posizione GPS da 4 persone a bordo')
+    expect(t('trip.position.gpsHint', 1)).toBe('Posizione GPS da una persona a bordo con check-in')
+    expect(t('trip.position.gpsHint', 4)).toBe('Posizione GPS da 4 persone a bordo con check-in')
   })
 
   it('fills in values and keeps apostrophes', () => {

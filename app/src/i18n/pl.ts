@@ -78,8 +78,15 @@ const pl: Messages = {
     label: 'Szczegóły pojazdu',
     loading: 'Ładowanie kursu …',
     loadFailed: 'Nie udało się załadować szczegółów kursu.',
-    gpsTitle:
-      'Pozycja GPS od jednej osoby na pokładzie | Pozycja GPS od {n} osób na pokładzie | Pozycja GPS od {n} osób na pokładzie',
+    position: {
+      gps: 'GPS',
+      realtime: 'Dokładna',
+      timetable: 'Szacowana',
+      gpsHint:
+        'Pozycja GPS od jednej zameldowanej osoby na pokładzie | Pozycja GPS od {n} zameldowanych osób na pokładzie | Pozycja GPS od {n} zameldowanych osób na pokładzie',
+      realtimeHint: 'Pozycja dokładna: obliczona z danych na żywo (odjazd i przyjazd na każdym przystanku)',
+      timetableHint: 'Pozycja szacowana: obliczona z rozkładu jazdy, bez danych na żywo',
+    },
     speedTitle: 'Średnia do następnego przystanku',
     stopsAt: 'Teraz na przystanku',
     nextStop: 'Następny przystanek',
