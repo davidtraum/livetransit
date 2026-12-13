@@ -340,6 +340,10 @@ const it: Messages = {
     goTo: 'Vai al passo {n}',
     demo: 'Esempio da provare',
     great: 'Ottimo!',
+    welcome: {
+      title: 'Ti diamo il benvenuto in livetransit',
+      text: 'Autobus e treni in tempo reale sulla mappa, più check-in e chat a bordo. In quattro brevi passi ti mostriamo come funziona tutto.',
+    },
     find: {
       title: 'Trova il tuo treno',
       text: 'Tutti gli autobus e i treni si muovono in tempo reale sulla mappa. Tocca un mezzo o cerca una linea, una fermata o un luogo: vedrai subito destinazione, ritardo e prossima fermata.',

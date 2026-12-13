@@ -338,6 +338,10 @@ const de = {
     goTo: 'Zu Schritt {n}',
     demo: 'Beispiel zum Ausprobieren',
     great: 'Super!',
+    welcome: {
+      title: 'Willkommen bei livetransit',
+      text: 'Busse und Bahnen live auf der Karte, Check-in und Chat an Bord. In vier kurzen Schritten zeigen wir dir, wie alles funktioniert.',
+    },
     find: {
       title: 'Finde deinen Zug',
       text: 'Alle Busse und Bahnen fahren live über die Karte. Tipp ein Fahrzeug an oder such nach Linie, Haltestelle oder Ort – und du siehst sofort Ziel, Verspätung und nächsten Halt.',

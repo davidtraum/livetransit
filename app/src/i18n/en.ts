@@ -334,6 +334,10 @@ const en: Messages = {
     goTo: 'Go to step {n}',
     demo: 'Example to try out',
     great: 'Great!',
+    welcome: {
+      title: 'Welcome to livetransit',
+      text: 'Buses and trains live on the map, plus check-in and chat on board. Four quick steps show you how it all works.',
+    },
     find: {
       title: 'Find your train',
       text: 'Every bus and train moves live across the map. Tap a vehicle or search for a line, stop or place – and you instantly see its destination, delay and next stop.',

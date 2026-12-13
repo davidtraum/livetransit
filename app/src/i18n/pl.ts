@@ -344,6 +344,10 @@ const pl: Messages = {
     goTo: 'Przejdź do kroku {n}',
     demo: 'Przykład do wypróbowania',
     great: 'Świetnie!',
+    welcome: {
+      title: 'Witaj w livetransit',
+      text: 'Autobusy i pociągi na żywo na mapie oraz meldowanie się i czat na pokładzie. W czterech krótkich krokach pokażemy ci, jak to wszystko działa.',
+    },
     find: {
       title: 'Znajdź swój pociąg',
       text: 'Wszystkie autobusy i pociągi jadą na żywo po mapie. Dotknij pojazdu albo wyszukaj linię, przystanek lub miejsce – od razu zobaczysz cel, opóźnienie i następny przystanek.',

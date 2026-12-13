@@ -9,28 +9,32 @@ import ChatDemo from './ChatDemo.vue'
 import CheckinDemo from './CheckinDemo.vue'
 import LiveDemo from './LiveDemo.vue'
 import MapDemo from './MapDemo.vue'
+import WelcomeDemo from './WelcomeDemo.vue'
 
 /**
- * The tutorial on the first start: four slides (find your train, check in,
- * the chat on board, live updates), each with a small demo to try out.
- * Swipe, tap the progress bar or use the buttons; skipping counts as seen.
+ * The tutorial on the first start: a welcome and four slides (find your train,
+ * check in, the chat on board, live updates), each with a small demo to try
+ * out. Swipe, tap the progress bar or use the buttons; skipping counts as seen.
  */
 const { t } = useI18n()
 const route = useRoute()
 
 const SLIDES = [
-  { id: 'find', demo: MapDemo, accent: 'var(--blue)' },
-  { id: 'checkin', demo: CheckinDemo, accent: 'var(--purple-dark)' },
-  { id: 'chat', demo: ChatDemo, accent: 'var(--orange)' },
-  { id: 'live', demo: LiveDemo, accent: 'var(--green)' },
+  { id: 'welcome', demo: WelcomeDemo, accent: 'var(--green)', tryIt: false },
+  { id: 'find', demo: MapDemo, accent: 'var(--blue)', tryIt: true },
+  { id: 'checkin', demo: CheckinDemo, accent: 'var(--purple-dark)', tryIt: true },
+  { id: 'chat', demo: ChatDemo, accent: 'var(--orange)', tryIt: true },
+  { id: 'live', demo: LiveDemo, accent: 'var(--navy)', tryIt: true },
 ] as const
 
 // the privacy page is linked from Google's sign-in consent screen: no tutorial in front of it
 const open = computed(() => onboardingOpen.value && route.name !== 'privacy')
 const step = ref(0)
 /** the demo of a slide was tried out: its "next" button invites to go on */
-const tried = ref<boolean[]>(SLIDES.map(() => false))
+const tried = ref<boolean[]>(SLIDES.map((s) => !s.tryIt))
 const last = computed(() => step.value === SLIDES.length - 1)
+/** features are counted without the welcome: "step 1 of 4" is finding your train */
+const features = SLIDES.length - 1
 
 const dialog = ref<HTMLElement>()
 const viewport = ref<HTMLElement>()
@@ -191,11 +195,11 @@ function onClickCapture(e: MouseEvent) {
                 :inert="i !== step"
                 :aria-hidden="i !== step"
               >
-                <div class="stage" role="group" :aria-label="t('onboarding.demo')">
+                <div class="stage" :class="{ bare: !s.tryIt }" :role="s.tryIt ? 'group' : undefined" :aria-label="s.tryIt ? t('onboarding.demo') : undefined">
                   <component :is="s.demo" :active="open && i === step" @done="tried[i] = true" />
                 </div>
                 <div class="copy">
-                  <p class="count">{{ t('onboarding.step', { n: i + 1, total: SLIDES.length }) }}</p>
+                  <p v-if="i > 0" class="count">{{ t('onboarding.step', { n: i, total: features }) }}</p>
                   <h2>{{ t(`onboarding.${s.id}.title`) }}</h2>
                   <p class="text">{{ t(`onboarding.${s.id}.text`) }}</p>
                 </div>
@@ -427,6 +431,13 @@ function onClickCapture(e: MouseEvent) {
     box-shadow 700ms ease;
 }
 
+.stage.bare {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
 .slide.active .stage {
   transform: none;
   opacity: 1;
@@ -483,6 +494,11 @@ h2 {
   text-wrap: balance;
 }
 
+.welcome h2 {
+  font-size: 29px;
+  text-align: center;
+}
+
 .text {
   margin: 8px 0 0;
   color: var(--ink-soft);
@@ -490,6 +506,10 @@ h2 {
   font-weight: 700;
   line-height: 1.45;
   text-wrap: pretty;
+}
+
+.welcome .text {
+  text-align: center;
 }
 
 /* ---- bottom: back and next ---- */
@@ -641,6 +661,10 @@ h2 {
 
   h2 {
     font-size: 22px;
+  }
+
+  .welcome h2 {
+    font-size: 25px;
   }
 
   .text {
