@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { distance } from '../shared/geo'
-import { GLIDE_MS, Glides, MAX_GLIDE_METERS } from '../shared/glide'
+import { FrameClock, GLIDE_MS, Glides, MAX_FRAME_MS, MAX_GLIDE_METERS } from '../shared/glide'
 import type { LonLat } from '../shared/polyline'
 
 // about 140 m apart (0.002° of latitude)
@@ -73,5 +73,27 @@ describe('Glides', () => {
     g.start('t2', A, B, 500)
     g.prune(GLIDE_MS + 100)
     expect(g.size).toBe(1)
+  })
+})
+
+describe('FrameClock', () => {
+  it('advances with the frames, a slow frame by at most MAX_FRAME_MS', () => {
+    const c = new FrameClock()
+    c.tick(1000)
+    expect(c.now()).toBe(0)
+    c.tick(1016)
+    expect(c.now()).toBe(16)
+    c.tick(1816) // the main thread was busy for 800 ms
+    expect(c.now()).toBe(16 + MAX_FRAME_MS)
+  })
+
+  it('lets a glide survive a stalled frame', () => {
+    const c = new FrameClock()
+    const g = new Glides()
+    c.tick(0)
+    g.start('t1', [7, 51], [7.0005, 51], c.now())
+    c.tick(800)
+    const p = g.apply('t1', [7.0005, 51], c.now())
+    expect(p[0]).toBeLessThan(7.0004)
   })
 })
