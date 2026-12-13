@@ -327,7 +327,7 @@ const it: Messages = {
     great: 'Ottimo!',
     welcome: {
       title: 'Ti diamo il benvenuto in livetransit',
-      text: 'Autobus e treni in tempo reale sulla mappa, check-in a bordo e collegamenti da A a B. In tre brevi passi ti mostriamo come funziona tutto.',
+      text: 'Autobus e treni in tempo reale sulla mappa e check-in a bordo. In due brevi passi ti mostriamo come funziona tutto.',
     },
     map: {
       title: 'Tutto in tempo reale sulla mappa',
@@ -337,13 +337,10 @@ const it: Messages = {
     },
     checkin: {
       title: 'Fai il check-in quando viaggi',
-      text: 'Sei su un autobus o un treno? Tocca “Fai il check-in ora”, scegli il tuo mezzo e dove scendi. Fino ad allora condividi la tua posizione in forma anonima come posizione del mezzo: così la mappa diventa più precisa per tutti. In più, la chat di bordo e un punto per ogni minuto.',
+      text: 'Sei su un autobus o un treno? Fai il check-in: fino alla tua fermata condividi la tua posizione in forma anonima come posizione del mezzo, così la mappa diventa più precisa per tutti. In più, la chat di bordo e un punto per ogni minuto.',
+      hintNearby: 'Tocca “Fai il check-in ora”',
+      hintVehicle: 'Scegli il tuo mezzo',
       hint: 'Tocca “Check-in”',
-    },
-    planner: {
-      title: 'Trova collegamenti',
-      text: 'Inserisci partenza e destinazione, fatto: ricevi collegamenti con dati in tempo reale, binari e cambi. Se un treno è già in viaggio, lo segui in tempo reale sulla mappa con un tocco.',
-      hint: 'Tocca “Cerca collegamenti”',
     },
     places: {
       oldTown: 'Centro storico',

@@ -7,12 +7,11 @@ import { onBack } from '@/lib/back'
 import Icon from '../Icon.vue'
 import CheckinDemo from './CheckinDemo.vue'
 import MapDemo from './MapDemo.vue'
-import PlannerDemo from './PlannerDemo.vue'
 import WelcomeDemo from './WelcomeDemo.vue'
 
 /**
- * The tutorial on the first start: a welcome and three slides (map, check-in,
- * journeys), each with a small demo to try out. Swipe, tap the progress bar
+ * The tutorial on the first start: a welcome and two slides (map, check-in),
+ * each with a small demo to try out. Swipe, tap the progress bar
  * or use the buttons; skipping counts as seen.
  */
 const { t } = useI18n()
@@ -22,7 +21,6 @@ const SLIDES = [
   { id: 'welcome', demo: WelcomeDemo, accent: 'var(--green)', tryIt: false },
   { id: 'map', demo: MapDemo, accent: 'var(--blue)', tryIt: true },
   { id: 'checkin', demo: CheckinDemo, accent: 'var(--purple-dark)', tryIt: true },
-  { id: 'planner', demo: PlannerDemo, accent: 'var(--orange)', tryIt: true },
 ] as const
 
 // the privacy page is linked from Google's sign-in consent screen: no tutorial in front of it
@@ -31,7 +29,7 @@ const step = ref(0)
 /** the demo of a slide was tried out: its "next" button invites to go on */
 const tried = ref<boolean[]>(SLIDES.map((s) => !s.tryIt))
 const last = computed(() => step.value === SLIDES.length - 1)
-/** features are counted without the welcome: "step 1 of 3" is the map */
+/** features are counted without the welcome: "step 1 of 2" is the map */
 const features = SLIDES.length - 1
 
 const dialog = ref<HTMLElement>()
@@ -650,7 +648,7 @@ h2 {
 
   .stage {
     flex-shrink: 0;
-    min-height: 280px;
+    min-height: 300px;
   }
 
   .count {

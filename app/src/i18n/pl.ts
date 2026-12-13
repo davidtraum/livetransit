@@ -331,7 +331,7 @@ const pl: Messages = {
     great: 'Świetnie!',
     welcome: {
       title: 'Witaj w livetransit',
-      text: 'Autobusy i pociągi na żywo na mapie, meldowanie się na pokładzie i połączenia z A do B. W trzech krótkich krokach pokażemy ci, jak to wszystko działa.',
+      text: 'Autobusy i pociągi na żywo na mapie oraz meldowanie się na pokładzie. W dwóch krótkich krokach pokażemy ci, jak to wszystko działa.',
     },
     map: {
       title: 'Wszystko na żywo na mapie',
@@ -341,13 +341,10 @@ const pl: Messages = {
     },
     checkin: {
       title: 'Zamelduj się, gdy jedziesz',
-      text: 'Siedzisz w autobusie lub pociągu? Dotknij „Zamelduj się teraz”, wybierz swój pojazd i przystanek, na którym wysiadasz. Do tego czasu anonimowo udostępniasz swoją lokalizację jako pozycję pojazdu – dzięki temu mapa jest dokładniejsza dla wszystkich. Do tego czat na pokładzie i punkt za każdą minutę.',
+      text: 'Siedzisz w autobusie lub pociągu? Zamelduj się: aż do wysiadki anonimowo udostępniasz swoją lokalizację jako pozycję pojazdu – dzięki temu mapa jest dokładniejsza dla wszystkich. Do tego czat na pokładzie i punkt za każdą minutę.',
+      hintNearby: 'Dotknij „Zamelduj się teraz”',
+      hintVehicle: 'Wybierz swój pojazd',
       hint: 'Dotknij „Zamelduj się”',
-    },
-    planner: {
-      title: 'Znajdź połączenia',
-      text: 'Wpisz start i cel, gotowe: dostajesz połączenia z danymi na żywo, peronami i przesiadkami. Jeśli pociąg jest już w drodze, jednym dotknięciem śledzisz go na żywo na mapie.',
-      hint: 'Dotknij „Szukaj połączeń”',
     },
     places: {
       oldTown: 'Stare Miasto',

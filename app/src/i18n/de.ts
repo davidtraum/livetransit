@@ -325,7 +325,7 @@ const de = {
     great: 'Super!',
     welcome: {
       title: 'Willkommen bei livetransit',
-      text: 'Busse und Bahnen live auf der Karte, Check-in an Bord und Verbindungen von A nach B. In drei kurzen Schritten zeigen wir dir, wie alles funktioniert.',
+      text: 'Busse und Bahnen live auf der Karte und Check-in an Bord. In zwei kurzen Schritten zeigen wir dir, wie alles funktioniert.',
     },
     map: {
       title: 'Alles live auf der Karte',
@@ -335,13 +335,10 @@ const de = {
     },
     checkin: {
       title: 'Check ein, wenn du mitfährst',
-      text: 'Sitzt du im Bus oder in der Bahn? Tipp auf „Jetzt einchecken“, wähl dein Fahrzeug und deinen Ausstieg. Bis dahin teilst du deinen Standort anonym als Position des Fahrzeugs – so wird die Karte für alle genauer. Dazu gibt’s den Chat an Bord und einen Punkt für jede Minute.',
+      text: 'Sitzt du im Bus oder in der Bahn? Dann check ein: Bis zu deinem Ausstieg teilst du deinen Standort anonym als Position des Fahrzeugs – so wird die Karte für alle genauer. Dazu gibt’s den Chat an Bord und einen Punkt für jede Minute.',
+      hintNearby: 'Tipp auf „Jetzt einchecken“',
+      hintVehicle: 'Wähl dein Fahrzeug',
       hint: 'Tipp auf „Einchecken“',
-    },
-    planner: {
-      title: 'Verbindungen finden',
-      text: 'Start und Ziel eingeben, fertig: Du bekommst Verbindungen mit Echtzeit, Gleisen und Umstiegen. Ist ein Zug schon unterwegs, verfolgst du ihn mit einem Tipp live auf der Karte.',
-      hint: 'Tipp auf „Verbindungen suchen“',
     },
     places: {
       oldTown: 'Altstadt',

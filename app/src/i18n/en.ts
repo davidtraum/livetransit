@@ -321,7 +321,7 @@ const en: Messages = {
     great: 'Great!',
     welcome: {
       title: 'Welcome to livetransit',
-      text: 'Buses and trains live on the map, check-in on board and journeys from A to B. Three quick steps show you how it all works.',
+      text: 'Buses and trains live on the map, and check-in on board. Two quick steps show you how it all works.',
     },
     map: {
       title: 'Everything live on the map',
@@ -331,13 +331,10 @@ const en: Messages = {
     },
     checkin: {
       title: 'Check in when you ride',
-      text: 'On a bus or train? Tap “Check in now”, pick your vehicle and where you get off. Until then you share your location anonymously as the vehicle’s position – making the map more accurate for everyone. Plus the on-board chat and a point for every minute.',
+      text: 'On a bus or train? Then check in: until you get off, you share your location anonymously as the vehicle’s position – making the map more accurate for everyone. Plus the on-board chat and a point for every minute.',
+      hintNearby: 'Tap “Check in now”',
+      hintVehicle: 'Pick your vehicle',
       hint: 'Tap “Check in”',
-    },
-    planner: {
-      title: 'Find journeys',
-      text: 'Enter start and destination, done: you get journeys with real-time data, platforms and changes. If a train is already on its way, follow it live on the map with a single tap.',
-      hint: 'Tap “Find journeys”',
     },
     places: {
       oldTown: 'Old Town',

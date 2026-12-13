@@ -7,6 +7,7 @@ import DelayChip from '../DelayChip.vue'
 import Icon from '../Icon.vue'
 import LineBadge from '../LineBadge.vue'
 import CoachBubble from './CoachBubble.vue'
+import VehiclePill from './VehiclePill.vue'
 import { reducedMotion, useCelebration, type Place } from './demo'
 
 /**
@@ -68,7 +69,6 @@ function labelAt(s: (typeof STATIONS)[number]) {
 }
 
 const style = (v: Vehicle) => MODE_STYLE[ROUTES[v.route].mode]
-const pillWidth = (line: string) => Math.max(26, line.length * 7.4 + 12)
 
 const selected = ref<number | null>(null)
 const solved = ref(false)
@@ -208,12 +208,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
       >
         <rect class="hit" x="-26" y="-20" width="52" height="40" />
         <circle v-if="selected === i" class="halo" r="18" :fill="style(v).color" />
-        <g class="pill">
-          <rect :x="-pillWidth(v.line) / 2 - 2" y="-12" :width="pillWidth(v.line) + 4" height="27" rx="9" fill="#fff" />
-          <rect :x="-pillWidth(v.line) / 2" y="-7" :width="pillWidth(v.line)" height="20" rx="7" :fill="style(v).dark" />
-          <rect :x="-pillWidth(v.line) / 2" y="-10" :width="pillWidth(v.line)" height="20" rx="7" :fill="style(v).color" />
-          <text y="0.5" dy="0.35em" text-anchor="middle" :fill="style(v).text">{{ v.line }}</text>
-        </g>
+        <VehiclePill class="pill" :mode="ROUTES[v.route].mode" :line="v.line" />
         <!-- the finger rides along with its vehicle -->
         <g v-if="i === HINT && !solved" class="tap" aria-hidden="true">
           <circle class="tap-ring" r="16" />
@@ -335,7 +330,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   transform-box: fill-box;
   transform-origin: center;
   transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.18));
 }
 
 .vehicle.sel .pill {
@@ -344,11 +338,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 .vehicle:focus-visible .pill {
   transform: scale(1.18);
-}
-
-.pill text {
-  font-size: 11.5px;
-  font-weight: 900;
 }
 
 .halo {
