@@ -1,0 +1,55 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { LOCALES } from '../app/src/i18n/detect'
+
+// The iOS permission dialogs take their texts from Info.plist (English, the development region)
+// and from <locale>.lproj/InfoPlist.strings; they cannot come from the app's i18n files.
+const iosApp = new URL('../app/ios/App/App/', import.meta.url)
+const infoPlist = readFileSync(new URL('Info.plist', iosApp), 'utf8')
+
+/** Permission texts in Info.plist: NS…UsageDescription → text. */
+function usageDescriptions(plist: string): Map<string, string> {
+  return new Map([...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>\s*<string>([^<]*)<\/string>/g)].map((m) => [m[1], m[2]]))
+}
+
+/** "KEY" = "value"; lines of a .strings file (comments skipped). */
+function parseStrings(text: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const line of text.split('\n')) {
+    const m = line.match(/^"(\w+)"\s*=\s*"((?:[^"\\]|\\.)*)";\s*$/)
+    if (m) out.set(m[1], m[2])
+    else expect(line.trim() === '' || line.trim().startsWith('/*'), `unexpected line: ${line}`).toBe(true)
+  }
+  return out
+}
+
+const base = usageDescriptions(infoPlist)
+
+describe('iOS permission texts', () => {
+  it('asks for location, camera and photos', () => {
+    expect([...base.keys()].sort()).toEqual([
+      'NSCameraUsageDescription',
+      'NSLocationWhenInUseUsageDescription',
+      'NSPhotoLibraryUsageDescription',
+    ])
+  })
+
+  it('lists every app language as a localization', () => {
+    const block = infoPlist.match(/<key>CFBundleLocalizations<\/key>\s*<array>([\s\S]*?)<\/array>/)
+    const listed = [...(block?.[1] ?? '').matchAll(/<string>(\w+)<\/string>/g)].map((m) => m[1])
+    expect(listed.sort()).toEqual([...LOCALES].sort())
+  })
+
+  it.each(LOCALES)('has every text in %s', (locale) => {
+    const file = new URL(`${locale}.lproj/InfoPlist.strings`, iosApp)
+    expect(existsSync(file)).toBe(true)
+    const texts = parseStrings(readFileSync(file, 'utf8'))
+    expect([...texts.keys()].sort()).toEqual([...base.keys()].sort())
+    for (const [key, text] of texts) expect(text.trim().length, key).toBeGreaterThan(10)
+  })
+
+  it('falls back to the English texts', () => {
+    const en = parseStrings(readFileSync(new URL('en.lproj/InfoPlist.strings', iosApp), 'utf8'))
+    expect(en).toEqual(base)
+  })
+})

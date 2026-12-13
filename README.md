@@ -150,9 +150,10 @@ Der dritte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
    (`https://livetransit.<account>.workers.dev`, für die Entwicklung `http://localhost:5173`).
 2. Dessen Client-ID in `worker/wrangler.jsonc` bei `GOOGLE_CLIENT_ID` eintragen und deployen. Leer = keine Anmeldung,
    das Profil sagt dann „noch nicht eingerichtet“.
-3. **Android:** einen OAuth-Client vom Typ Android anlegen (Paketname `app.livetransit`, SHA-1 des Signaturschlüssels,
-   bei Play App Signing auch der von Google). Die App meldet sich mit der Web-Client-ID an, es gibt nichts weiter
-   einzutragen.
+3. **Android:** je Signaturschlüssel einen OAuth-Client vom Typ Android anlegen (Paketname `app.livetransit`, SHA-1
+   des Schlüssels): für Builds aus dem Play Store der App-Signaturschlüssel von Google (Play Console → App-Integrität),
+   für eigene Test-Builds der Debug-Schlüssel (`cd app/android && ./gradlew signingReport`). Die App meldet sich mit
+   der Web-Client-ID an, es gibt nichts weiter einzutragen.
 4. **iOS:** einen OAuth-Client vom Typ iOS anlegen (Bundle-ID `app.livetransit`), seine Client-ID bei
    `GOOGLE_IOS_CLIENT_ID` eintragen und in `app/ios/App/App/Info.plist` unter `CFBundleURLTypes` das umgedrehte
    Client-ID-Schema (`com.googleusercontent.apps.…`) als URL-Schema ergänzen.
@@ -172,7 +173,7 @@ Im Profil lässt sie sich fest einstellen (wirkt sofort, auch ohne Anmeldung, ge
 
 ## Entwicklung
 
-Voraussetzung: Node ≥ 22.19.
+Voraussetzung: Node ≥ 22.19, für die Apps Node ≥ 24 (verlangt die Capacitor-CLI).
 
 ```bash
 npm install
@@ -210,7 +211,9 @@ CPU-Limit von 10 ms pro Request. Cache-Treffer kosten praktisch nichts.
 
 ### iOS / Android (Capacitor)
 
-`app/.env.example` nach `app/.env` kopieren und `VITE_API_BASE` auf den deployten Worker setzen. Dann:
+Voraussetzungen: Node ≥ 24, für iOS ein Mac mit Xcode, für Android Android Studio (JDK 21). Die Apps sprechen mit dem
+deployten Worker (`https://livetransit.david-traum.workers.dev`, `NATIVE_API_BASE` in `app/src/lib/api.ts`), es gibt
+nichts einzutragen. Gegen einen anderen Worker testen: `VITE_API_BASE` in `app/.env` setzen (siehe `app/.env.example`).
 
 ```bash
 npm -w app run ios
@@ -220,8 +223,46 @@ npm -w app run ios
 npm -w app run android
 ```
 
-Baut die Web-App, synchronisiert sie in das native Projekt und öffnet Xcode bzw. Android Studio. Die
-Standortberechtigung ist in `Info.plist` und `AndroidManifest.xml` eingetragen.
+Baut die Web-App, synchronisiert sie samt Plugins in das native Projekt (`cap sync`) und öffnet Xcode bzw. Android
+Studio. Die gebaute Web-App liegt nicht in Git: nach einem frischen Checkout, nach `npm install` und nach jeder Änderung
+an der Web-App wieder so starten (oder `npm -w app run cap:sync`). `cap sync` lässt vom Social-Login-Plugin nur Google
+in den Apps (`SocialLogin.providers` in `capacitor.config.ts`).
+
+- **Berechtigungen:** Standort (Karte, Check-in), auf iOS dazu Kamera und Fotos fürs Profilbild (das Dateifeld bietet
+  dort „Foto aufnehmen“ an; ohne Kamera-Text stürzt die App dabei ab). Die iOS-Texte stehen auf Englisch in
+  `Info.plist` und übersetzt in `app/ios/App/App/<sprache>.lproj/InfoPlist.strings`; `tests/native.test.ts` prüft,
+  dass jede App-Sprache alle hat. `CFBundleLocalizations` nennt die vier Sprachen: Die Webview auf iOS meldet als
+  Sprache nur eine, die die App selbst angibt, sonst Englisch.
+- **Ausrichtung:** Handys im Hochformat (wie die PWA), iPads drehen frei (große Android-Bildschirme ab Android 16 auch).
+- **Systemleisten:** dunkle Symbole auf hellem Grund (`SystemBars` in `capacitor.config.ts`), auch im Dark Mode des
+  Geräts. Auf Android zeichnet die App randlos, die Abstände kommen aus `env(safe-area-inset-*)`.
+- **Version:** iOS in Xcode beim Target „App“ (Version/Build), Android in `app/android/app/build.gradle`
+  (`versionName`/`versionCode`). Für jeden Store-Upload den Build bzw. `versionCode` hochzählen.
+
+**iOS veröffentlichen:** In Xcode beim Target „App“ unter „Signing & Capabilities“ das eigene Team wählen, dann
+Product → Archive → Distribute App. `ITSAppUsesNonExemptEncryption` steht auf `false` (die App nutzt nur HTTPS), so
+fragt App Store Connect nicht bei jedem Build nach der Exportkontrolle. `PrivacyInfo.xcprivacy` begründet Apple die
+Nutzung von `UserDefaults` (Preferences); die Angaben unter „App-Datenschutz“ in App Store Connect (Standort beim
+Check-in, Name, Bild und E-Mail bei Anmeldung, Chat-Nachrichten) trägt man dort selbst ein.
+
+**Android veröffentlichen:** Einmal einen Upload-Schlüssel anlegen und daneben `app/android/keystore.properties`
+(beides ignoriert Git, den Schlüssel gut aufheben):
+
+```bash
+cd app/android && keytool -genkeypair -v -keystore livetransit-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+```properties
+storeFile=livetransit-upload.jks
+storePassword=…
+keyAlias=upload
+keyPassword=…
+```
+
+Danach baut `cd app/android && ./gradlew bundleRelease` ein signiertes `app/build/outputs/bundle/release/app-release.aab`
+für die Play Console (ohne `keystore.properties` bleibt der Release-Build unsigniert). Damit die Google-Anmeldung in
+der Store-Version klappt, braucht der App-Signaturschlüssel von Google einen eigenen Android-OAuth-Client (siehe
+„Profil & Anmeldung mit Google“).
 
 ## Design
 

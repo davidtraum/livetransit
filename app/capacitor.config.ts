@@ -6,6 +6,9 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   backgroundColor: '#ffffff',
   plugins: {
+    // the app is light only: dark status and gesture bar icons from the start, also in the system's dark mode;
+    // index.html has viewport-fit=cover, saying so here saves a layout jump on Android
+    SystemBars: { style: 'LIGHT', initialViewportFitValueHint: 'cover' },
     StatusBar: { overlaysWebView: true, style: 'LIGHT' },
     // sign-in with Google in the profile tab; the other providers' SDKs stay out of the apps
     SocialLogin: {

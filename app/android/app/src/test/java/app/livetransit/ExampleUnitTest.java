@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package app.livetransit;
 
 import static org.junit.Assert.*;
 

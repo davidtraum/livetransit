@@ -1,0 +1,4 @@
+/* Texts of the iOS permission dialogs (Polish). Same keys in every language, see tests/native.test.ts. */
+"NSLocationWhenInUseUsageDescription" = "Pokazuje autobusy i pociągi w pobliżu. Gdy się zameldujesz, anonimowo udostępniasz swoją lokalizację jako pozycję pojazdu.";
+"NSCameraUsageDescription" = "Do zrobienia zdjęcia profilowego aparatem.";
+"NSPhotoLibraryUsageDescription" = "Do wyboru zdjęcia profilowego spośród Twoich zdjęć.";

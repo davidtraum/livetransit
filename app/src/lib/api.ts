@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import type {
   AccountView,
   AuthConfig,
@@ -17,8 +18,14 @@ import type {
   VehicleTile,
 } from '@shared/types'
 
-/** Empty in dev (Vite proxies /api), absolute worker URL for native builds. */
-const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
+/** The deployed worker. The apps load from capacitor://localhost (iOS) or https://localhost (Android) and talk to it. */
+const NATIVE_API_BASE = 'https://livetransit.david-traum.workers.dev'
+
+/**
+ * Where /api lives: VITE_API_BASE if set (e.g. a worker on the LAN while developing the apps),
+ * else the worker for the apps and the page's own origin on the web (in dev Vite proxies /api).
+ */
+const BASE = (import.meta.env.VITE_API_BASE || (Capacitor.isNativePlatform() ? NATIVE_API_BASE : '')).replace(/\/$/, '')
 
 /** A path below /api/ as a URL the app can load (absolute URLs stay as they are). */
 export function apiUrl(pathOrUrl: string): string {

@@ -1,0 +1,4 @@
+/* Texts of the iOS permission dialogs (English). Same keys in every language, see tests/native.test.ts. */
+"NSLocationWhenInUseUsageDescription" = "Shows buses and trains near you. When you check in, you anonymously share your location as the vehicle’s position.";
+"NSCameraUsageDescription" = "So you can take a photo for your profile picture.";
+"NSPhotoLibraryUsageDescription" = "So you can choose one of your photos as your profile picture.";
