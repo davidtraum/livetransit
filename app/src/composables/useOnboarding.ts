@@ -9,7 +9,7 @@ import { loadJson, saveJson } from '@/lib/storage'
 
 const KEY = 'livetransit.onboarding'
 /** Version of the tutorial that was seen; raise it to show a reworked tutorial once more. */
-export const ONBOARDING_VERSION = 1
+export const ONBOARDING_VERSION = 2
 
 export const onboardingOpen = ref(false)
 

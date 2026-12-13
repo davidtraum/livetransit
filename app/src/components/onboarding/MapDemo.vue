@@ -2,17 +2,21 @@
 import type { ModeGroup } from '@shared/types'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDistance } from '@/i18n'
 import { MODE_STYLE } from '@/lib/theme'
 import DelayChip from '../DelayChip.vue'
 import Icon from '../Icon.vue'
 import LineBadge from '../LineBadge.vue'
 import CoachBubble from './CoachBubble.vue'
+import TapHint from './TapHint.vue'
 import VehiclePill from './VehiclePill.vue'
 import { reducedMotion, useCelebration, type Place } from './demo'
 
 /**
- * A small make-believe map: vehicles drive along their routes, one tap opens
- * a mini version of the trip sheet, like on the real map.
+ * Finding your train: a small make-believe map with the search bar on top.
+ * Vehicles drive along their routes; searching for a line lists it, and the
+ * result (or a tap on the vehicle itself) opens a mini version of the trip
+ * sheet, like on the real map.
  */
 const props = defineProps<{ active: boolean }>()
 const emit = defineEmits<{ done: [] }>()
@@ -49,11 +53,15 @@ const VEHICLES: Vehicle[] = [
   { route: 0, line: 'S3', to: 'airport', next: 'central', delay: 0, speed: 0.024, offset: 0.25 },
   { route: 1, line: '12', to: 'central', next: 'market', delay: 120, speed: 0.09, offset: 0, shuttle: [0.4, 0.58] },
   { route: 2, line: '42', to: 'university', next: 'oldTown', delay: null, speed: 0.02, offset: 0.4 },
-  { route: 3, line: 'RE5', to: 'central', next: 'fair', delay: 360, speed: 0.03, offset: 0.4 },
+  { route: 3, line: 'RE5', to: 'central', next: 'fair', delay: 360, speed: 0.05, offset: 0.3, shuttle: [0.36, 0.66] },
   { route: 0, line: 'S3', to: 'oldTown', next: 'central', delay: 60, speed: -0.022, offset: 0.68 },
 ]
-/** the vehicle the finger points at: it shuttles in the middle of the map, so it never leaves */
-const HINT = 1
+/** the train the search finds: it shuttles in the middle of the map, so it never leaves */
+const SEARCHED = 3
+/** what gets typed into the search, letter by letter */
+const QUERY = VEHICLES[SEARCHED].line
+/** how far away the search says it is, in meters */
+const SEARCHED_DISTANCE = 400
 
 /** stations sit on the routes; the label goes beside the dot or centered above it */
 const STATIONS: { place: Place; x: number; y: number; label: 'right' | 'left' | 'above' }[] = [
@@ -77,16 +85,47 @@ const place = (p: Place) => t(`onboarding.places.${p}`)
 
 const great = useCelebration()
 const bubble = computed(() => {
-  if (!solved.value) return t('onboarding.map.hint')
-  return great.shown.value ? t('onboarding.great') : null
+  if (solved.value) return great.shown.value ? t('onboarding.great') : null
+  // while typing and with the results open, the finger on the result says enough
+  return search.value === 'idle' ? t('onboarding.find.hint') : null
 })
 
 function select(i: number) {
+  closeSearch()
   selected.value = selected.value === i ? null : i
   if (solved.value || selected.value === null) return
   solved.value = true
   great.celebrate()
   emit('done')
+}
+
+// ---- the search bar: a tap types the line in, then its result shows up ----
+const search = ref<'idle' | 'typing' | 'results'>('idle')
+const query = ref('')
+let typing: ReturnType<typeof setTimeout> | undefined
+
+function startSearch() {
+  if (search.value !== 'idle') return
+  selected.value = null
+  search.value = 'typing'
+  query.value = ''
+  if (reducedMotion()) {
+    query.value = QUERY
+    search.value = 'results'
+    return
+  }
+  const type = () => {
+    query.value = QUERY.slice(0, query.value.length + 1)
+    if (query.value.length < QUERY.length) typing = setTimeout(type, 200)
+    else typing = setTimeout(() => (search.value = 'results'), 300)
+  }
+  typing = setTimeout(type, 250)
+}
+
+function closeSearch() {
+  clearTimeout(typing)
+  search.value = 'idle'
+  query.value = ''
 }
 
 // ---- driving ----
@@ -138,11 +177,13 @@ watch(
   (active) => {
     if (!active) {
       cancelAnimationFrame(frame)
+      clearTimeout(typing)
       return
     }
     // a fresh try each time the slide comes back
     selected.value = null
     solved.value = false
+    closeSearch()
     great.reset()
     run()
   },
@@ -152,14 +193,17 @@ watch(
 // before the slide is active, the vehicles already stand on their routes
 onMounted(() => drive(elapsed))
 
-onBeforeUnmount(() => cancelAnimationFrame(frame))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  clearTimeout(typing)
+})
 </script>
 
 <template>
   <div class="map-demo">
-    <CoachBubble :text="bubble" :success="solved" />
+    <CoachBubble class="coach" :text="bubble" :success="solved" />
 
-    <svg class="map" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet">
+    <svg class="map" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet" @click="closeSearch">
       <!-- land, parks, river, streets -->
       <rect x="-300" y="-300" width="900" height="900" fill="#f6f5f1" />
       <path d="M-200 -200 H70 C90 0 70 36 34 40 S-60 50 -200 30 Z" fill="#dff0d4" />
@@ -200,29 +244,45 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         :class="{ sel: selected === i, dim: selected !== null && selected !== i }"
         role="button"
         tabindex="0"
-        :aria-label="t('onboarding.map.vehicle', { line: v.line, place: place(v.to) })"
+        :aria-label="t('onboarding.find.vehicle', { line: v.line, place: place(v.to) })"
         :aria-pressed="selected === i"
-        @click="select(i)"
+        @click.stop="select(i)"
         @keydown.enter.prevent="select(i)"
         @keydown.space.prevent="select(i)"
       >
         <rect class="hit" x="-26" y="-20" width="52" height="40" />
         <circle v-if="selected === i" class="halo" r="18" :fill="style(v).color" />
         <VehiclePill class="pill" :mode="ROUTES[v.route].mode" :line="v.line" />
-        <!-- the finger rides along with its vehicle -->
-        <g v-if="i === HINT && !solved" class="tap" aria-hidden="true">
-          <circle class="tap-ring" r="16" />
-          <g class="tap-hand">
-            <g transform="translate(2 4) rotate(-14) translate(-14 -2.5)">
-              <path
-                d="M11 5.5a3 3 0 0 1 6 0V16l2.6-.3a2.5 2.5 0 0 1 2.8 2.1l2.3-.2a2.5 2.5 0 0 1 2.7 2.3v.4l.6-.1a2.4 2.4 0 0 1 2.7 2.4v5c0 5.3-3.6 9.4-8.8 9.4h-4.3a7 7 0 0 1-5.6-2.8l-6.3-8.3a2.5 2.5 0 0 1 3.9-3.2L11 25V5.5Z"
-              />
-              <path class="crease" d="M17 16v5M22.4 17.8V22M27 20.4v2.8" />
-            </g>
-          </g>
-        </g>
       </g>
     </svg>
+
+    <div class="search">
+      <button class="field" :class="{ focused: search !== 'idle' }" type="button" :aria-label="t('search.label')" @click="startSearch">
+        <Icon name="search" class="lead" />
+        <span class="query" :class="{ empty: !query }">
+          {{ query || t('search.placeholder') }}
+        </span>
+        <span v-if="search === 'typing'" class="caret" />
+        <TapHint v-if="!solved && search === 'idle'" class="hint-search" />
+      </button>
+
+      <Transition name="drop">
+        <div v-if="search === 'results'" class="results">
+          <h3>{{ t('search.vehicles') }}</h3>
+          <button class="row" type="button" @click="select(SEARCHED)">
+            <LineBadge :mode="ROUTES[VEHICLES[SEARCHED].route].mode" :line="VEHICLES[SEARCHED].line" size="sm" />
+            <span class="row-text">
+              <span class="row-title">{{ place(VEHICLES[SEARCHED].to) }}</span>
+              <span class="row-sub">
+                {{ t('search.destination') }} · {{ t('common.away', { distance: formatDistance(SEARCHED_DISTANCE) }) }}
+              </span>
+            </span>
+            <Icon name="chevron" class="chev" />
+            <TapHint v-if="!solved" class="hint-row" />
+          </button>
+        </div>
+      </Transition>
+    </div>
 
     <Transition name="sheet">
       <div v-if="sel" class="sheet">
@@ -347,37 +407,167 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   animation: halo 1.6s ease-out infinite;
 }
 
-.tap {
-  pointer-events: none;
+/* ---- the search bar and its results ---- */
+.map-demo > .coach {
+  top: 64px;
 }
 
-.tap-ring {
-  fill: color-mix(in srgb, var(--blue) 25%, transparent);
-  stroke: var(--blue);
-  stroke-width: 3;
+.search {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 9;
+}
+
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  transition: border-color 120ms ease;
+}
+
+.field.focused {
+  border-color: var(--blue);
+}
+
+.lead {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.query {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.query.empty {
+  color: var(--ink-mute);
+}
+
+.caret {
+  width: 2px;
+  height: 20px;
+  margin-left: -6px;
+  flex-shrink: 0;
+  border-radius: 1px;
+  background: var(--blue);
+  animation: caret 1s steps(1) infinite;
+}
+
+.hint-search {
+  left: 72%;
+  top: 58%;
+}
+
+.results {
+  margin-top: 6px;
+  padding: 6px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.results h3 {
+  margin: 4px 8px 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--surface-soft);
+  outline: none;
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.chev {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.hint-row {
+  left: 46%;
+  top: 60%;
+}
+
+.drop-enter-active {
+  transition:
+    transform 220ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 160ms ease;
+}
+
+.drop-leave-active {
+  transition: opacity 140ms ease;
+}
+
+.drop-enter-from {
+  transform: translateY(-6px) scale(0.97);
   opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: tap-ring 1.8s ease-out infinite;
 }
 
-.tap-hand {
-  animation: tap-hand 1.8s ease-in-out infinite;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.22));
-}
-
-.tap-hand path {
-  fill: #fff;
-  stroke: var(--ink);
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.tap-hand .crease {
-  fill: none;
-  stroke-width: 1.6;
-  stroke: var(--ink-soft);
+.drop-leave-to {
+  opacity: 0;
 }
 
 /* ---- mini trip sheet ---- */
@@ -504,6 +694,12 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   opacity: 0;
 }
 
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
 @keyframes halo {
   from {
     transform: scale(0.6);
@@ -515,44 +711,4 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   }
 }
 
-@keyframes tap-hand {
-  0% {
-    transform: translate(10px, 14px);
-    opacity: 0;
-  }
-  18% {
-    opacity: 1;
-  }
-  34%,
-  54% {
-    transform: translate(0, 0);
-  }
-  42% {
-    transform: translate(0, 2px);
-  }
-  82% {
-    transform: translate(0, 0);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(10px, 14px);
-    opacity: 0;
-  }
-}
-
-@keyframes tap-ring {
-  0%,
-  40% {
-    transform: scale(0.3);
-    opacity: 0;
-  }
-  44% {
-    opacity: 0.9;
-  }
-  85%,
-  100% {
-    transform: scale(1.5);
-    opacity: 0;
-  }
-}
 </style>
