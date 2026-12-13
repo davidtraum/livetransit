@@ -35,8 +35,8 @@
     // Sign-in with Google (profile tab): OAuth client ids from the Google Cloud Console. They are public,
     // the app reads them from /api/auth/config. Empty = no sign-in. The web client id is also the one
     // the Android app signs in with; the iOS app has a client id of its own.
-    "GOOGLE_CLIENT_ID": "",
-    "GOOGLE_IOS_CLIENT_ID": ""
+    "GOOGLE_CLIENT_ID": "188559640677-ssatksg8nkgg5p96c5buib1mp856r858.apps.googleusercontent.com",
+    "GOOGLE_IOS_CLIENT_ID": "188559640677-frh5s4nvqfecikp7c3n8spq1el8t32gp.apps.googleusercontent.com"
   }
   // Secret (not in this file): TYPESAFE_API_KEY, for checking chat names and messages with Jev.
   //   npx wrangler secret put TYPESAFE_API_KEY      (locally: TYPESAFE_API_KEY=… in worker/.dev.vars)
