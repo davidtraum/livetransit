@@ -10,12 +10,14 @@ import MapControls from './components/MapControls.vue'
 import MapView from './components/MapView.vue'
 import MyTripBadge from './components/MyTripBadge.vue'
 import NearbyVehicles from './components/NearbyVehicles.vue'
+import Onboarding from './components/onboarding/Onboarding.vue'
 import SearchBar from './components/SearchBar.vue'
 import Toast from './components/Toast.vue'
 import { loadAccount } from './composables/useAccount'
 import { loadChat } from './composables/useChat'
 import { checkin, resumeCheckin } from './composables/useCheckin'
 import { startGpsFeed } from './composables/useGps'
+import { loadOnboarding } from './composables/useOnboarding'
 import { selectedStopId } from './composables/useStation'
 import { selectedId } from './composables/useTrip'
 import { fetchServerTime } from './lib/api'
@@ -50,6 +52,8 @@ onMounted(async () => {
   void loadChat()
   void loadAccount()
   void restoreLanguage()
+  // the tutorial comes once, on the first start
+  void loadOnboarding()
   resumeCheckin()
   document.addEventListener('visibilitychange', onVisibility)
   if (!Capacitor.isNativePlatform()) return
@@ -96,6 +100,8 @@ onBeforeUnmount(() => {
     </main>
 
     <AppNav />
+
+    <Onboarding />
   </div>
 </template>
 

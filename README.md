@@ -19,6 +19,10 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 - **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
   im Fahrzeug), Historie der eingecheckten Fahrten, Sprache wählen, Account löschen. Angemeldet zeigt der Chat an Bord
   Bild, Name und Level
+- **Einführung beim ersten Start:** animiertes Tutorial mit Mini-Demos zum Ausprobieren – Karte (Fahrzeug antippen),
+  Check-in (einchecken, Ausstieg wählen, GPS teilen) und Verbindungen (suchen, live verfolgen). Wischen, Fortschrittsbalken
+  oder Buttons; Überspringen zählt als gesehen. Gemerkt wird das mit Capacitor Preferences (`livetransit.onboarding`,
+  Versionsnummer: eine höhere Version in `useOnboarding.ts` zeigt eine überarbeitete Einführung noch einmal)
 
 ## Aufbau
 
