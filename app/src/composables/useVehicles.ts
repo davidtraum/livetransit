@@ -9,7 +9,7 @@ import { reactive, ref, watch } from 'vue'
 import { ApiError, fetchTile } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { pillImageId } from '@/lib/pills'
-import { gpsPosition, gpsVehicles, NO_ROUTE } from './useGps'
+import { gpsPosition, gpsVehicles, NO_ROUTE, onGpsMove } from './useGps'
 
 export interface LiveVehicle {
   id: string
@@ -49,6 +49,8 @@ const tiles = new Map<string, TileState>()
 
 /** Lets vehicles glide instead of jump when newer data moves them (see shared/glide). */
 const glides = new Glides()
+// also when shared GPS moves them: a new fix, or back to the estimate once nobody shares it
+onGpsMove((id, before, after) => glides.start(id, before, after, performance.now()))
 /** The selected vehicle, once it is drawn from its own trip details: newer map data must not move it. */
 let detailedId: string | null = null
 

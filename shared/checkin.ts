@@ -29,6 +29,10 @@ export const CHECKIN = {
   reportEverySeconds: 5,
   /** fixes older than this are not reported */
   maxFixAgeSeconds: 30,
+  /** at most this fast (m/s, as measured by the device) counts as standing still */
+  standSpeed: 1.5,
+  /** while standing still without a new fix, the last one stands in for new ones at most this long */
+  standMaxSeconds: 5 * 60,
 } as const
 
 /** Shared fixes older than this no longer replace the timetable position. */
@@ -79,6 +83,19 @@ export function judgeFix({ segs, stops, alightIndex, fix, t, offRouteSince }: Fi
   }
   if (match.lag < -CHECKIN.aheadSeconds) return { kind: 'hold', reason: 'waiting', match, offRouteSince: null }
   return { kind: 'share', match, offRouteSince: null }
+}
+
+/**
+ * Whether the last fix still holds when the device has not reported a new one.
+ * Browsers only report a new fix when the position changes: standing still (at
+ * a stop, a signal), the last position stays true for a while and is shared
+ * again with the current time. After moving, no new fix means no signal (a
+ * tunnel): the fix ages out and the vehicle drops back to its estimated position.
+ * `speed`: m/s as measured with the fix, null (iOS: -1) when unknown;
+ * `age`: seconds since the device took it.
+ */
+export function fixStillHolds(speed: number | null, age: number): boolean {
+  return speed !== null && speed >= 0 && speed <= CHECKIN.standSpeed && age <= CHECKIN.standMaxSeconds
 }
 
 const arrivalAt = (s: TripStop) => s.arr ?? s.scheduledArr ?? s.dep ?? s.scheduledDep

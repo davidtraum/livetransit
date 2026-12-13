@@ -6,6 +6,8 @@ export interface Fix {
   lon: number
   /** meters */
   accuracy: number
+  /** m/s as measured by the device; null when unknown (iOS reports -1) */
+  speed: number | null
   /** when the fix was taken, device clock in ms */
   timestamp: number
 }
@@ -35,7 +37,8 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (e: Erro
   }
   const id = await Geolocation.watchPosition({ enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 }, (p, err) => {
     if (p) {
-      onFix({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, timestamp: p.timestamp })
+      const { latitude: lat, longitude: lon, accuracy, speed } = p.coords
+      onFix({ lat, lon, accuracy, speed: speed ?? null, timestamp: p.timestamp })
     } else if (err) {
       // browsers report a refused permission as code 1
       const denied = (err as { code?: number }).code === 1 || /denied/i.test(String((err as Error).message ?? err))

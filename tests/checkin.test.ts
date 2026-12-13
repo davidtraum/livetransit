@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHECKIN, checkinDeadline, firstAlightIndex, gpsPositionAt, judgeFix, ownDotCovered, placeGps } from '../shared/checkin'
+import { CHECKIN, checkinDeadline, firstAlightIndex, fixStillHolds, gpsPositionAt, judgeFix, ownDotCovered, placeGps } from '../shared/checkin'
 import { distance, prepareSegment } from '../shared/geo'
 import { encodePolyline, type LonLat } from '../shared/polyline'
 import { matchToRoute } from '../shared/route'
@@ -152,6 +152,18 @@ describe('check-in timing', () => {
     expect(checkinDeadline(trip, 2, 900, 300)).toBe(1260 + CHECKIN.afterArrivalSeconds + 300)
     // never longer than the hard limit
     expect(checkinDeadline(trip, 2, 900, 100_000)).toBe(900 + CHECKIN.maxSeconds)
+  })
+
+  it('keeps sharing the last fix while standing still, not after moving', () => {
+    // standing at a stop: the last fix still holds, a while
+    expect(fixStillHolds(0, 15)).toBe(true)
+    expect(fixStillHolds(CHECKIN.standSpeed, CHECKIN.standMaxSeconds)).toBe(true)
+    expect(fixStillHolds(0, CHECKIN.standMaxSeconds + 1)).toBe(false)
+    // moving and then no fix any more: no signal (tunnel), the fix ages out
+    expect(fixStillHolds(15, 15)).toBe(false)
+    // speed unknown (iOS: -1): could be moving
+    expect(fixStillHolds(null, 15)).toBe(false)
+    expect(fixStillHolds(-1, 15)).toBe(false)
   })
 
   it('offers only stops ahead of the vehicle as alighting stop', () => {

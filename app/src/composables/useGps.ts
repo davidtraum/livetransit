@@ -1,5 +1,6 @@
 import { gpsPositionAt, placeGps, type GpsPlacement } from '@shared/checkin'
-import { distance, type PreparedSegment, type VehiclePosition } from '@shared/geo'
+import { distance, positionAt, type PreparedSegment, type VehiclePosition } from '@shared/geo'
+import type { LonLat } from '@shared/polyline'
 import type { GpsFix, GpsVehicle } from '@shared/types'
 import { ref } from 'vue'
 import { fetchGps } from '@/lib/api'
@@ -9,12 +10,17 @@ import { serverNow } from '@/lib/clock'
  * Positions shared by people checked in on a vehicle. As soon as one person on
  * board shares their GPS, it replaces the timetable-interpolated position:
  * on the map, in the live view and for the camera that follows the vehicle.
+ * Once nobody has sent a fix for a minute (or the last one checked out), the
+ * vehicle goes back to its estimated position. Either way it glides, not jumps.
  */
 
 const POLL_MS = 5000
+/** Cached placements not asked for this long (seconds) belong to vehicles no longer drawn. */
+const FORGET_AFTER = 30
 
 /** From the server, by trip id. */
 let feed = new Map<string, GpsVehicle>()
+let feedLoaded = false
 /** This device's own check-in, used right away instead of waiting for the next feed. */
 let own: GpsVehicle | null = null
 /** Bumped whenever the shared positions change. */
@@ -28,12 +34,32 @@ interface Cached {
   placement: GpsPlacement | null
 }
 const placements = new Map<string, Cached>()
+/** Vehicles somebody just started to share: drawn at their estimated position until now. */
+let appeared = new Set<string>()
 
 /** For vehicles without any route data: only the raw fixes can be shown. */
 export const NO_ROUTE: readonly PreparedSegment[] = []
 
 /** A shared fix this close to the own one is taken to be the own one, sent a moment ago. */
 const OWN_ECHO_METERS = 300
+
+type MoveListener = (id: string, before: LonLat, after: LonLat) => void
+let onMove: MoveListener = () => undefined
+
+/**
+ * Called when shared GPS puts a vehicle elsewhere than a moment ago: a new fix,
+ * the first one, or the last one gone (old, or checked out) so that it is back
+ * at its estimated position. Both positions are for the same moment, so the
+ * vehicle can glide over instead of jumping.
+ */
+export function onGpsMove(listener: MoveListener) {
+  onMove = listener
+}
+
+/** Where a vehicle is at `now`: placed by shared GPS, or estimated without it. */
+function placedAt(segs: readonly PreparedSegment[], g: GpsPlacement | null, now: number): VehiclePosition | null {
+  return g ? gpsPositionAt(segs, g, now) : positionAt(segs as PreparedSegment[], now)
+}
 
 export function gpsVehicle(id: string): GpsVehicle | undefined {
   const shared = feed.get(id)
@@ -54,13 +80,24 @@ export function gpsVehicle(id: string): GpsVehicle | undefined {
 /** How the shared fixes place the vehicle on the given route; null = nobody is sharing. */
 export function gpsPlacement(id: string, segs: readonly PreparedSegment[], now = serverNow()): GpsPlacement | null {
   // the common case, asked for every vehicle on every frame
-  if (!feed.has(id) && own?.trip !== id) return null
+  if (!feed.has(id) && own?.trip !== id && !placements.has(id)) return null
   const c = placements.get(id)
+  const sameRoute = !!c && c.segs === segs && c.segCount === segs.length
   // fixes only change with the feed; the time only matters for dropping old ones
-  if (c && c.segs === segs && c.segCount === segs.length && c.version === gpsVersion.value && now - c.at < 2) return c.placement
+  if (c && sameRoute && c.version === gpsVersion.value && now - c.at < 2) return c.placement
   const v = gpsVehicle(id)
   const placement = v ? placeGps(segs, v.fixes, now) : null
-  placements.set(id, { segs, segCount: segs.length, version: gpsVersion.value, at: now, placement })
+  // how it was placed a moment ago; undefined = not known (another route, not drawn before)
+  const just = appeared.delete(id)
+  const was = c ? (sameRoute ? c.placement : undefined) : just ? null : undefined
+  if (was !== undefined && (was || placement)) {
+    const before = placedAt(segs, was, now)
+    const after = placedAt(segs, placement, now)
+    if (before && after) onMove(id, before.pos, after.pos)
+  }
+  // nobody shares it any more: back to the common case once it has glided over
+  if (v) placements.set(id, { segs, segCount: segs.length, version: gpsVersion.value, at: now, placement })
+  else placements.delete(id)
   return placement
 }
 
@@ -79,6 +116,7 @@ export function gpsVehicles(): GpsVehicle[] {
 
 /** The own check-in's newest fix; null removes it. */
 export function setOwnFix(meta: Omit<GpsVehicle, 'fixes'> | null, fix: GpsFix | null) {
+  if (meta && fix && own?.trip !== meta.trip && !feed.has(meta.trip)) appeared.add(meta.trip)
   own = meta && fix ? { ...meta, fixes: [fix] } : null
   gpsVersion.value++
 }
@@ -93,8 +131,14 @@ async function poll() {
   controller = new AbortController()
   try {
     const res = await fetchGps(controller.signal)
+    const before = feed
     feed = new Map(res.vehicles.map((v) => [v.trip, v]))
-    for (const id of placements.keys()) if (!feed.has(id) && own?.trip !== id) placements.delete(id)
+    // new in the feed: drawn at their estimated position until now (not yet drawn at all with the first feed)
+    appeared = new Set(feedLoaded ? res.vehicles.map((v) => v.trip).filter((id) => !before.has(id) && own?.trip !== id) : [])
+    feedLoaded = true
+    // vehicles that left the feed keep theirs until asked once more, so they glide back to their estimate
+    const now = serverNow()
+    for (const [id, c] of placements) if (now - c.at > FORGET_AFTER) placements.delete(id)
     gpsVersion.value++
   } catch (e) {
     if ((e as Error).name === 'AbortError') return

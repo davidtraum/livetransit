@@ -1,4 +1,4 @@
-import { CHECKIN, checkinDeadline, judgeFix, type CheckinEndReason } from '@shared/checkin'
+import { CHECKIN, checkinDeadline, fixStillHolds, judgeFix, type CheckinEndReason } from '@shared/checkin'
 import { prepareSegment, type PreparedSegment } from '@shared/geo'
 import type { ModeGroup, TripDetails } from '@shared/types'
 import { ref, shallowRef } from 'vue'
@@ -56,7 +56,7 @@ export function checkinStateText(state: CheckinState): string {
 const STORAGE_KEY = 'livetransit.checkin'
 const TRIP_REFRESH_MS = 20_000
 const TICK_MS = 5000
-/** Resend the last fix this often while standing still, so the vehicle does not drop back to the timetable. */
+/** Without a new fix, share the last one again this often (see `tick`). */
 const HEARTBEAT_SECONDS = 10
 
 let location: LocationWatch | null = null
@@ -64,6 +64,8 @@ let trip: TripDetails | null = null
 let segs: PreparedSegment[] = []
 let offRouteSince: number | null = null
 let lastFix: Fix | null = null
+/** when the device took the last fix it reported (device clock, ms); a renewed fix keeps this */
+let measuredAt = 0
 let lastSentAt = 0
 let lastLag = 0
 let refreshTimer: ReturnType<typeof setInterval> | undefined
@@ -194,6 +196,7 @@ async function refreshTrip() {
 
 function onFix(fix: Fix) {
   lastFix = fix
+  measuredAt = fix.timestamp
   userPosition.value = { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy }
   evaluate(fix)
 }
@@ -259,8 +262,17 @@ function tick() {
     void endCheckin('timeout')
     return
   }
-  // browsers only report a new fix when the position changes; keep the vehicle fresh while it stands
-  if (lastFix && checkinState.value === 'sharing' && serverNow() - lastSentAt >= HEARTBEAT_SECONDS) void report(c, lastFix)
+  if (!lastFix || checkinState.value !== 'sharing' || serverNow() - lastSentAt < HEARTBEAT_SECONDS) return
+  // browsers only report a new fix when the position changes: while the vehicle stands, the last
+  // one is still true and is shared with the current time, so the vehicle does not drop back to its estimate
+  if (fixStillHolds(lastFix.speed, (Date.now() - measuredAt) / 1000)) {
+    lastFix = { ...lastFix, timestamp: Date.now() }
+    evaluate(lastFix)
+    return
+  }
+  // moving without a new fix (tunnel): resend in case the last report got lost; once it is
+  // too old, it is not sent any more and the vehicle drops back to its estimated position
+  void report(c, lastFix)
 }
 
 function save(c: ActiveCheckin | null) {
