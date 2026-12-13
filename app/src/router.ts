@@ -3,7 +3,12 @@ import ChatSheet from './components/ChatSheet.vue'
 import StopSheet from './components/StopSheet.vue'
 import TripSheet from './components/TripSheet.vue'
 import PlannerView from './views/PlannerView.vue'
+import PrivacyView from './views/PrivacyView.vue'
 import ProfileView from './views/ProfileView.vue'
+
+// /datenschutz is the privacy link on Google's sign-in consent screen; the app routes by hash.
+// This must run before createWebHashHistory, which takes the current path as its base.
+if (typeof location !== 'undefined' && location.pathname.replace(/\/+$/, '') === '/datenschutz') history.replaceState(null, '', '/#/datenschutz')
 
 /** Hash history works the same in the browser and inside the Capacitor webview. */
 export const router = createRouter({
@@ -15,6 +20,7 @@ export const router = createRouter({
     { path: '/chat', name: 'chat', component: ChatSheet },
     { path: '/verbindungen', name: 'planner', component: PlannerView },
     { path: '/profil', name: 'profile', component: ProfileView },
+    { path: '/datenschutz', name: 'privacy', component: PrivacyView },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

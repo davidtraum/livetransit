@@ -370,6 +370,8 @@ async function confirmDelete() {
           </div>
         </div>
       </template>
+
+      <p class="privacy-link"><RouterLink to="/datenschutz">{{ t('profile.privacyLink') }}</RouterLink></p>
     </div>
 
     <input ref="fileInput" class="file" type="file" accept="image/*" tabindex="-1" aria-hidden="true" @change="onFile" />
@@ -965,6 +967,16 @@ h1 {
   font-weight: 700;
   line-height: 1.45;
   color: var(--ink-soft);
+}
+
+.privacy-link {
+  margin: 14px 4px 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.privacy-link a {
+  color: var(--ink-mute);
 }
 
 .file {
