@@ -361,7 +361,16 @@ const walkText = (w: JourneyWalkLeg) => {
   align-items: center;
   gap: 3px;
   height: 26px;
-  overflow: hidden;
+  /* long connections: swipe sideways to see every ride */
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bar::-webkit-scrollbar {
+  display: none;
 }
 
 .bar-ride {
