@@ -4,13 +4,15 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError, checkChatName, fetchChat, sendChatMessage } from '@/lib/api'
 import { deviceId } from '@/lib/device'
 import { loadJson, saveJson } from '@/lib/storage'
+import { account, checkSession, refreshAccount } from './useAccount'
 import { checkin } from './useCheckin'
 
 /*
  * Chat among the people checked in on the same vehicle: while checked in, you
- * are in the chat of that vehicle. The display name is asked for once, checked
- * by the server (Jev) and kept with Capacitor Preferences. Every message is
- * checked as well; offensive names and messages are turned down.
+ * are in the chat of that vehicle. Signed in, you write with the name, picture
+ * and level of your account. Otherwise the display name is asked for once,
+ * checked by the server (Jev) and kept with Capacitor Preferences. Every
+ * message is checked as well; offensive names and messages are turned down.
  */
 
 const NAME_KEY = 'livetransit.chat.name'
@@ -76,18 +78,28 @@ export async function chooseName(raw: string): Promise<NameResult> {
   }
 }
 
-export type SendResult = 'sent' | 'invalid' | 'rejected' | 'name-rejected' | 'rate-limited' | 'failed'
+export type SendResult =
+  | 'sent'
+  | 'invalid'
+  | 'rejected'
+  | 'name-rejected'
+  | 'profile-name-rejected'
+  | 'no-profile-name'
+  | 'rate-limited'
+  | 'failed'
 
 /** Sends a message to everyone checked in on the vehicle; the server checks it (and the name) first. */
 export async function sendMessage(raw: string): Promise<SendResult> {
   const trip = room
-  const name = chatName.value
-  if (!trip || !name) return 'failed'
+  const signedIn = !!account.value
+  // signed in, the server takes the name from the account
+  const name = signedIn ? undefined : chatName.value
+  if (!trip || (!signedIn && !name)) return 'failed'
   const text = cleanText(raw)
   if (!text) return 'invalid'
   const gen = generation
   try {
-    const message = await sendChatMessage({ trip, device: deviceId(), name, text })
+    const message = await sendChatMessage({ trip, device: deviceId(), name: name ?? undefined, text })
     if (gen !== generation) return 'sent'
     myAuthor.value = message.author
     // `latest` stays: messages of others sent just before ours still have to be fetched
@@ -95,7 +107,13 @@ export async function sendMessage(raw: string): Promise<SendResult> {
     saveRoom()
     return 'sent'
   } catch (e) {
+    if (checkSession(e)) return 'failed'
+    if (e instanceof ApiError && e.status === 409) return 'no-profile-name'
     if (e instanceof ApiError && e.status === 422 && e.fields.includes('name')) {
+      if (signedIn) {
+        void refreshAccount()
+        return 'profile-name-rejected'
+      }
       // a name accepted earlier that does not pass any more: ask for a new one
       chatName.value = null
       saveJson(NAME_KEY, null)

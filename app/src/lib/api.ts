@@ -1,4 +1,6 @@
 import type {
+  AccountView,
+  AuthConfig,
   ChatFeed,
   ChatField,
   ChatMessage,
@@ -6,6 +8,7 @@ import type {
   GpsFeed,
   JourneyPlan,
   PlaceMatch,
+  SignInResult,
   StopBoard,
   StopEventKind,
   StopInfo,
@@ -16,6 +19,22 @@ import type {
 
 /** Empty in dev (Vite proxies /api), absolute worker URL for native builds. */
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
+
+/** A path below /api/ as a URL the app can load (absolute URLs stay as they are). */
+export function apiUrl(pathOrUrl: string): string {
+  return pathOrUrl.startsWith('/') ? BASE + pathOrUrl : pathOrUrl
+}
+
+/** Session token of the signed-in account; sent with every request that can use it. */
+let authToken: string | null = null
+
+export function setAuthToken(token: string | null) {
+  authToken = token
+}
+
+function withAuth(headers: Record<string, string>): Record<string, string> {
+  return authToken ? { ...headers, authorization: `Bearer ${authToken}` } : headers
+}
 
 export class ApiError extends Error {
   constructor(
@@ -44,8 +63,9 @@ async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, msg, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null, fields)
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(BASE + path, { signal, headers: { Accept: 'application/json' } })
+async function getJson<T>(path: string, signal?: AbortSignal, auth = false): Promise<T> {
+  const headers = { Accept: 'application/json' }
+  const res = await fetch(BASE + path, { signal, headers: auth ? withAuth(headers) : headers })
   if (!res.ok) throw await toApiError(res)
   return (await res.json()) as T
 }
@@ -113,7 +133,7 @@ export function fetchGps(signal?: AbortSignal): Promise<GpsFeed> {
 async function postJson(path: string, body: unknown, keepalive = false): Promise<void> {
   const res = await fetch(BASE + path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: withAuth({ 'content-type': 'application/json' }),
     body: JSON.stringify(body),
     // lets a check-out go through while the page is closing
     keepalive,
@@ -121,7 +141,16 @@ async function postJson(path: string, body: unknown, keepalive = false): Promise
   if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`)
 }
 
-export function sendCheckin(report: CheckinReport): Promise<void> {
+/** Signed in, the account also learns about the ride (never the position): for its points and history. */
+export interface RideFields {
+  headsign: string | null
+  /** stop where the check-in started */
+  from: string | null
+  /** alighting stop */
+  to: string | null
+}
+
+export function sendCheckin(report: CheckinReport & Partial<RideFields>): Promise<void> {
   return postJson('/api/checkin', report)
 }
 
@@ -131,11 +160,11 @@ export function sendCheckout(trip: string, device: string): Promise<void> {
 
 /* ---- chat ---- */
 
-async function postForJson<T>(path: string, body: unknown): Promise<T> {
+async function postForJson<T>(path: string, body: unknown, method = 'POST'): Promise<T> {
   const res = await fetch(BASE + path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(body),
+    method,
+    headers: withAuth({ 'content-type': 'application/json', Accept: 'application/json' }),
+    body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!res.ok) throw await toApiError(res)
   return (await res.json()) as T
@@ -146,12 +175,59 @@ export function fetchChat(trip: string, after: number, signal?: AbortSignal): Pr
   return getJson(`/api/chat?${new URLSearchParams({ trip, after: String(after) })}`, signal)
 }
 
-/** Posts a message; rejects with ApiError 422 (`fields`) when Jev finds it or the name offensive. */
-export async function sendChatMessage(body: { trip: string; device: string; name: string; text: string }): Promise<ChatMessage> {
+/**
+ * Posts a message; rejects with ApiError 422 (`fields`) when Jev finds it or the name offensive.
+ * Signed in, the server takes name, picture and level from the account (`name` can be left out).
+ */
+export async function sendChatMessage(body: { trip: string; device: string; name?: string; text: string }): Promise<ChatMessage> {
   return (await postForJson<{ message: ChatMessage }>('/api/chat', body)).message
 }
 
 /** Has the server check a display name; resolves to the name as the server tidied it up. */
 export async function checkChatName(device: string, name: string): Promise<string> {
   return (await postForJson<{ name: string }>('/api/chat/name', { device, name })).name
+}
+
+/* ---- account (sign-in with Google) ---- */
+
+export function fetchAuthConfig(): Promise<AuthConfig> {
+  return getJson('/api/auth/config')
+}
+
+/** Trades a Google ID token for a session; `name` = a chat name chosen before, used for a new account. */
+export function signInWithGoogle(credential: string, name: string | null): Promise<SignInResult> {
+  return postForJson('/api/auth/google', { credential, name })
+}
+
+/** Ends the session on the server (signing out on this device). */
+export function endSession(): Promise<{ ok: true }> {
+  return postForJson('/api/auth/logout', {})
+}
+
+export function fetchAccount(): Promise<AccountView> {
+  return getJson('/api/me', undefined, true)
+}
+
+/** Rejects with ApiError 422 when Jev finds the name offensive. */
+export function renameAccount(name: string): Promise<AccountView> {
+  return postForJson('/api/me/name', { name })
+}
+
+export async function uploadPicture(picture: Blob): Promise<AccountView> {
+  const res = await fetch(BASE + '/api/me/picture', {
+    method: 'PUT',
+    headers: withAuth({ 'content-type': picture.type || 'image/jpeg', Accept: 'application/json' }),
+    body: picture,
+  })
+  if (!res.ok) throw await toApiError(res)
+  return (await res.json()) as AccountView
+}
+
+/** Shows the picture of the Google account, or none (an uploaded one is deleted). */
+export function choosePictureSource(source: 'google' | 'none'): Promise<AccountView> {
+  return postForJson('/api/me/picture', { source })
+}
+
+export function deleteAccount(): Promise<{ ok: true }> {
+  return postForJson('/api/me', undefined, 'DELETE')
 }

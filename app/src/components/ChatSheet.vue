@@ -14,15 +14,21 @@ import {
   type NameResult,
   type SendResult,
 } from '@/composables/useChat'
+import { account, accountLevel } from '@/composables/useAccount'
 import { checkin } from '@/composables/useCheckin'
 import { isDesktop } from '@/composables/useLayout'
 import { onBack } from '@/lib/back'
 import { formatTime } from '@/lib/clock'
+import Avatar from './Avatar.vue'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
 import MapSheet from './MapSheet.vue'
 
-/** Chat with the others checked in on the same vehicle. Asks for a display name the first time. */
+/**
+ * Chat with the others checked in on the same vehicle. Signed in, you write
+ * with the name, picture and level of your profile; otherwise it asks for a
+ * display name the first time.
+ */
 const { t } = useI18n()
 const router = useRouter()
 const expanded = ref(true)
@@ -39,7 +45,8 @@ const nameDraft = ref('')
 const nameBusy = ref(false)
 const nameError = ref<string | null>(null)
 
-const askName = computed(() => chatReady.value && (!chatName.value || editingName.value))
+const signedIn = computed(() => !!account.value)
+const askName = computed(() => chatReady.value && !signedIn.value && (!chatName.value || editingName.value))
 const remaining = computed(() => CHAT.maxText - charCount(draft.value.trim()))
 const canSend = computed(() => !sending.value && cleanText(draft.value) !== null)
 
@@ -47,6 +54,10 @@ function errorText(result: Exclude<SendResult | NameResult, 'sent' | 'ok' | 'inv
   switch (result) {
     case 'name-rejected':
       return t('chat.errors.nameRejectedLater')
+    case 'profile-name-rejected':
+      return t('chat.errors.profileNameRejected')
+    case 'no-profile-name':
+      return t('chat.errors.noProfileName')
     case 'rate-limited':
       return t('chat.errors.rateLimited')
     case 'failed':
@@ -118,12 +129,14 @@ function grouped(i: number): boolean {
 
 const NAME_COLORS = ['#2b70c9', '#ea2b2b', '#58a700', '#e08300', '#a568cc', '#1899d6', '#d6338a', '#0f9488']
 
-/** a steady colour per sender, so names are easy to tell apart */
+/** a steady colour per sender, so names are easy to tell apart (the same as behind their initial) */
 function nameColor(author: string): string {
   let h = 0
   for (const ch of author) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return NAME_COLORS[h % NAME_COLORS.length]
 }
+
+const openProfile = () => void router.push({ name: 'profile' })
 
 function nearBottom(): boolean {
   const el = list.value
@@ -232,10 +245,27 @@ onBeforeUnmount(() => {
           class="msg"
           :class="{ mine: m.author === myAuthor, grouped: grouped(i) }"
         >
-          <span v-if="m.author !== myAuthor && !grouped(i)" class="who" :style="{ color: nameColor(m.author) }">{{ m.name }}</span>
-          <span class="bubble">
-            <span class="text">{{ m.text }}</span>
-            <time class="time">{{ formatTime(m.time) }}</time>
+          <template v-if="m.author !== myAuthor">
+            <Avatar
+              v-if="!grouped(i)"
+              class="msg-avatar"
+              :picture="m.picture"
+              :name="m.name"
+              :seed="m.author"
+              :size="34"
+              :label="t('profile.pictureOf', { name: m.name })"
+            />
+            <span v-else class="msg-avatar" aria-hidden="true" />
+          </template>
+          <span class="msg-body">
+            <span v-if="m.author !== myAuthor && !grouped(i)" class="who">
+              <span class="who-name" :style="{ color: nameColor(m.author) }">{{ m.name }}</span>
+              <span v-if="m.level" class="lvl">{{ t('profile.level', { level: m.level }) }}</span>
+            </span>
+            <span class="bubble">
+              <span class="text">{{ m.text }}</span>
+              <time class="time">{{ formatTime(m.time) }}</time>
+            </span>
           </span>
         </li>
         <li v-if="!chatMessages.length" class="empty">{{ t('chat.empty') }}</li>
@@ -263,13 +293,26 @@ onBeforeUnmount(() => {
         </button>
       </form>
 
-      <p class="as">
+      <p v-if="account" class="as">
+        <Avatar :picture="account.profile.picture" :name="account.profile.name" :size="22" />
+        <i18n-t keypath="chat.writingAs" tag="span" scope="global">
+          <template #name>
+            <b>{{ account.profile.name ?? t('profile.noName') }}</b>
+          </template>
+        </i18n-t>
+        <span class="lvl">{{ t('profile.level', { level: accountLevel.level }) }}</span>
+        <button class="link" type="button" @click="openProfile">{{ t('chat.editProfile') }}</button>
+      </p>
+      <p v-else class="as">
         <i18n-t keypath="chat.writingAs" tag="span" scope="global">
           <template #name>
             <b>{{ chatName }}</b>
           </template>
         </i18n-t>
         <button class="link" type="button" @click="editName">{{ t('chat.changeName') }}</button>
+      </p>
+      <p v-if="!account" class="as">
+        <button class="link soft" type="button" @click="openProfile">{{ t('chat.signInHint') }}</button>
       </p>
     </template>
   </MapSheet>
@@ -464,9 +507,9 @@ header {
 
 .msg {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  max-width: 85%;
+  gap: 8px;
+  max-width: 88%;
   margin-top: 10px;
 }
 
@@ -476,16 +519,55 @@ header {
 
 .msg.mine {
   align-self: flex-end;
+}
+
+.msg-avatar {
+  width: 34px;
+  flex-shrink: 0;
+  /* level with the bubble, below the name */
+  margin-top: 18px;
+}
+
+.msg.grouped .msg-avatar {
+  margin-top: 0;
+}
+
+.msg-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.mine .msg-body {
   align-items: flex-end;
 }
 
 .who {
-  margin: 0 0 2px 12px;
-  font-size: 12px;
-  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   max-width: 100%;
+  margin: 0 0 2px 10px;
+}
+
+.who-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.lvl {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--yellow) 25%, transparent);
+  color: var(--yellow-dark);
+  font-size: 11px;
+  font-weight: 900;
   white-space: nowrap;
 }
 
@@ -630,5 +712,20 @@ header {
   color: var(--blue-dark);
   font-size: 12px;
   font-weight: 900;
+}
+
+.as + .as {
+  margin-top: 4px;
+}
+
+.link.soft {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-weight: 800;
+  text-decoration: underline;
 }
 </style>

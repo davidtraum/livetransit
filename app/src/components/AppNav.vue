@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { account } from '@/composables/useAccount'
+import Avatar from './Avatar.vue'
 import Icon from './Icon.vue'
 
 /** Main navigation: bottom tab bar on phones, top toolbar on tablets & desktop. */
@@ -28,6 +30,13 @@ const tabs = computed(() => [
     active: route.name === 'planner',
     to: '/verbindungen',
   },
+  {
+    id: 'profile',
+    label: t('nav.profile'),
+    icon: 'person' as const,
+    active: route.name === 'profile',
+    to: '/profil',
+  },
 ])
 
 function go(to: string, active: boolean) {
@@ -49,7 +58,14 @@ function go(to: string, active: boolean) {
         :aria-selected="t.active"
         @click="go(t.to, t.active)"
       >
-        <Icon :name="t.icon" />
+        <Avatar
+          v-if="t.id === 'profile' && account"
+          class="tab-avatar"
+          :picture="account.profile.picture"
+          :name="account.profile.name"
+          :size="22"
+        />
+        <Icon v-else :name="t.icon" />
         <span class="label">{{ t.label }}</span>
       </button>
     </div>
@@ -77,19 +93,22 @@ function go(to: string, active: boolean) {
   gap: 8px;
 }
 
+/* three tabs on a narrow phone: icon above the label */
 .tab {
   flex: 1;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 4px 0;
+  gap: 2px;
+  min-height: 48px;
+  padding: 4px 2px;
   border: 2px solid transparent;
   border-radius: var(--radius);
   background: none;
   color: var(--ink-mute);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -102,6 +121,17 @@ function go(to: string, active: boolean) {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
+}
+
+.label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-avatar {
+  box-shadow: 0 0 0 2px currentColor;
 }
 
 .tab.active {
@@ -138,6 +168,7 @@ function go(to: string, active: boolean) {
 
   .tab {
     flex: none;
+    flex-direction: row;
     min-height: 0;
     gap: 8px;
     padding: 8px 16px;

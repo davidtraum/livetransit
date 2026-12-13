@@ -14,21 +14,29 @@
   },
   // GPS check-in: one object holds the latest position of every checked-in device (memory only).
   // Chat: one object per vehicle (trip id) keeps the last messages of the people checked in on it.
+  // Accounts: one object per Google account keeps profile, picture, sessions, rides and points.
   "durable_objects": {
     "bindings": [
       { "name": "CHECKIN_HUB", "class_name": "CheckinHub" },
-      { "name": "CHAT_ROOMS", "class_name": "ChatRoom" }
+      { "name": "CHAT_ROOMS", "class_name": "ChatRoom" },
+      { "name": "ACCOUNTS", "class_name": "Account" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["CheckinHub"] },
-    { "tag": "v2", "new_sqlite_classes": ["ChatRoom"] }
+    { "tag": "v2", "new_sqlite_classes": ["ChatRoom"] },
+    { "tag": "v3", "new_sqlite_classes": ["Account"] }
   ],
   "vars": {
     // Public MOTIS instance with Europe-wide timetable + realtime data.
     "UPSTREAM_BASE": "https://api.transitous.org",
     // Transitous asks API users to identify themselves. Put a contact URL here before deploying.
-    "USER_AGENT": "livetransit/0.1 (open-source live transit map)"
+    "USER_AGENT": "livetransit/0.1 (open-source live transit map)",
+    // Sign-in with Google (profile tab): OAuth client ids from the Google Cloud Console. They are public,
+    // the app reads them from /api/auth/config. Empty = no sign-in. The web client id is also the one
+    // the Android app signs in with; the iOS app has a client id of its own.
+    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_IOS_CLIENT_ID": ""
   }
   // Secret (not in this file): TYPESAFE_API_KEY, for checking chat names and messages with Jev.
   //   npx wrangler secret put TYPESAFE_API_KEY      (locally: TYPESAFE_API_KEY=… in worker/.dev.vars)

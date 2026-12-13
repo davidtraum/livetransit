@@ -177,8 +177,10 @@ function closePicker() {
 async function pickAlight(index: number) {
   const t = trip.value
   if (!t) return
+  // the stop the vehicle is at or has last left: where the ride starts in the history
+  const board = progress.value ? firstAlightIndex(progress.value) - 1 : null
   closePicker()
-  await startCheckin(t, index)
+  await startCheckin(t, index, board)
 }
 
 watch(selectedId, () => (picking.value = false))

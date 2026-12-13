@@ -16,6 +16,9 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Stations-Kacheln wie die Karte)
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
+- **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
+  im Fahrzeug), Historie der eingecheckten Fahrten, Sprache wählen, Account löschen. Angemeldet zeigt der Chat an Bord
+  Bild, Name und Level
 
 ## Aufbau
 
@@ -54,6 +57,17 @@ berechnete Position.
 | `GET /api/chat?trip=…&after=…` | Chat eines Fahrzeugs: Nachrichten nach Nummer `after` (höchstens die letzten 100) | – |
 | `POST /api/chat` | Nachricht senden (`trip`, `device`, `name`, `text`); 422 mit `fields`, wenn Name oder Text anstößig ist | – |
 | `POST /api/chat/name` | Anzeigenamen vorab prüfen lassen | – |
+| `GET /api/auth/config` | Google-Client-IDs für die Anmeldung (`null` = nicht eingerichtet) | 5 min |
+| `POST /api/auth/google` | Google-ID-Token (`credential`) gegen eine eigene Session tauschen → `token` + Account | – |
+| `POST /api/auth/logout` | Session dieses Geräts beenden | – |
+| `GET /api/me` / `DELETE /api/me` | Eigener Account (Profil, Punkte, Fahrten) / Account mit allem löschen | – |
+| `POST /api/me/name` | Namen ändern; 422, wenn Jev ihn anstößig findet | – |
+| `PUT /api/me/picture` / `POST /api/me/picture` | Eigenes Bild hochladen (JPEG/PNG/WebP, max. 100 KB) / `{"source":"google"\|"none"}` | – |
+| `GET /api/picture/{id}?v=…` | Hochgeladenes Profilbild, wie es der Chat zeigt | 1 Jahr (Version in der URL) |
+
+Alles unter `/api/me` und `/api/auth/logout` braucht `Authorization: Bearer <token>`. Mit Token zählen auch
+`POST /api/checkin` (Punkte, Fahrt) und `POST /api/checkin/end` (Fahrt endet) für den Account, und `POST /api/chat`
+nimmt Name, Bild und Level aus dem Account.
 
 **Wie das Caching funktioniert:** Fahrzeuge werden pro Slippy-Map-Kachel und 60-Sekunden-Zeitfenster abgefragt. Alle
 Clients, die im selben Fenster dieselbe Gegend ansehen, bekommen dieselbe Antwort. Zwei Stufen: In-Memory pro Isolate
@@ -76,6 +90,7 @@ Wer in ein Fahrzeug eingecheckt ist, kann mit den anderen Eingecheckten chatten:
 
 - **Name:** Beim ersten Öffnen fragt die App nach einem Anzeigenamen (2–24 Zeichen). Der Server prüft ihn, die App
   speichert ihn mit Capacitor Preferences (im Browser landet das im localStorage). „Name ändern“ fragt neu.
+  Angemeldet schreibt man mit Name, Bild und Level aus dem Profil; die setzt der Server, nicht die App.
 - **Moderation:** Jeder Name und jede Nachricht geht vor dem Speichern an **Jev**, das Entscheidungsmodell von
   [TypeSafe](https://typesafe.ai) (`@typesafe-ai/sdk`, Modell `jev-latest`). Gefragt wird per Ja/Nein-Frage, ob der
   Text anstößig ist (Beleidigung, Hetze, Sexuelles, Gewalt, Extremismus, derbe Ausdrücke). Ab einer Wahrscheinlichkeit
@@ -94,10 +109,54 @@ Den TypeSafe-API-Key einmal als Secret beim Worker hinterlegen (lokal: `TYPESAFE
 cd worker && npx wrangler secret put TYPESAFE_API_KEY
 ```
 
+### Profil & Anmeldung mit Google
+
+Der dritte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
+
+- **Anmelden:** Im Browser zeichnet Google Identity Services den „Weiter mit Google“-Button, in den Apps übernimmt das
+  native Google-SDK ([`@capgo/capacitor-social-login`](https://github.com/Cap-go/capacitor-social-login), Google lässt
+  seine Anmeldeseite nicht in einer Webview zu). Beides liefert ein ID-Token, der Worker prüft Signatur (Googles
+  öffentliche Schlüssel), Aussteller, Client-ID und Ablauf (`worker/src/google.ts`) und gibt ein eigenes Session-Token
+  zurück: `<Account-ID>.<Geheimnis>`. Gespeichert wird nur der SHA-256 des Geheimnisses, höchstens 10 Geräte pro
+  Account, nach 180 Tagen ohne Nutzung verfällt eine Session.
+- **Speicher:** Ein Durable Object (`Account`) pro Google-Konto hält Profil, Bild, Sessions, Fahrten und Punkte. Seine
+  ID ist die öffentliche Account-ID (in Bild-URLs), aus ihr lässt sich das Google-Konto nicht ablesen.
+- **Name & Bild:** Der Name startet mit einem vorher gewählten Chat-Namen, sonst dem Google-Vornamen, und wird bei
+  jeder Änderung von Jev geprüft. Das Bild ist das Google-Profilbild, ein eigenes (die App schneidet es quadratisch
+  auf 256 px zu und lädt es als JPEG hoch) oder keins.
+- **Level:** 1 Punkt pro Minute im Fahrzeug. Level 2 braucht 30 Punkte, jedes weitere Level 30 mehr als das davor
+  (Level 3: 90, Level 4: 180, Level 5: 300 …, `shared/account.ts`).
+- **Wie gezählt wird:** Angemeldet schickt die App mit jeder Check-in-Position ihr Token mit (dazu Linie, Ziel, Ein-
+  und Ausstieg; der Account bekommt nie die Position). Gezählt wird die Zeit zwischen zwei angenommenen Meldungen vom
+  selben Fahrzeug, also nur, solange die App GPS teilt (Status „Du teilst deine Position“). Lag die App im
+  Hintergrund und meldet sich innerhalb von 30 Minuten wieder vom selben Fahrzeug, zählt die Lücke mit. Auschecken
+  beendet die Fahrt, sonst endet sie 30 Minuten nach der letzten Meldung.
+- **Historie:** Die letzten 200 Fahrten mit Linie, Ein- und Ausstieg, Zeit und Punkten (die Punkte bleiben auch, wenn
+  alte Fahrten herausfallen).
+- **Account löschen:** löscht Profil, Bild, Sessions und Fahrten sofort; schon gesendete Chat-Nachrichten behalten Name
+  und Level, bis der Chat nach einem Tag ohne Nachricht verschwindet.
+- **Grenzen:** Hochgeladene Bilder prüft niemand (Jev prüft nur Text). Ob jemand wirklich an Bord ist, kann der
+  Server wie beim Chat nicht prüfen.
+
+**Einrichten (einmalig):**
+
+1. In der [Google Cloud Console](https://console.cloud.google.com/apis/credentials) einen OAuth-Client vom Typ
+   **Webanwendung** anlegen. Unter „Autorisierte JavaScript-Quellen“ die Adresse der App eintragen
+   (`https://livetransit.<account>.workers.dev`, für die Entwicklung `http://localhost:5173`).
+2. Dessen Client-ID in `worker/wrangler.jsonc` bei `GOOGLE_CLIENT_ID` eintragen und deployen. Leer = keine Anmeldung,
+   das Profil sagt dann „noch nicht eingerichtet“.
+3. **Android:** einen OAuth-Client vom Typ Android anlegen (Paketname `app.livetransit`, SHA-1 des Signaturschlüssels,
+   bei Play App Signing auch der von Google). Die App meldet sich mit der Web-Client-ID an, es gibt nichts weiter
+   einzutragen.
+4. **iOS:** einen OAuth-Client vom Typ iOS anlegen (Bundle-ID `app.livetransit`), seine Client-ID bei
+   `GOOGLE_IOS_CLIENT_ID` eintragen und in `app/ios/App/App/Info.plist` unter `CFBundleURLTypes` das umgedrehte
+   Client-ID-Schema (`com.googleusercontent.apps.…`) als URL-Schema ergänzen.
+
 ### Sprachen (i18n)
 
 Die App spricht Deutsch, Englisch, Polnisch und Italienisch ([vue-i18n](https://vue-i18n.intlify.dev)). Die Sprache folgt
 automatisch der Browser- bzw. Gerätesprache (`navigator.languages`, erste passende gewinnt); alle anderen Sprachen bekommen Englisch.
+Im Profil lässt sie sich fest einstellen (wirkt sofort, auch ohne Anmeldung, gespeichert auf dem Gerät).
 
 - Texte: `app/src/i18n/de.ts` (Quelle), `en.ts`, `pl.ts` und `it.ts` (gleiche Schlüssel, per Typ und Test erzwungen)
 - Polnisch hat eine Pluralform mehr (`app/src/i18n/plural.ts`): „1 przesiadka | 2 przesiadki | 5 przesiadek“ statt

@@ -1,10 +1,15 @@
 import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_WINDOW_SECONDS, tileBounds } from '../../shared/tiles'
 import type { StopEventKind, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
+import { ACCOUNT } from '../../shared/account'
+import type { AccountView, AuthConfig, SignInResult } from '../../shared/types'
+import { parseRideInfo, parseToken, pictureType } from './account'
+import type { AccountResult } from './accountObject'
 import { authorTag, parseAfter, parseChatPost, parseNameCheck, RateLimiter } from './chat'
 import type { PostResult } from './chatRoom'
 import { parseEnd, parseReport } from './checkins'
 import { searchOrigin, toPlaceMatches } from './geocode'
+import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan } from './plan'
 import { buildTripDetails } from './trip'
@@ -12,13 +17,14 @@ import { jevAsk, moderate } from './moderation'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
 import { loadTile } from './vehicles'
 
+export { Account } from './accountObject'
 export { ChatRoom } from './chatRoom'
 export { CheckinHub } from './checkinHub'
 
 const CORS: Record<string, string> = {
   'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, POST, OPTIONS',
-  'access-control-allow-headers': 'content-type',
+  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'access-control-allow-headers': 'content-type, authorization',
   'access-control-max-age': '86400',
   'access-control-expose-headers': 'retry-after, x-cache',
 }
@@ -203,19 +209,28 @@ async function readJson(req: Request, maxChars = MAX_BODY_CHARS): Promise<unknow
   }
 }
 
-/** POST /api/checkin: latest position of a checked-in device. */
-async function handleCheckin(req: Request, env: Env): Promise<Response> {
-  const report = parseReport(await readJson(req))
+/**
+ * POST /api/checkin: latest position of a checked-in device. Signed in, the
+ * time on board also counts for the account (the account never sees the position).
+ */
+async function handleCheckin(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const body = await readJson(req)
+  const report = parseReport(body)
   if (!report) return error(400, 'invalid report')
   const accepted = await hub(env).report(report)
+  const session = accepted ? sessionOf(req, env) : null
+  const ride = parseRideInfo(body)
+  if (session && ride) ctx.waitUntil(session.account.ride(session.secret, ride).catch((e: unknown) => console.error(e)))
   return json(JSON.stringify({ ok: true, accepted }))
 }
 
-/** POST /api/checkin/end: check-out, the position disappears at once. */
-async function handleCheckinEnd(req: Request, env: Env): Promise<Response> {
+/** POST /api/checkin/end: check-out, the position disappears at once (and the ride of a signed-in device is over). */
+async function handleCheckinEnd(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const body = parseEnd(await readJson(req))
   if (!body) return error(400, 'invalid request')
   await hub(env).end(body.device, body.trip)
+  const session = sessionOf(req, env)
+  if (session) ctx.waitUntil(session.account.endRide(session.secret, body.trip).catch((e: unknown) => console.error(e)))
   return json(JSON.stringify({ ok: true }))
 }
 
@@ -255,12 +270,26 @@ async function handleChatFeed(url: URL, env: Env): Promise<Response> {
   return json(JSON.stringify(await chatRoom(env, trip).feed(trip, after)))
 }
 
-/** POST /api/chat: posts a message, unless Jev finds it or the name offensive. */
+/**
+ * POST /api/chat: posts a message, unless Jev finds it or the name offensive.
+ * Signed in, name, picture and level come from the account, not from the request.
+ */
 async function handleChatPost(req: Request, env: Env): Promise<Response> {
   const post = parseChatPost(await readJson(req, MAX_CHAT_BODY_CHARS))
   if (!post) return error(400, 'invalid message')
+  const session = sessionOf(req, env)
+  let sender: { name: string; picture?: string | null; level?: number }
+  if (session) {
+    const identity = await session.account.chatIdentity(session.secret)
+    if (!identity) return error(401, 'unauthorized')
+    if (!identity.name) return error(409, 'no name')
+    sender = { name: identity.name, picture: identity.picture, level: identity.level }
+  } else {
+    if (!post.name) return error(400, 'invalid message')
+    sender = { name: post.name }
+  }
   const author = await authorTag(post.trip, post.device)
-  const result: PostResult = await chatRoom(env, post.trip).post({ trip: post.trip, author, name: post.name, text: post.text })
+  const result: PostResult = await chatRoom(env, post.trip).post({ trip: post.trip, author, text: post.text, ...sender })
   if (result.ok) return json(JSON.stringify({ ok: true, message: result.message }))
   if (result.reason === 'rejected') return json(JSON.stringify({ error: 'rejected', fields: result.fields }), { status: 422 })
   return retryLater(429, 'too many messages', result.retryAfter)
@@ -277,24 +306,159 @@ async function handleChatName(req: Request, env: Env): Promise<Response> {
   return json(JSON.stringify({ ok: true, name: body.name }))
 }
 
+/* ---- accounts: sign-in with Google, profile, level and rides ---- */
+
+const accountById = (env: Env, id: string) => {
+  try {
+    return env.ACCOUNTS.get(env.ACCOUNTS.idFromString(id))
+  } catch {
+    return null // not an id of ours
+  }
+}
+
+/** The account and session secret of the request's bearer token; null without one. */
+function sessionOf(req: Request, env: Env) {
+  const token = parseToken(req.headers.get('authorization'))
+  const account = token ? accountById(env, token.id) : null
+  return token && account ? { account, secret: token.secret } : null
+}
+
+/** sign-in attempts per address: each one checks a signature */
+const signIns = new RateLimiter(0, 20, 60)
+
+/** GET /api/auth/config: the Google client ids the app signs in with (they are public). */
+function handleAuthConfig(env: Env): Response {
+  const config: AuthConfig = {
+    googleClientId: env.GOOGLE_CLIENT_ID?.trim() || null,
+    googleIosClientId: env.GOOGLE_IOS_CLIENT_ID?.trim() || null,
+  }
+  return json(JSON.stringify(config), { maxAge: 300 })
+}
+
+/** POST /api/auth/google: trades a Google ID token for a session of our own. */
+async function handleGoogleSignIn(req: Request, env: Env): Promise<Response> {
+  const audiences = googleAudiences(env)
+  if (!audiences.length) return error(503, 'sign-in is not configured')
+  const body = (await readJson(req, 8192)) as { credential?: unknown; name?: unknown } | null
+  if (!body || typeof body.credential !== 'string') return error(400, 'missing credential')
+  const wait = signIns.take(req.headers.get('cf-connecting-ip') ?? 'unknown', Date.now() / 1000)
+  if (wait > 0) return retryLater(429, 'too many attempts', wait)
+  let google
+  try {
+    google = await verifyGoogleIdToken(body.credential, audiences)
+  } catch (e) {
+    if (e instanceof GoogleTokenError) return error(401, 'invalid credential')
+    throw e
+  }
+  const id = env.ACCOUNTS.idFromName(`google:${google.sub}`)
+  const nameHint = typeof body.name === 'string' ? body.name : null
+  const { secret, account } = await env.ACCOUNTS.get(id).signIn(google, nameHint)
+  const result: SignInResult = { token: `${id.toString()}.${secret}`, account }
+  return json(JSON.stringify(result))
+}
+
+function accountResponse(result: AccountResult): Response {
+  if (result.ok) return json(JSON.stringify(result.account))
+  switch (result.reason) {
+    case 'unauthorized':
+      return error(401, 'unauthorized')
+    case 'invalid':
+      return error(400, 'invalid')
+    case 'rejected':
+      return json(JSON.stringify({ error: 'rejected', fields: ['name'] }), { status: 422 })
+    case 'rate-limited':
+      return retryLater(429, 'too many changes', result.retryAfter)
+  }
+}
+
+/** Reads an uploaded picture without taking more than the limit. */
+async function readPicture(req: Request): Promise<Uint8Array | null> {
+  const declared = Number(req.headers.get('content-length') ?? 0)
+  if (declared > ACCOUNT.maxPictureBytes) return null
+  const bytes = new Uint8Array(await req.arrayBuffer())
+  return bytes.length > 0 && bytes.length <= ACCOUNT.maxPictureBytes ? bytes : null
+}
+
+/** /api/me and below: the own account. */
+async function handleMe(req: Request, path: string, env: Env): Promise<Response> {
+  const session = sessionOf(req, env)
+  if (!session) return error(401, 'unauthorized')
+  const { account, secret } = session
+  const method = req.method
+
+  if (path === '/api/me' && method === 'GET') {
+    const view: AccountView | null = await account.me(secret)
+    return view ? json(JSON.stringify(view)) : error(401, 'unauthorized')
+  }
+  if (path === '/api/me' && method === 'DELETE') {
+    return (await account.deleteAccount(secret)) ? json(JSON.stringify({ ok: true })) : error(401, 'unauthorized')
+  }
+  if (path === '/api/me/name' && method === 'POST') {
+    const body = (await readJson(req)) as { name?: unknown } | null
+    if (!body || typeof body.name !== 'string') return error(400, 'invalid')
+    return accountResponse(await account.rename(secret, body.name))
+  }
+  if (path === '/api/me/picture' && method === 'PUT') {
+    const bytes = await readPicture(req)
+    if (!bytes) return error(413, 'picture too large')
+    const type = pictureType(bytes)
+    if (!type) return error(400, 'not a picture')
+    return accountResponse(await account.setPicture(secret, bytes, type))
+  }
+  if (path === '/api/me/picture' && method === 'POST') {
+    const body = (await readJson(req)) as { source?: unknown } | null
+    const source = body?.source
+    if (source !== 'google' && source !== 'none') return error(400, 'invalid source')
+    return accountResponse(await account.usePicture(secret, source))
+  }
+  if (path === '/api/auth/logout' && method === 'POST') {
+    await account.signOut(secret)
+    return json(JSON.stringify({ ok: true }))
+  }
+  return error(405, 'method not allowed')
+}
+
+/** GET /api/picture/{account id}?v=…: an uploaded profile picture, as shown in the chat. */
+async function handlePicture(id: string, url: URL, env: Env): Promise<Response> {
+  const account = accountById(env, id)
+  const picture = account ? await account.picture() : null
+  if (!picture) return error(404, 'no picture')
+  // the version in the URL changes with every upload
+  const current = url.searchParams.get('v') === String(picture.version)
+  return new Response(picture.bytes, {
+    headers: {
+      ...CORS,
+      'content-type': picture.type,
+      'cache-control': current ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+      'x-content-type-options': 'nosniff',
+    },
+  })
+}
+
+const isAccountPath = (path: string) => path === '/api/me' || path.startsWith('/api/me/') || path === '/api/auth/logout'
+
 export default {
   async fetch(req, env, ctx): Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
 
     const url = new URL(req.url)
     const path = url.pathname
-    if (req.method === 'POST') {
+    if (req.method !== 'GET' || isAccountPath(path)) {
       try {
-        if (path === '/api/checkin') return await handleCheckin(req, env)
-        if (path === '/api/checkin/end') return await handleCheckinEnd(req, env)
-        if (path === '/api/chat') return await handleChatPost(req, env)
-        if (path === '/api/chat/name') return await handleChatName(req, env)
+        if (isAccountPath(path)) return await handleMe(req, path, env)
+        if (req.method === 'POST') {
+          if (path === '/api/checkin') return await handleCheckin(req, env, ctx)
+          if (path === '/api/checkin/end') return await handleCheckinEnd(req, env, ctx)
+          if (path === '/api/chat') return await handleChatPost(req, env)
+          if (path === '/api/chat/name') return await handleChatName(req, env)
+          if (path === '/api/auth/google') return await handleGoogleSignIn(req, env)
+        }
       } catch (e) {
         console.error(e)
         return error(500, 'internal error')
       }
+      return error(405, 'method not allowed')
     }
-    if (req.method !== 'GET') return error(405, 'method not allowed')
 
     try {
       // `time` lets clients correct a wrong device clock
@@ -313,6 +477,9 @@ export default {
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
       if (path === '/api/gps') return await handleGps(env, ctx)
       if (path === '/api/chat') return await handleChatFeed(url, env)
+      if (path === '/api/auth/config') return handleAuthConfig(env)
+      const picture = path.match(/^\/api\/picture\/([0-9a-f]{64})$/)
+      if (picture) return await handlePicture(picture[1], url, env)
 
       if (path.startsWith('/api/')) return error(404, 'not found')
       // anything else is the web app

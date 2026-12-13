@@ -53,8 +53,13 @@ export class ChatLog {
     this.messages = saved?.messages?.slice(-CHAT.keep) ?? []
   }
 
-  add(author: string, name: string, text: string, now: number): ChatMessage {
+  /** `sender` adds picture and level of a signed-in sender. */
+  add(author: string, name: string, text: string, now: number, sender: { picture?: string | null; level?: number } = {}): ChatMessage {
     const message: ChatMessage = { seq: ++this.seq, author, name, text, time: Math.round(now) }
+    if (sender.level !== undefined) {
+      message.picture = sender.picture ?? null
+      message.level = sender.level
+    }
     this.messages.push(message)
     if (this.messages.length > CHAT.keep) this.messages.splice(0, this.messages.length - CHAT.keep)
     return message
@@ -88,7 +93,8 @@ const validDevice = (v: unknown): v is string => typeof v === 'string' && DEVICE
 export interface ChatPost {
   trip: string
   device: string
-  name: string
+  /** null when the request has none: a signed-in sender writes under the name of their account */
+  name: string | null
   text: string
 }
 
@@ -96,9 +102,10 @@ export interface ChatPost {
 export function parseChatPost(body: unknown): ChatPost | null {
   if (!body || typeof body !== 'object') return null
   const b = body as Record<string, unknown>
-  const name = cleanName(b.name)
+  const name = b.name === undefined || b.name === null ? null : cleanName(b.name)
   const text = cleanText(b.text)
-  if (!validTrip(b.trip) || !validDevice(b.device) || !name || !text) return null
+  if (!validTrip(b.trip) || !validDevice(b.device) || !text) return null
+  if (name === null && b.name !== undefined && b.name !== null) return null
   return { trip: b.trip, device: b.device, name, text }
 }
 

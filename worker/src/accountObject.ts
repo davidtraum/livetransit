@@ -1,0 +1,94 @@
+import { DurableObject } from 'cloudflare:workers'
+import { cleanName } from '../../shared/chat'
+import type { AccountView } from '../../shared/types'
+import { AccountStore, type ChatIdentity, type PictureType, type RideInfo, type StoredPicture } from './account'
+import { RateLimiter } from './chat'
+import type { GoogleIdentity } from './google'
+import { jevAsk, moderate } from './moderation'
+
+export type AccountResult =
+  | { ok: true; account: AccountView }
+  | { ok: false; reason: 'unauthorized' | 'invalid' | 'rejected' }
+  | { ok: false; reason: 'rate-limited'; retryAfter: number }
+
+const UNAUTHORIZED = { ok: false, reason: 'unauthorized' } as const
+const now = () => Date.now() / 1000
+
+/**
+ * One account (one object per Google account, named after its subject id).
+ * Its id is the public id of the account: in session tokens and picture URLs.
+ * Every method but `signIn` and `picture` needs the secret of a session.
+ */
+export class Account extends DurableObject<Env> {
+  private store = new AccountStore(this.ctx.storage, this.ctx.id.toString())
+  /** name changes and picture uploads: each name costs a check with Jev */
+  private limiter = new RateLimiter(1, 10, 60)
+
+  signIn(google: GoogleIdentity, nameHint: string | null): Promise<{ secret: string; account: AccountView }> {
+    return this.store.signIn(google, nameHint, now())
+  }
+
+  async me(secret: string): Promise<AccountView | null> {
+    return (await this.store.authenticate(secret, now())) ? this.store.view(now()) : null
+  }
+
+  /** Changes the display name, unless Jev finds it offensive. */
+  async rename(secret: string, raw: string): Promise<AccountResult> {
+    if (!(await this.store.authenticate(secret, now()))) return UNAUTHORIZED
+    const name = cleanName(raw)
+    if (!name) return { ok: false, reason: 'invalid' }
+    const retryAfter = this.limiter.take('change', now())
+    if (retryAfter > 0) return { ok: false, reason: 'rate-limited', retryAfter }
+    const rejected = await moderate(jevAsk(this.env.TYPESAFE_API_KEY), { name })
+    if (rejected.length) return { ok: false, reason: 'rejected' }
+    await this.store.setName(name)
+    return { ok: true, account: this.store.view(now()) }
+  }
+
+  async setPicture(secret: string, bytes: Uint8Array, type: PictureType): Promise<AccountResult> {
+    if (!(await this.store.authenticate(secret, now()))) return UNAUTHORIZED
+    const retryAfter = this.limiter.take('change', now())
+    if (retryAfter > 0) return { ok: false, reason: 'rate-limited', retryAfter }
+    await this.store.setPicture(bytes, type)
+    return { ok: true, account: this.store.view(now()) }
+  }
+
+  async usePicture(secret: string, source: 'google' | 'none'): Promise<AccountResult> {
+    if (!(await this.store.authenticate(secret, now()))) return UNAUTHORIZED
+    if (!(await this.store.usePicture(source))) return { ok: false, reason: 'invalid' }
+    return { ok: true, account: this.store.view(now()) }
+  }
+
+  /** The uploaded picture, for everybody who sees the person in a chat. */
+  picture(): Promise<StoredPicture | null> {
+    return this.store.picture()
+  }
+
+  /** An accepted check-in report while signed in: time on board, for the points and the history. */
+  async ride(secret: string, info: RideInfo): Promise<void> {
+    // the time the report came in, not the time it is through the checks
+    const t = now()
+    if (await this.store.authenticate(secret, t)) await this.store.recordRide(info, t)
+  }
+
+  async endRide(secret: string, trip: string): Promise<void> {
+    const t = now()
+    if (await this.store.authenticate(secret, t)) await this.store.endRide(trip, t)
+  }
+
+  /** How the person shows up in the chat; null for an unknown session. */
+  async chatIdentity(secret: string): Promise<ChatIdentity | null> {
+    return (await this.store.authenticate(secret, now())) ? this.store.identity() : null
+  }
+
+  async signOut(secret: string): Promise<void> {
+    await this.store.signOut(secret)
+  }
+
+  /** Deletes the account with everything in it. */
+  async deleteAccount(secret: string): Promise<boolean> {
+    if (!(await this.store.authenticate(secret, now()))) return false
+    await this.store.deleteAll()
+    return true
+  }
+}

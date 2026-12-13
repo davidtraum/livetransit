@@ -22,7 +22,7 @@ export function serverNow(): number {
 
 export function formatTime(epochSeconds: number | null | undefined): string {
   if (epochSeconds == null) return '–'
-  return new Date(epochSeconds * 1000).toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return new Date(epochSeconds * 1000).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
 
 export function delayMinutes(actual: number | null, scheduled: number | null): number | null {
@@ -52,7 +52,7 @@ export function formatDay(epochSeconds: number, now = serverNow()): string {
   const yesterday = new Date(today)
   yesterday.setDate(today.getDate() - 1)
   if (dayKey(d) === dayKey(yesterday)) return t('time.yesterday')
-  return d.toLocaleDateString(intlLocale, { weekday: 'long', day: 'numeric', month: 'long' })
+  return d.toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
 export function sameDay(a: number, b: number): boolean {

@@ -23,6 +23,11 @@ defineProps<{
     | 'chat'
     | 'send'
     | 'nearby'
+    | 'camera'
+    | 'edit'
+    | 'logout'
+    | 'check'
+    | 'image'
 }>()
 </script>
 
@@ -109,6 +114,26 @@ defineProps<{
       <rect x="9" y="7" width="6" height="7" rx="1.8" />
       <path d="M10.2 17.5 11 14M13.8 17.5 13 14" />
       <path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
+    </template>
+    <template v-else-if="name === 'camera'">
+      <path d="M4 8.5a2 2 0 0 1 2-2h2.2L9.8 4h4.4l1.6 2.5H18a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </template>
+    <template v-else-if="name === 'edit'">
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </template>
+    <template v-else-if="name === 'logout'">
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" />
+      <path d="M14.5 16.5 19 12l-4.5-4.5M19 12H9.5" />
+    </template>
+    <template v-else-if="name === 'check'">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </template>
+    <template v-else-if="name === 'image'">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+      <circle cx="9" cy="10" r="1.8" />
+      <path d="m20.5 16-5-5-8.5 8.5" />
     </template>
   </svg>
 </template>

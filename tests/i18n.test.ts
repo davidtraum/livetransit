@@ -123,6 +123,8 @@ describe('Polish in vue-i18n', () => {
     expect(t('journey.transfers', 3)).toBe('3 przesiadki')
     expect(t('trip.position.gpsHint', 1)).toBe('Pozycja GPS od jednej zameldowanej osoby na pokładzie')
     expect(t('trip.position.gpsHint', 3)).toBe('Pozycja GPS od 3 zameldowanych osób na pokładzie')
+    expect([1, 2, 5, 22, 112].map((n) => t('profile.points', n))).toEqual(['1 punkt', '2 punkty', '5 punktów', '22 punkty', '112 punktów'])
+    expect(t('profile.toNextLevel', { n: 3, level: 4 }, 3)).toBe('Jeszcze 3 punkty do poziomu 4')
   })
 
   it('fills in values', () => {
@@ -144,6 +146,8 @@ describe('Italian in vue-i18n', () => {
     expect([0, 1, 3].map((n) => t('journey.transfers', n))).toEqual(['Diretto', '1 cambio', '3 cambi'])
     expect(t('trip.position.gpsHint', 1)).toBe('Posizione GPS da una persona a bordo con check-in')
     expect(t('trip.position.gpsHint', 4)).toBe('Posizione GPS da 4 persone a bordo con check-in')
+    expect([1, 2].map((n) => t('profile.ridePoints', n))).toEqual(['+1 punto', '+2 punti'])
+    expect(t('profile.toNextLevel', { n: 1, level: 2 }, 1)).toBe('Manca 1 punto al livello 2')
   })
 
   it('fills in values and keeps apostrophes', () => {

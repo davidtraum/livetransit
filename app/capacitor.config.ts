@@ -7,6 +7,11 @@ const config: CapacitorConfig = {
   backgroundColor: '#ffffff',
   plugins: {
     StatusBar: { overlaysWebView: true, style: 'LIGHT' },
+    // sign-in with Google in the profile tab; the other providers' SDKs stay out of the apps
+    SocialLogin: {
+      providers: { google: true, facebook: false, apple: false, twitter: false },
+      logLevel: 1,
+    },
   },
 }
 

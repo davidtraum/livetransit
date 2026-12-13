@@ -35,7 +35,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** Checks name and message with Jev and posts the message unless Jev finds one of them offensive. */
-  async post(p: { trip: string; author: string; name: string; text: string }): Promise<PostResult> {
+  async post(p: { trip: string; author: string; name: string; text: string; picture?: string | null; level?: number }): Promise<PostResult> {
     const retryAfter = this.limiter.take(p.author, Date.now() / 1000)
     if (retryAfter > 0) return { ok: false, reason: 'rate-limited', retryAfter }
 
@@ -43,7 +43,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (rejected.length) return { ok: false, reason: 'rejected', fields: rejected }
 
     const log = await this.chat()
-    const message = log.add(p.author, p.name, p.text, Date.now() / 1000)
+    const message = log.add(p.author, p.name, p.text, Date.now() / 1000, { picture: p.picture, level: p.level })
     await this.ctx.storage.put(KEY, log.toJSON())
     await this.ctx.storage.setAlarm(Date.now() + CHAT.idleSeconds * 1000)
     return { ok: true, message }

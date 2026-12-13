@@ -12,12 +12,14 @@ import MyTripBadge from './components/MyTripBadge.vue'
 import NearbyVehicles from './components/NearbyVehicles.vue'
 import SearchBar from './components/SearchBar.vue'
 import Toast from './components/Toast.vue'
+import { loadAccount } from './composables/useAccount'
 import { loadChat } from './composables/useChat'
 import { checkin, resumeCheckin } from './composables/useCheckin'
 import { startGpsFeed } from './composables/useGps'
 import { selectedStopId } from './composables/useStation'
 import { selectedId } from './composables/useTrip'
 import { fetchServerTime } from './lib/api'
+import { restoreLanguage } from './i18n'
 import { handleBack } from './lib/back'
 import { syncClock } from './lib/clock'
 
@@ -46,6 +48,8 @@ onMounted(async () => {
   resync()
   stopGpsFeed = startGpsFeed()
   void loadChat()
+  void loadAccount()
+  void restoreLanguage()
   resumeCheckin()
   document.addEventListener('visibilitychange', onVisibility)
   if (!Capacitor.isNativePlatform()) return
@@ -132,7 +136,8 @@ onBeforeUnmount(() => {
   top: calc(var(--safe-top) + 80px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 40;
+  /* above the full-page tabs (connections, profile), below the nav */
+  z-index: 48;
   pointer-events: none;
 }
 

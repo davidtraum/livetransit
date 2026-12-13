@@ -7,6 +7,7 @@ import { fetchTrip, sendCheckin, sendCheckout } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { deviceId } from '@/lib/device'
 import { LocationDenied, watchLocation, type Fix, type LocationWatch } from '@/lib/location'
+import { refreshAccount, signedIn } from './useAccount'
 import { userPosition } from './useGeolocation'
 import { setOwnFix } from './useGps'
 import { toast } from './useToast'
@@ -26,6 +27,8 @@ export interface ActiveCheckin {
   headsign: string | null
   alightIndex: number
   alightName: string
+  /** stop the vehicle was at (or had last left) at check-in, for the ride history */
+  boardName?: string | null
   startedAt: number
   /** ends on its own at this time (server clock) */
   deadline: number
@@ -74,8 +77,8 @@ export function isCheckedIn(tripId: string): boolean {
   return checkin.value?.tripId === tripId
 }
 
-/** Starts sharing the position on `details` until `alightIndex`. Replaces any running check-in. */
-export async function startCheckin(details: TripDetails, alightIndex: number): Promise<void> {
+/** Starts sharing the position on `details` from `boardIndex` until `alightIndex`. Replaces any running check-in. */
+export async function startCheckin(details: TripDetails, alightIndex: number, boardIndex: number | null = null): Promise<void> {
   const alight = details.stops[alightIndex]
   if (!alight) return
   if (checkin.value) await endCheckin('replaced')
@@ -88,6 +91,7 @@ export async function startCheckin(details: TripDetails, alightIndex: number): P
     headsign: details.headsign,
     alightIndex,
     alightName: alight.name,
+    boardName: boardIndex === null ? null : (details.stops[boardIndex]?.name ?? null),
     startedAt: now,
     deadline: checkinDeadline(details, alightIndex, now),
   }
@@ -115,6 +119,8 @@ export async function endCheckin(reason: CheckinEndReason = 'user'): Promise<voi
   }
   const text = message[reason]
   if (text) toast(text, 4500)
+  // the ride and its points show up in the profile
+  setTimeout(() => void refreshAccount(), 1500)
 }
 
 /** Picks up a check-in that was running before the app reloaded. */
@@ -238,6 +244,8 @@ async function report(c: ActiveCheckin, fix: Fix) {
       lon: fix.lon,
       acc: fix.accuracy,
       age: Math.round(age * 10) / 10,
+      // the ride history of a signed-in account; anonymous reports carry only what the map needs
+      ...(signedIn.value ? { headsign: c.headsign, from: c.boardName ?? null, to: c.alightName } : {}),
     })
   } catch {
     // offline for a moment (tunnel): the next fix tries again

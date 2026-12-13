@@ -281,6 +281,10 @@ export interface ChatMessage {
   text: string
   /** epoch seconds (server clock) */
   time: number
+  /** profile picture of a signed-in sender: an https URL or a path below /api/ */
+  picture?: string | null
+  /** level of a signed-in sender; missing for anonymous ones */
+  level?: number
 }
 
 /** GET /api/chat */
@@ -294,3 +298,64 @@ export interface ChatFeed {
 
 /** Why the server turned a name or message down. */
 export type ChatField = 'name' | 'text'
+
+/* ---- accounts (sign-in with Google) ---- */
+
+/** Where the profile picture comes from. */
+export type PictureSource = 'google' | 'upload' | 'none'
+
+/** The own profile, as only the signed-in person sees it. */
+export interface AccountProfile {
+  /** display name in the chat; null until one is set */
+  name: string | null
+  /** an https URL or a path below /api/; null = no picture */
+  picture: string | null
+  pictureSource: PictureSource
+  /** the Google account has a picture that can be used */
+  hasGooglePicture: boolean
+  /** of the Google account, only shown to the person themselves */
+  email: string | null
+}
+
+/** One ride checked in on a vehicle while signed in. */
+export interface RideRecord {
+  id: string
+  trip: string
+  line: string
+  mode: ModeGroup
+  color: string | null
+  headsign: string | null
+  /** where the check-in started and the alighting stop picked for it */
+  from: string | null
+  to: string | null
+  startedAt: number
+  /** last report from on board */
+  endedAt: number
+  /** seconds on board that count */
+  seconds: number
+  /** points this ride brought */
+  points: number
+  /** still going on */
+  active: boolean
+}
+
+/** GET /api/me */
+export interface AccountView {
+  profile: AccountProfile
+  points: number
+  /** newest first */
+  rides: RideRecord[]
+  createdAt: number
+}
+
+/** POST /api/auth/google */
+export interface SignInResult {
+  token: string
+  account: AccountView
+}
+
+/** GET /api/auth/config: what the app needs to offer sign-in; null = not set up. */
+export interface AuthConfig {
+  googleClientId: string | null
+  googleIosClientId: string | null
+}
