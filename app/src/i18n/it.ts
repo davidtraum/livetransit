@@ -297,7 +297,7 @@ const it: Messages = {
     now: 'Ora',
     search: 'Cerca collegamenti',
     retry: 'Riprova',
-    asOf: 'Aggiornato alle {time}',
+    refresh: 'Aggiorna',
     empty: 'Nessun collegamento trovato. Prova un altro orario o un’altra fermata.',
     recentSearches: 'Ricerche recenti',
     removeSearch: 'Rimuovi la ricerca da {from} a {to}',

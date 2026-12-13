@@ -14,6 +14,7 @@ import {
   canPageEarlier,
   canPageLater,
   forgetSearch,
+  formMatchesResult,
   fromPlace,
   journeys,
   page,
@@ -38,7 +39,7 @@ import {
   type PlannerVia,
 } from '@/composables/usePlanner'
 import { following } from '@/composables/useTrip'
-import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
+import { formatDay, formatDuration, sameDay, serverNow } from '@/lib/clock'
 
 /** Second tab: connection search from A to B, like a railway app. */
 const { t } = useI18n()
@@ -195,8 +196,8 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
 
         <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
           <Icon v-if="searching" name="spinner" />
-          <Icon v-else name="search" />
-          {{ t('planner.search') }}
+          <Icon v-else :name="formMatchesResult ? 'history' : 'search'" />
+          {{ formMatchesResult ? t('planner.refresh') : t('planner.search') }}
         </button>
       </form>
 
@@ -218,10 +219,6 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
                 {{ t('planner.via.list', { places: viaNames(resultPlaces.via) }) }}
               </span>
             </span>
-            <button type="button" class="link" :disabled="searching" @click="submit">
-              <Icon :name="searching ? 'spinner' : 'history'" />
-              {{ t('planner.asOf', { time: formatTime(searchedAt) }) }}
-            </button>
           </div>
 
           <p v-if="journeys.length === 0 && !planError" class="empty">{{ t('planner.empty') }}</p>

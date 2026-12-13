@@ -295,7 +295,7 @@ const de = {
     now: 'Jetzt',
     search: 'Verbindungen suchen',
     retry: 'Erneut versuchen',
-    asOf: 'Stand {time}',
+    refresh: 'Aktualisieren',
     empty: 'Keine Verbindung gefunden. Versuch eine andere Zeit oder Haltestelle.',
     recentSearches: 'Letzte Suchen',
     removeSearch: 'Suche {from} nach {to} entfernen',

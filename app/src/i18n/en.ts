@@ -291,7 +291,7 @@ const en: Messages = {
     now: 'Now',
     search: 'Find journeys',
     retry: 'Try again',
-    asOf: 'As of {time}',
+    refresh: 'Refresh',
     empty: 'No journey found. Try a different time or stop.',
     recentSearches: 'Recent searches',
     removeSearch: 'Remove search {from} to {to}',
