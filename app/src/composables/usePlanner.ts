@@ -152,6 +152,27 @@ export const canPageEarlier = computed(() => !!cursors.value.earlier)
 export const canPageLater = computed(() => !!cursors.value.later)
 
 let lastQuery: PlanQuery | null = null
+
+/** What the form asks for right now (before resolving "my location"). */
+function formSignature(): string | null {
+  const from = fromPlace.value
+  const to = toPlace.value
+  if (!from || !to) return null
+  const place = (p: PlannerPlace) => (p.mine ? 'mine' : p.id)
+  return JSON.stringify([
+    place(from),
+    viaStops.value.map((v) => [place(v.place), v.stay]),
+    place(to),
+    arriveBy.value,
+    when.value,
+  ])
+}
+
+const searchedSignature = ref<string | null>(null)
+/** true while the form still matches the shown results, so searching again only refreshes them */
+export const formMatchesResult = computed(
+  () => searchedSignature.value !== null && formSignature() === searchedSignature.value,
+)
 let controller: AbortController | null = null
 
 function placeParam(p: PlannerPlace): string {
@@ -197,6 +218,7 @@ export async function search() {
   const to = toPlace.value
   const via = viaStops.value.map((v) => ({ ...v }))
   if (!from || !to) return
+  const signature = formSignature()
   controller?.abort()
   const ctrl = (controller = new AbortController())
   searching.value = true
@@ -228,6 +250,7 @@ export async function search() {
     cursors.value = { earlier: plan.earlier, later: plan.later }
     resultPlaces.value = { from: a, to: b, via }
     searchedAt.value = serverNow()
+    searchedSignature.value = signature
     rememberPlace(from)
     for (const v of via) rememberPlace(v.place)
     rememberPlace(to)

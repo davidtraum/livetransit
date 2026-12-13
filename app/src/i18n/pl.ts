@@ -301,7 +301,7 @@ const pl: Messages = {
     now: 'Teraz',
     search: 'Szukaj połączeń',
     retry: 'Spróbuj ponownie',
-    asOf: 'Stan na {time}',
+    refresh: 'Odśwież',
     empty: 'Nie znaleziono połączenia. Spróbuj innej godziny lub przystanku.',
     recentSearches: 'Ostatnie wyszukiwania',
     removeSearch: 'Usuń wyszukiwanie {from} → {to}',
