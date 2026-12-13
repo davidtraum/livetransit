@@ -258,8 +258,18 @@ export class Upstream {
     return this.get('/api/v6/trip', { tripId, language: 'de' })
   }
 
-  /** Connections between two places (stop id or "lat,lon"). */
-  plan(opts: { from: string; to: string; time: number; arriveBy: boolean; cursor?: string }): Promise<UpPlan> {
+  /**
+   * Connections between two places (stop id or "lat,lon"), optionally through
+   * via stops (stop ids) with a minimum stay in minutes each.
+   */
+  plan(opts: {
+    from: string
+    to: string
+    time: number
+    arriveBy: boolean
+    cursor?: string
+    via?: { id: string; stay: number }[]
+  }): Promise<UpPlan> {
     const params: Record<string, string | number> = {
       fromPlace: opts.from,
       toPlace: opts.to,
@@ -269,6 +279,10 @@ export class Upstream {
       detailedTransfers: 'false',
       numItineraries: 5,
       language: 'de',
+    }
+    if (opts.via?.length) {
+      params.via = opts.via.map((v) => v.id).join(',')
+      params.viaMinimumStay = opts.via.map((v) => v.stay).join(',')
     }
     if (opts.cursor) params.pageCursor = opts.cursor
     return this.get('/api/v6/plan', params, 15_000)

@@ -28,6 +28,7 @@ defineProps<{
     | 'logout'
     | 'check'
     | 'image'
+    | 'plus'
 }>()
 </script>
 
@@ -134,6 +135,9 @@ defineProps<{
       <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
       <circle cx="9" cy="10" r="1.8" />
       <path d="m20.5 16-5-5-8.5 8.5" />
+    </template>
+    <template v-else-if="name === 'plus'">
+      <path d="M12 5v14M5 12h14" />
     </template>
   </svg>
 </template>

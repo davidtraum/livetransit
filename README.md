@@ -13,7 +13,9 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 - **Verbindungen (zweiter Tab):** Start und Ziel eingeben wie in der Bahn-App, Verbindungen mit Echtzeit, Gleisen und
   Umstiegen; Züge, die schon unterwegs sind, öffnen mit einem Tipp die Live-Ansicht auf der Karte; bei der Stationswahl gibt es
   neben „Mein Standort“ auch „Haltestellen in der Nähe“ (bis 2 km, nach Entfernung sortiert, aus denselben
-  Stations-Kacheln wie die Karte)
+  Stations-Kacheln wie die Karte). Bis zu zwei Zwischenhalte (nur Haltestellen, keine Adressen), je mit
+  Mindestaufenthalt („Ohne Aufenthalt“ = Durchfahren im selben Zug reicht); „Tauschen“ dreht dann die ganze Route um.
+  In den Ergebnissen heißt der Umstieg am Zwischenhalt „Aufenthalt in …“, durchfahrene Zwischenhalte sind markiert
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
 - **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
@@ -57,7 +59,7 @@ berechnete Position.
 | `GET /api/stops/12/{x}/{y}` | Bahnhöfe/Haltestellen einer z12-Kachel, Steige und Feeds je Station zusammengefasst | 1 Tag |
 | `GET /api/stop?id=…` | Station mit Verkehrsmitteln und Linien | 1 Tag |
 | `GET /api/stoptimes?id=…&kind=departures\|arrivals&cursor=…` | Nächste 40 Abfahrten bzw. Ankünfte; `cursor` blättert weiter | 30-s-Zeitfenster |
-| `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`); `cursor` blättert früher/später | 60 s, minutengenau |
+| `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…&via=…&viaStay=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`); `cursor` blättert früher/später; `via` (bis zu 2×, nur Haltestellen-IDs) mit `viaStay` (Mindestaufenthalt in Minuten, je Zwischenhalt, Standard 0) | 60 s, minutengenau |
 | `GET /api/health` | Serverzeit (die App korrigiert damit falsch gehende Geräteuhren) | – |
 | `GET /api/chat?trip=…&after=…` | Chat eines Fahrzeugs: Nachrichten nach Nummer `after` (höchstens die letzten 100) | – |
 | `POST /api/chat` | Nachricht senden (`trip`, `device`, `name`, `text`); 422 mit `fields`, wenn Name oder Text anstößig ist | – |

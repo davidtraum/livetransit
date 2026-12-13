@@ -4,6 +4,7 @@ import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDistance, modeLabel } from '@/i18n'
 import { formatDuration, formatTime } from '@/lib/clock'
+import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
@@ -15,6 +16,8 @@ const props = defineProps<{
   /** names for walks that start/end at the searched address or position */
   fromLabel: string
   toLabel: string
+  /** names of the via stops the search asked for */
+  via?: string[]
 }>()
 
 const emit = defineEmits<{ live: [tripId: string] }>()
@@ -28,10 +31,17 @@ const LIVE_LEAD_SECONDS = 120
 
 type Step =
   | { kind: 'ride'; leg: JourneyTransitLeg; key: string }
-  | { kind: 'transfer'; seconds: number; walk: JourneyWalkLeg | null; tight: boolean; key: string }
+  | { kind: 'transfer'; seconds: number; walk: JourneyWalkLeg | null; tight: boolean; at: string; via: boolean; key: string }
   | { kind: 'walk'; leg: JourneyWalkLeg; from: string; to: string; key: string }
 
 const rides = computed(() => props.journey.legs.filter((l): l is JourneyTransitLeg => l.kind === 'transit'))
+
+/**
+ * Via stops come by name: the stop ids of a connection are platforms, the
+ * picked via is the station. Names that do not match just stay unmarked.
+ */
+const viaNames = computed(() => new Set((props.via ?? []).map(normalize)))
+const isVia = (name: string) => viaNames.value.has(normalize(name))
 
 /** Rides, with the waits and walks between them folded into "Umstieg" steps. */
 const steps = computed<Step[]>(() => {
@@ -50,7 +60,8 @@ const steps = computed<Step[]>(() => {
     if (prev) {
       const seconds = (leg.from.time ?? 0) - (prev.to.time ?? 0)
       const needed = walk ? walk.arr - walk.dep : 0
-      out.push({ kind: 'transfer', seconds, walk, tight: seconds < needed, key: `t${i}` })
+      const at = prev.to.name
+      out.push({ kind: 'transfer', seconds, walk, tight: seconds < needed, at, via: isVia(at), key: `t${i}` })
     } else if (walk) {
       pushWalk(walk, i - 1)
     }
@@ -216,7 +227,7 @@ const walkText = (w: JourneyWalkLeg) => {
               {{ t('journey.stops', s.leg.intermediate.length) }}
             </button>
             <ul v-if="openStops.has(si)" class="intermediate">
-              <li v-for="(m, mi) in s.leg.intermediate" :key="mi" :class="{ cancelled: m.cancelled }">
+              <li v-for="(m, mi) in s.leg.intermediate" :key="mi" :class="{ cancelled: m.cancelled, via: isVia(m.name) }">
                 <span class="t small">
                   <span :class="stopDelay(m, s.leg) && stopDelay(m, s.leg) !== 'ontime' ? `rt ${stopDelay(m, s.leg)}` : ''">{{ formatTime(m.time) }}</span>
                 </span>
@@ -240,7 +251,8 @@ const walkText = (w: JourneyWalkLeg) => {
         <li v-else-if="s.kind === 'transfer'" class="gap-step" :class="{ tight: s.tight }">
           <Icon :name="s.walk ? 'walk' : 'clock'" />
           <span>
-            <b>{{ s.tight ? t('journey.atRisk') : t('journey.transfer') }}</b> · {{ formatDuration(Math.max(0, s.seconds)) }}
+            <b>{{ s.tight ? t('journey.atRisk') : s.via ? t('journey.stayAt', { place: s.at }) : t('journey.transfer') }}</b>
+            · {{ formatDuration(Math.max(0, s.seconds)) }}
             <template v-if="s.walk"> · {{ walkText(s.walk) }}</template>
           </span>
         </li>
@@ -692,6 +704,16 @@ const walkText = (w: JourneyWalkLeg) => {
   white-space: nowrap;
   font-size: 14px;
   font-weight: 700;
+}
+
+/* a via stop the connection passes through without changing */
+.intermediate li.via .mid-name {
+  font-weight: 900;
+  color: var(--blue-dark);
+}
+
+.intermediate li.via .mini-node {
+  background: var(--accent);
 }
 
 .gap-step {

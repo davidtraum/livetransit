@@ -12,6 +12,10 @@ defineProps<{
   title: string
   /** offers "Mein Standort" */
   allowMine?: boolean
+  /** only stations can be picked, no addresses (via stops) */
+  stopsOnly?: boolean
+  /** no button to empty the field (the row has its own way to remove it) */
+  hideClear?: boolean
 }>()
 const model = defineModel<PlannerPlace | null>({ required: true })
 const { t } = useI18n()
@@ -36,12 +40,20 @@ function close() {
       <span v-if="model" class="value" :class="{ mine: model.mine }">{{ model.name }}</span>
       <span v-else class="placeholder">{{ label }}</span>
     </button>
-    <button v-if="model" class="clear" type="button" :aria-label="t('planner.clearField', { field: label })" @click="model = null">
+    <button v-if="model && !hideClear" class="clear" type="button" :aria-label="t('planner.clearField', { field: label })" @click="model = null">
       <Icon name="close" />
     </button>
 
     <Teleport to="body">
-      <StationPicker v-if="open" :title="title" :current="model" :allow-mine="allowMine" @pick="pick" @close="close" />
+      <StationPicker
+        v-if="open"
+        :title="title"
+        :current="model"
+        :allow-mine="allowMine"
+        :stops-only="stopsOnly"
+        @pick="pick"
+        @close="close"
+      />
     </Teleport>
   </div>
 </template>

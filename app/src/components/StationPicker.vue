@@ -24,6 +24,8 @@ const props = defineProps<{
   current: PlannerPlace | null
   /** offers "Mein Standort" */
   allowMine?: boolean
+  /** only stations, no addresses (via stops: the upstream takes stop ids only) */
+  stopsOnly?: boolean
 }>()
 const emit = defineEmits<{ pick: [place: PlannerPlace]; close: [] }>()
 const { t } = useI18n()
@@ -62,13 +64,17 @@ watch(query, (q) => {
 })
 
 const searching = computed(() => query.value.length >= 2)
-const recents = computed(() => recentPlaces.value.filter((r) => r.id !== props.current?.id))
+const allowed = (p: { type: PlaceMatch['type'] }) => !props.stopsOnly || p.type === 'STOP'
+const recents = computed(() => recentPlaces.value.filter((r) => r.id !== props.current?.id && allowed(r)))
+const matches = computed(() => results.value.filter(allowed))
 /** recent stations that fit the typed text, listed above the search results */
 const recentMatches = computed(() => (searching.value ? matchRecents(recents.value, query.value).slice(0, 3) : []))
-const otherResults = computed(() => results.value.filter((r) => !recentMatches.value.some((m) => m.id === r.id)))
+const otherResults = computed(() => matches.value.filter((r) => !recentMatches.value.some((m) => m.id === r.id)))
 const empty = computed(
-  () => !loading.value && searched.value === query.value && results.value.length === 0 && recentMatches.value.length === 0,
+  () => !loading.value && searched.value === query.value && matches.value.length === 0 && recentMatches.value.length === 0,
 )
+/** the search found addresses, but only stations can be picked here */
+const onlyAddresses = computed(() => empty.value && props.stopsOnly && results.value.length > 0)
 
 function pick(p: PlannerPlace) {
   // keep only what the search needs (it is stored)
@@ -81,7 +87,7 @@ function pickMine() {
 }
 
 function pickFirst() {
-  const first = recentMatches.value[0] ?? results.value[0]
+  const first = recentMatches.value[0] ?? matches.value[0]
   if (first) pick(first)
 }
 
@@ -204,8 +210,8 @@ onBeforeUnmount(() => {
             ref="input"
             v-model="text"
             type="search"
-            :placeholder="t('planner.placeSearch')"
-            :aria-label="t('planner.placeSearch')"
+            :placeholder="t(stopsOnly ? 'planner.stopSearch' : 'planner.placeSearch')"
+            :aria-label="t(stopsOnly ? 'planner.stopSearch' : 'planner.placeSearch')"
             autocomplete="off"
             autocorrect="off"
             spellcheck="false"
@@ -213,7 +219,7 @@ onBeforeUnmount(() => {
             @keydown.enter.prevent="pickFirst"
           />
           <Icon v-if="loading" name="spinner" class="trail" />
-          <button v-else-if="text" class="clear" type="button" :aria-label="t('planner.clearField', { field: t('planner.placeSearch') })" @click="clearText">
+          <button v-else-if="text" class="clear" type="button" :aria-label="t('planner.clearField', { field: t(stopsOnly ? 'planner.stopSearch' : 'planner.placeSearch') })" @click="clearText">
             <Icon name="close" />
           </button>
         </div>
@@ -272,7 +278,7 @@ onBeforeUnmount(() => {
                 </span>
               </span>
             </button>
-            <p v-if="empty" class="empty">{{ t('common.nothingFound') }}</p>
+            <p v-if="empty" class="empty">{{ onlyAddresses ? t('planner.via.onlyStops') : t('common.nothingFound') }}</p>
           </template>
         </div>
       </template>

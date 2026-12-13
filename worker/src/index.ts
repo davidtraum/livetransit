@@ -11,7 +11,7 @@ import { parseEnd, parseReport } from './checkins'
 import { searchOrigin, toPlaceMatches } from './geocode'
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
-import { buildJourneyPlan } from './plan'
+import { buildJourneyPlan, parseVias } from './plan'
 import { buildTripDetails } from './trip'
 import { jevAsk, moderate } from './moderation'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
@@ -169,6 +169,8 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   const to = (url.searchParams.get('to') ?? '').trim()
   if (!isPlace(from) || !isPlace(to)) return error(400, 'missing from/to')
   if (from === to) return error(400, 'from and to are the same')
+  const via = parseVias(url.searchParams, from, to)
+  if (!via) return error(400, 'invalid via')
   const cursor = url.searchParams.get('cursor') || undefined
   if (cursor && !CURSOR.test(cursor)) return error(400, 'invalid cursor')
   const timeParam = url.searchParams.get('time')
@@ -178,11 +180,12 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   const time = requested - (requested % 60)
   const arriveBy = url.searchParams.get('arriveBy') === '1'
 
-  // a cursor carries its own time
-  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}`
+  // a cursor carries its own time; via ids contain no commas
+  const viaKey = via.length ? `|via:${via.map((v) => v.id).join(',')}@${via.map((v) => v.stay).join(',')}` : ''
+  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}`
   try {
     const { body, source } = await cached(key, 60, ctx, async () =>
-      JSON.stringify(buildJourneyPlan(await new Upstream(env).plan({ from, to, time, arriveBy, cursor }))),
+      JSON.stringify(buildJourneyPlan(await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via }))),
     )
     return json(body, { maxAge: 30, source })
   } catch (e) {

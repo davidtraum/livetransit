@@ -108,10 +108,16 @@ export interface PlanQuery {
   time?: number
   arriveBy?: boolean
   cursor?: string
+  /** stops to pass through on the way (stop ids, in order), each with a minimum stay in minutes */
+  via?: { id: string; stay: number }[]
 }
 
 export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPlan> {
   const params = new URLSearchParams({ from: q.from, to: q.to })
+  for (const v of q.via ?? []) {
+    params.append('via', v.id)
+    params.append('viaStay', String(v.stay))
+  }
   if (q.time !== undefined) params.set('time', String(Math.floor(q.time)))
   if (q.arriveBy) params.set('arriveBy', '1')
   if (q.cursor) params.set('cursor', q.cursor)

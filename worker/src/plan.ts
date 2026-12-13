@@ -1,5 +1,6 @@
 import { toModeGroup } from '../../shared/modes'
 import type { Journey, JourneyLeg, JourneyPlan, JourneyStop } from '../../shared/types'
+import { MAX_VIA_STAY, MAX_VIAS } from '../../shared/via'
 import { toEpoch, type UpPlace, type UpPlan, type UpPlanItinerary, type UpPlanLeg } from './upstream'
 
 /** Names MOTIS gives to coordinate start/end points. */
@@ -117,4 +118,33 @@ export function buildJourneyPlan(plan: UpPlan): JourneyPlan {
     earlier: plan.previousPageCursor || null,
     later: plan.nextPageCursor || null,
   }
+}
+
+export interface PlanVia {
+  /** stop id */
+  id: string
+  /** minimum stay in minutes; 0 = staying on board is fine */
+  stay: number
+}
+
+const STAY = /^\d{1,4}$/
+
+/**
+ * Via stops of a connection search: `via` (repeated, stop ids, at most
+ * MAX_VIAS) and optionally `viaStay` (repeated, minutes, one per via).
+ * null = invalid: too many, coordinates instead of a stop, a stay out of range,
+ * or the same place twice in a row (start, vias, destination).
+ */
+export function parseVias(params: URLSearchParams, from: string, to: string): PlanVia[] | null {
+  const ids = params.getAll('via').map((v) => v.trim())
+  const stays = params.getAll('viaStay').map((s) => s.trim())
+  if (ids.length > MAX_VIAS) return null
+  // the upstream joins them with commas (and takes no coordinates anyway)
+  if (ids.some((id) => id.length === 0 || id.length > 200 || id.includes(','))) return null
+  if (stays.length > 0 && stays.length !== ids.length) return null
+  const vias = ids.map((id, i) => ({ id, stay: stays.length ? Number(stays[i]) : 0 }))
+  if (stays.some((s) => !STAY.test(s)) || vias.some((v) => v.stay > MAX_VIA_STAY)) return null
+  const chain = [from, ...ids, to]
+  if (chain.some((p, i) => i > 0 && p === chain[i - 1])) return null
+  return vias
 }

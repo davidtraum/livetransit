@@ -6,8 +6,11 @@ import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import JourneyCard from '@/components/JourneyCard.vue'
 import StationInput from '@/components/StationInput.vue'
+import StationPicker from '@/components/StationPicker.vue'
 import {
+  addVia,
   arriveBy,
+  canAddVia,
   canPageEarlier,
   canPageLater,
   forgetSearch,
@@ -17,17 +20,25 @@ import {
   paging,
   planError,
   recentSearches,
+  removeVia,
   repeatSearch,
+  replaceVia,
   resultPlaces,
   search,
   searchedAt,
   searching,
+  searchKey,
+  setViaStay,
   swapPlaces,
   toPlace,
+  VIA_STAYS,
+  viaStops,
   when,
+  type PlannerPlace,
+  type PlannerVia,
 } from '@/composables/usePlanner'
 import { following } from '@/composables/useTrip'
-import { formatDay, formatTime, sameDay, serverNow } from '@/lib/clock'
+import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
 
 /** Second tab: connection search from A to B, like a railway app. */
 const { t } = useI18n()
@@ -58,6 +69,26 @@ function submit() {
   if (canSearch.value) void search()
 }
 
+/* ---- via stops ---- */
+
+const pickingVia = ref(false)
+const addViaButton = ref<HTMLButtonElement>()
+
+function pickVia(p: PlannerPlace) {
+  addVia(p)
+  pickingVia.value = false
+}
+
+function closeViaPicker() {
+  pickingVia.value = false
+  addViaButton.value?.focus()
+}
+
+const stayText = (minutes: number) =>
+  minutes === 0 ? t('planner.via.noStay') : t('planner.via.stay', { duration: formatDuration(minutes * 60) })
+
+const viaNames = (via: PlannerVia[] | undefined) => (via ?? []).map((v) => v.place.name).join(', ')
+
 function openLive(tripId: string) {
   void router.push({ name: 'trip', params: { id: tripId } })
   following.value = true
@@ -87,20 +118,64 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
 
       <form class="form" @submit.prevent="submit">
         <div class="places">
-          <div class="markers" aria-hidden="true">
-            <span class="m-start" />
-            <span class="m-line" />
-            <span class="m-end"><Icon name="pin" /></span>
+          <div class="stations">
+            <div class="station-row">
+              <span class="marker" aria-hidden="true"><span class="m-start" /></span>
+              <div class="row-main">
+                <StationInput v-model="fromPlace" :label="t('planner.from')" :title="t('planner.pickFrom')" allow-mine />
+              </div>
+            </div>
+            <div v-for="(v, i) in viaStops" :key="`${i}-${v.place.id}`" class="station-row">
+              <span class="marker" aria-hidden="true"><span class="m-via" /></span>
+              <div class="row-main">
+                <StationInput
+                  :model-value="v.place"
+                  :label="t('planner.via.label')"
+                  :title="t('planner.via.pick')"
+                  stops-only
+                  hide-clear
+                  @update:model-value="(p) => p && replaceVia(i, p)"
+                />
+                <label class="stay" :class="{ set: v.stay > 0 }" :title="stayText(v.stay)">
+                  <Icon name="clock" />
+                  <span v-if="v.stay > 0">{{ formatDuration(v.stay * 60) }}</span>
+                  <select
+                    :value="v.stay"
+                    :aria-label="t('planner.via.stayLabel', { place: v.place.name })"
+                    @change="setViaStay(i, Number(($event.target as HTMLSelectElement).value))"
+                  >
+                    <option v-for="m in VIA_STAYS" :key="m" :value="m">{{ stayText(m) }}</option>
+                  </select>
+                </label>
+                <button class="remove-via" type="button" :aria-label="t('planner.via.remove', { place: v.place.name })" @click="removeVia(i)">
+                  <Icon name="close" />
+                </button>
+              </div>
+            </div>
+            <div class="station-row">
+              <span class="marker" aria-hidden="true"><span class="m-end"><Icon name="pin" /></span></span>
+              <div class="row-main">
+                <StationInput v-model="toPlace" :label="t('planner.to')" :title="t('planner.pickTo')" />
+              </div>
+            </div>
           </div>
-          <div class="fields">
-            <StationInput v-model="fromPlace" :label="t('planner.from')" :title="t('planner.pickFrom')" allow-mine />
-            <span class="divider" />
-            <StationInput v-model="toPlace" :label="t('planner.to')" :title="t('planner.pickTo')" />
-          </div>
-          <button class="icon-btn swap" type="button" :aria-label="t('planner.swap')" @click="swapPlaces">
+          <button
+            class="icon-btn swap"
+            type="button"
+            :aria-label="viaStops.length ? t('planner.reverse') : t('planner.swap')"
+            @click="swapPlaces"
+          >
             <Icon name="swap" />
           </button>
         </div>
+
+        <button v-if="canAddVia" ref="addViaButton" class="add-via" type="button" @click="pickingVia = true">
+          <Icon name="plus" />
+          {{ t('planner.via.add') }}
+        </button>
+        <Teleport to="body">
+          <StationPicker v-if="pickingVia" :title="t('planner.via.pick')" :current="null" stops-only @pick="pickVia" @close="closeViaPicker" />
+        </Teleport>
 
         <div class="when">
           <div class="segmented" role="radiogroup" :aria-label="t('planner.timeMode')">
@@ -137,7 +212,12 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
 
         <template v-else-if="searchedAt !== null && resultPlaces">
           <div class="result-head">
-            <span class="route-name">{{ resultPlaces.from.name }} → {{ resultPlaces.to.name }}</span>
+            <span class="route-name">
+              <span class="route-main">{{ resultPlaces.from.name }} → {{ resultPlaces.to.name }}</span>
+              <span v-if="resultPlaces.via.length" class="route-via">
+                {{ t('planner.via.list', { places: viaNames(resultPlaces.via) }) }}
+              </span>
+            </span>
             <button type="button" class="link" :disabled="searching" @click="submit">
               <Icon :name="searching ? 'spinner' : 'history'" />
               {{ t('planner.asOf', { time: formatTime(searchedAt) }) }}
@@ -159,6 +239,7 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
                 :now="now"
                 :from-label="resultPlaces.from.name"
                 :to-label="resultPlaces.to.name"
+                :via="resultPlaces.via.map((v) => v.place.name)"
                 @live="openLive"
               />
             </template>
@@ -173,11 +254,12 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
         <template v-else-if="!searching && !planError && recentSearches.length">
           <h2 class="day">{{ t('planner.recentSearches') }}</h2>
           <ul class="recent">
-            <li v-for="s in recentSearches" :key="`${s.from.id}>${s.to.id}`">
+            <li v-for="s in recentSearches" :key="searchKey(s)">
               <button type="button" class="recent-main" @click="repeatSearch(s)">
                 <span class="recent-icon"><Icon name="history" /></span>
                 <span class="recent-text">
                   <span class="recent-place" :class="{ mine: s.from.mine }">{{ s.from.name }}</span>
+                  <span v-if="s.via?.length" class="recent-via">{{ t('planner.via.list', { places: viaNames(s.via) }) }}</span>
                   <span class="recent-place to">{{ s.to.name }}</span>
                 </span>
               </button>
@@ -245,20 +327,61 @@ h1 {
 
 .places {
   display: grid;
-  grid-template-columns: 32px 1fr 48px;
+  grid-template-columns: 1fr 48px;
   align-items: center;
   gap: 12px;
 }
 
-.markers {
+/* start, via stops and destination, joined by a dotted line through the markers */
+.stations {
   position: relative;
-  height: 126px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stations::before {
+  content: '';
+  position: absolute;
+  left: 14.5px;
+  top: 41px;
+  bottom: 41px;
+  border-left: 3px dotted var(--line-dark);
+}
+
+.station-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+
+.station-row + .station-row .row-main {
+  border-top: 2px solid var(--line);
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.row-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.row-main > .station {
+  flex: 1;
 }
 
 .m-start {
-  position: absolute;
-  left: 9px;
-  top: 24px;
   width: 14px;
   height: 14px;
   border-radius: 50%;
@@ -266,18 +389,16 @@ h1 {
   background: var(--surface);
 }
 
-.m-line {
-  position: absolute;
-  left: 14.5px;
-  top: 41px;
-  height: 46px;
-  border-left: 3px dotted var(--line-dark);
+.m-via {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 3px solid var(--ink-soft);
+  background: var(--surface);
 }
 
 .m-end {
-  position: absolute;
-  left: 4px;
-  top: 82px;
+  display: grid;
   color: var(--red);
 }
 
@@ -286,15 +407,95 @@ h1 {
   height: 24px;
 }
 
-.fields {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* minimum stay: a compact chip over a native select, so phones show their own picker */
+.stay {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 7px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-.divider {
-  height: 2px;
-  background: var(--line);
+.stay.set {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+.stay:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.stay svg {
+  width: 18px;
+  height: 18px;
+}
+
+.stay select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  /* below 16px iOS zooms into the page */
+  font-size: 16px;
+}
+
+.remove-via {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+}
+
+.remove-via svg {
+  width: 16px;
+  height: 16px;
+}
+
+.add-via {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  margin: -8px 0 -2px 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--blue-dark);
+}
+
+.add-via:hover {
+  background: var(--blue-soft);
+}
+
+.add-via:focus-visible {
+  outline: 3px solid var(--blue-soft);
+  outline-offset: 0;
+  background: var(--blue-soft);
+}
+
+.add-via svg {
+  width: 18px;
+  height: 18px;
 }
 
 .swap {
@@ -422,14 +623,29 @@ h1 {
 }
 
 .route-name {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+
+.route-main,
+.route-via {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.route-main {
   font-size: 15px;
   font-weight: 800;
   color: var(--ink-soft);
+}
+
+.route-via {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-mute);
 }
 
 .link {
@@ -597,6 +813,15 @@ h1 {
   white-space: nowrap;
   font-size: 16px;
   font-weight: 800;
+}
+
+.recent-via {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-mute);
 }
 
 .recent-place.mine {

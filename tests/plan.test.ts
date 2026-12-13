@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import worker from '../worker/src/index'
-import { buildJourneyPlan } from '../worker/src/plan'
+import { buildJourneyPlan, parseVias } from '../worker/src/plan'
 import { resetUpstreamState, type UpPlace, type UpPlanLeg } from '../worker/src/upstream'
 
 const iso = (s: number) => new Date(s * 1000).toISOString()
@@ -119,6 +119,42 @@ describe('buildJourneyPlan', () => {
   })
 })
 
+describe('parseVias', () => {
+  const parse = (query: string, from = 'stop-a', to = 'stop-b') => parseVias(new URLSearchParams(query), from, to)
+
+  it('reads up to two via stops in order, each with its minimum stay', () => {
+    expect(parse('')).toEqual([])
+    expect(parse('via=stop-v')).toEqual([{ id: 'stop-v', stay: 0 }])
+    expect(parse('via=stop-v&via=stop-w&viaStay=0&viaStay=30')).toEqual([
+      { id: 'stop-v', stay: 0 },
+      { id: 'stop-w', stay: 30 },
+    ])
+  })
+
+  it('rejects too many vias, coordinates and stays that do not fit', () => {
+    expect(parse('via=v1&via=v2&via=v3')).toBeNull()
+    expect(parse('via=50.1,8.6')).toBeNull()
+    expect(parse('via=')).toBeNull()
+    expect(parse('via=v1&via=v2&viaStay=10')).toBeNull()
+    expect(parse('via=v1&viaStay=-5')).toBeNull()
+    expect(parse('via=v1&viaStay=1.5')).toBeNull()
+    expect(parse('via=v1&viaStay=')).toBeNull()
+    expect(parse('via=v1&viaStay=1441')).toBeNull()
+    expect(parse('viaStay=10')).toBeNull()
+  })
+
+  it('rejects the same stop twice in a row', () => {
+    expect(parse('via=stop-a')).toBeNull()
+    expect(parse('via=stop-b')).toBeNull()
+    expect(parse('via=v1&via=v1')).toBeNull()
+    // coming back through a stop later is fine
+    expect(parse('via=v1&via=stop-a')).toEqual([
+      { id: 'v1', stay: 0 },
+      { id: 'stop-a', stay: 0 },
+    ])
+  })
+})
+
 describe('GET /api/plan', () => {
   const env = { UPSTREAM_BASE: 'https://upstream.test', USER_AGENT: 'test' } as Env
   const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext
@@ -157,10 +193,42 @@ describe('GET /api/plan', () => {
     expect(calls[1].searchParams.get('pageCursor')).toBe('LATER|5')
   })
 
+  it('passes via stops and their stays on, and caches them apart from the plain search', async () => {
+    const calls: URL[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (u: URL) => {
+        calls.push(new URL(u))
+        return Response.json({ itineraries: [] })
+      }),
+    )
+    const time = 1797063300
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}`)).status).toBe(200)
+    expect(calls[0].searchParams.has('via')).toBe(false)
+    expect(calls[0].searchParams.has('viaMinimumStay')).toBe(false)
+
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}&via=stop-v&via=stop-w&viaStay=0&viaStay=45`)).status).toBe(200)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].searchParams.get('via')).toBe('stop-v,stop-w')
+    expect(calls[1].searchParams.get('viaMinimumStay')).toBe('0,45')
+
+    // another stay is another search
+    await get(`/api/plan?from=stop-a&to=stop-b&time=${time}&via=stop-v&via=stop-w&viaStay=10&viaStay=45`)
+    expect(calls).toHaveLength(3)
+    expect(calls[2].searchParams.get('viaMinimumStay')).toBe('10,45')
+
+    // without viaStay every via is passed through
+    await get(`/api/plan?from=stop-a&to=stop-b&time=${time}&via=stop-v`)
+    expect(calls[3].searchParams.get('viaMinimumStay')).toBe('0')
+  })
+
   it('rejects bad input and reports unknown places as 422', async () => {
     expect((await get('/api/plan?from=a')).status).toBe(400)
     expect((await get('/api/plan?from=a&to=a')).status).toBe(400)
     expect((await get('/api/plan?from=a&to=b&cursor=../x')).status).toBe(400)
+    expect((await get('/api/plan?from=a&to=b&via=50.1,8.6')).status).toBe(400)
+    expect((await get('/api/plan?from=a&to=b&via=v&via=w&via=x')).status).toBe(400)
+    expect((await get('/api/plan?from=a&to=b&via=a')).status).toBe(400)
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'unknown feed id' }, { status: 404 })))
     expect((await get('/api/plan?from=nope&to=b')).status).toBe(422)
   })

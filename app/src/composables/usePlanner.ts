@@ -1,4 +1,5 @@
 import type { Journey, PlaceMatch } from '@shared/types'
+import { MAX_VIAS } from '@shared/via'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ApiError, fetchPlan, type PlanQuery } from '@/lib/api'
@@ -17,7 +18,17 @@ export type PlannerPlace = Pick<PlaceMatch, 'id' | 'name' | 'type' | 'lat' | 'lo
   mine?: boolean
 }
 
-export type RecentSearch = { from: PlannerPlace; to: PlannerPlace }
+/** A stop the connection has to pass through ("Zwischenhalt"). Only stations, no addresses. */
+export type PlannerVia = {
+  place: PlannerPlace
+  /** minimum stay in minutes; 0 = staying on board is fine */
+  stay: number
+}
+
+export type RecentSearch = { from: PlannerPlace; to: PlannerPlace; via?: PlannerVia[] }
+
+/** Choices for the minimum stay at a via stop, in minutes. */
+export const VIA_STAYS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240]
 
 const PLACES_KEY = 'livetransit.planner.places'
 const RECENT_KEY = 'livetransit.planner.recent'
@@ -30,13 +41,25 @@ export const toPlace = ref<PlannerPlace | null>(null)
 export const arriveBy = ref(false)
 /** epoch seconds; null = now */
 export const when = ref<number | null>(null)
+/** via stops in the order they are visited, at most MAX_VIAS */
+export const viaStops = ref<PlannerVia[]>([])
+export const canAddVia = computed(() => viaStops.value.length < MAX_VIAS)
 
 /** stations used in searches, newest first ("Mein Standort" is offered anyway) */
 export const recentPlaces = ref<PlannerPlace[]>([])
 /** from → to of the last successful searches, newest first */
 export const recentSearches = ref<RecentSearch[]>([])
 
-const searchKey = (s: RecentSearch) => `${s.from.id}>${s.to.id}`
+/** the same route with other stays counts as the same search */
+export const searchKey = (s: RecentSearch) => [s.from.id, ...(s.via ?? []).map((v) => v.place.id), s.to.id].join('>')
+
+/** Stored via stops, as far as they still make sense. */
+function validVias(list: unknown): PlannerVia[] {
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((v): v is PlannerVia => !!v?.place?.id && typeof v.stay === 'number' && v.stay >= 0)
+    .slice(0, MAX_VIAS)
+}
 
 /** "Mein Standort" is stored with its name: show it in the current language. */
 function localized<T extends PlannerPlace | null>(p: T): T {
@@ -45,19 +68,20 @@ function localized<T extends PlannerPlace | null>(p: T): T {
 
 // Preferences answer asynchronously: whatever the user did in the meantime wins.
 void Promise.all([
-  loadJson<{ from: PlannerPlace | null; to: PlannerPlace | null }>(PLACES_KEY, { from: null, to: null }),
+  loadJson<{ from: PlannerPlace | null; to: PlannerPlace | null; via?: PlannerVia[] }>(PLACES_KEY, { from: null, to: null }),
   loadJson<PlannerPlace[]>(RECENT_KEY, []),
   loadJson<RecentSearch[]>(SEARCHES_KEY, []),
 ]).then(([places, stations, searches]) => {
   fromPlace.value ??= localized(places.from)
   toPlace.value ??= localized(places.to)
+  if (viaStops.value.length === 0) viaStops.value = validVias(places.via)
   if (recentPlaces.value.length === 0) recentPlaces.value = stations
   if (recentSearches.value.length === 0) {
-    recentSearches.value = searches.map((s) => ({ from: localized(s.from), to: localized(s.to) }))
+    recentSearches.value = searches.map((s) => ({ from: localized(s.from), to: localized(s.to), via: validVias(s.via) }))
   }
 })
 
-watch([fromPlace, toPlace], ([from, to]) => saveJson(PLACES_KEY, { from, to }))
+watch([fromPlace, toPlace, viaStops], ([from, to, via]) => saveJson(PLACES_KEY, { from, to, via }), { deep: true })
 
 export function rememberPlace(p: PlannerPlace) {
   if (p.mine) return
@@ -84,11 +108,32 @@ export function forgetSearch(s: RecentSearch) {
 export function repeatSearch(s: RecentSearch) {
   fromPlace.value = s.from
   toPlace.value = s.to
+  viaStops.value = (s.via ?? []).map((v) => ({ ...v }))
   void search()
 }
 
+/** Turns the route around: start and destination swap, the via stops come in reverse order. */
 export function swapPlaces() {
   ;[fromPlace.value, toPlace.value] = [toPlace.value, fromPlace.value]
+  viaStops.value = [...viaStops.value].reverse()
+}
+
+/** Adds a via stop after the others (passing through, no stay). */
+export function addVia(place: PlannerPlace) {
+  if (viaStops.value.length >= MAX_VIAS) return
+  viaStops.value = [...viaStops.value, { place, stay: 0 }]
+}
+
+export function replaceVia(index: number, place: PlannerPlace) {
+  viaStops.value = viaStops.value.map((v, i) => (i === index ? { ...v, place } : v))
+}
+
+export function setViaStay(index: number, stay: number) {
+  viaStops.value = viaStops.value.map((v, i) => (i === index ? { ...v, stay } : v))
+}
+
+export function removeVia(index: number) {
+  viaStops.value = viaStops.value.filter((_, i) => i !== index)
 }
 
 // ---- results ----
@@ -99,8 +144,8 @@ export const paging = ref<'earlier' | 'later' | null>(null)
 export const planError = ref<string | null>(null)
 /** server time of the last successful search, null = nothing searched yet */
 export const searchedAt = ref<number | null>(null)
-/** the places the shown results belong to (names for walks from/to an address) */
-export const resultPlaces = shallowRef<{ from: PlannerPlace; to: PlannerPlace } | null>(null)
+/** the places the shown results belong to (names for walks from/to an address, via stops) */
+export const resultPlaces = shallowRef<{ from: PlannerPlace; to: PlannerPlace; via: PlannerVia[] } | null>(null)
 
 const cursors = ref<{ earlier: string | null; later: string | null }>({ earlier: null, later: null })
 export const canPageEarlier = computed(() => !!cursors.value.earlier)
@@ -150,6 +195,7 @@ async function resolve(p: PlannerPlace): Promise<PlannerPlace> {
 export async function search() {
   const from = fromPlace.value
   const to = toPlace.value
+  const via = viaStops.value.map((v) => ({ ...v }))
   if (!from || !to) return
   controller?.abort()
   const ctrl = (controller = new AbortController())
@@ -170,17 +216,22 @@ export async function search() {
       arriveBy: arriveBy.value,
       time: when.value ?? undefined,
     }
+    if (via.length) query.via = via.map((v) => ({ id: v.place.id, stay: v.stay }))
     if (query.from === query.to) throw new PlannerInputError(t('planner.errors.same'))
+    // the same stop twice in a row (start, vias, destination) would make no sense
+    const chain = [query.from, ...via.map((v) => v.place.id), query.to]
+    if (chain.some((p, i) => i > 0 && p === chain[i - 1])) throw new PlannerInputError(t('planner.errors.viaSame'))
     const plan = await fetchPlan(query, ctrl.signal)
     if (ctrl.signal.aborted) return
     lastQuery = query
     journeys.value = plan.journeys
     cursors.value = { earlier: plan.earlier, later: plan.later }
-    resultPlaces.value = { from: a, to: b }
+    resultPlaces.value = { from: a, to: b, via }
     searchedAt.value = serverNow()
     rememberPlace(from)
+    for (const v of via) rememberPlace(v.place)
     rememberPlace(to)
-    rememberSearch({ from, to })
+    rememberSearch(via.length ? { from, to, via } : { from, to })
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
     planError.value = messageFor(e)
