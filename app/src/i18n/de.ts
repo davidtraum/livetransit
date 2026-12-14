@@ -331,6 +331,7 @@ const de = {
     stopSearch: 'Haltestelle suchen',
     history: 'Verlauf',
     clearHistory: 'Verlauf löschen',
+    recentlySearched: 'Kürzlich gesucht',
     nearby: {
       title: 'Haltestellen in der Nähe',
       locating: 'Suche deinen Standort …',

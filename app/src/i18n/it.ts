@@ -333,6 +333,7 @@ const it: Messages = {
     stopSearch: 'Cerca fermata',
     history: 'Cronologia',
     clearHistory: 'Cancella cronologia',
+    recentlySearched: 'Cercato di recente',
     nearby: {
       title: 'Fermate nelle vicinanze',
       locating: 'Cerco la tua posizione …',

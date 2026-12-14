@@ -327,6 +327,7 @@ const en: Messages = {
     stopSearch: 'Search stop',
     history: 'History',
     clearHistory: 'Clear history',
+    recentlySearched: 'Recently searched',
     nearby: {
       title: 'Stops nearby',
       locating: 'Finding your location …',

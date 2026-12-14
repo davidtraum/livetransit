@@ -73,6 +73,18 @@ const matches = computed(() => orderPlaces(results.value.filter(allowed)))
 /** recent stations that fit the typed text, listed above the search results */
 const recentMatches = computed(() => (searching.value ? matchRecents(recents.value, query.value).slice(0, 3) : []))
 const otherResults = computed(() => matches.value.filter((r) => !recentMatches.value.some((m) => m.id === r.id)))
+/**
+ * The rows of the search: the recent matches on top, with the icon of their
+ * type like any other result and only a small history mark behind them. The
+ * stored entries have no modes: those come from the search when it found them too.
+ */
+const searchRows = computed(() => {
+  const found = new Map(matches.value.map((m) => [m.id, m]))
+  return [
+    ...recentMatches.value.map((p) => ({ ...p, modes: found.get(p.id)?.modes ?? [], recent: true })),
+    ...otherResults.value.map((p) => ({ ...p, recent: false })),
+  ]
+})
 const empty = computed(
   () => !loading.value && searched.value === query.value && matches.value.length === 0 && recentMatches.value.length === 0,
 )
@@ -343,20 +355,13 @@ onBeforeUnmount(() => {
           </template>
 
           <template v-else>
-            <button v-for="p in recentMatches" :key="`recent-${p.id}`" class="row" type="button" @click="pick(p)">
-              <span class="place-icon"><Icon name="history" /></span>
-              <span class="row-text">
-                <span class="row-title">{{ p.name }}</span>
-                <span v-if="p.area" class="row-sub">{{ p.area }}</span>
-              </span>
-            </button>
-            <button v-for="p in otherResults" :key="p.id" class="row" type="button" @click="pick(p)">
+            <button v-for="p in searchRows" :key="p.id" class="row" type="button" @click="pick(p)">
               <span class="place-icon" :class="{ stop: p.type === 'STOP' }">
                 <Icon :name="p.type === 'STOP' ? 'stop' : 'pin'" />
               </span>
               <span class="row-text">
                 <span class="row-title">{{ p.name }}</span>
-                <span class="row-sub">
+                <span v-if="p.modes.length || p.area" class="row-sub">
                   <span
                     v-for="m in p.modes.slice(0, 5)"
                     :key="m"
@@ -366,6 +371,15 @@ onBeforeUnmount(() => {
                   />
                   {{ p.area ?? '' }}
                 </span>
+              </span>
+              <span
+                v-if="p.recent"
+                class="row-recent"
+                role="img"
+                :aria-label="t('planner.recentlySearched')"
+                :title="t('planner.recentlySearched')"
+              >
+                <Icon name="history" />
               </span>
             </button>
             <p v-if="empty" class="empty">{{ onlyAddresses ? t('planner.via.onlyStops') : t('common.nothingFound') }}</p>
@@ -635,6 +649,19 @@ h3 {
   height: 20px;
   flex-shrink: 0;
   color: var(--ink-mute);
+}
+
+/* a recent entry in the search: a small mark behind it, the icon in front shows what it is */
+.row-recent {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.row-recent svg {
+  width: 16px;
+  height: 16px;
 }
 
 .row-modes {
