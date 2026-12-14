@@ -12,8 +12,15 @@ import { modeLabel } from '@/i18n'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 
+/** `filter`: offer the filter of vehicle classes (not where the map shows only the journey's vehicles) */
+const props = withDefaults(defineProps<{ filter?: boolean }>(), { filter: true })
+
 const { t } = useI18n()
 const filterOpen = ref(false)
+watch(
+  () => props.filter,
+  (on) => !on && (filterOpen.value = false),
+)
 const layersBtn = ref<HTMLButtonElement>()
 const filterPanel = ref<HTMLDivElement>()
 
@@ -53,6 +60,7 @@ function toggleMode(m: ModeGroup) {
 <template>
   <div class="controls">
     <button
+      v-if="filter"
       ref="layersBtn"
       class="icon-btn layers"
       :class="{ active: filterOpen }"
@@ -77,7 +85,7 @@ function toggleMode(m: ModeGroup) {
       <Icon :name="locating ? 'spinner' : 'locate'" />
     </button>
 
-    <div v-if="filterOpen" ref="filterPanel" class="filter">
+    <div v-if="filter && filterOpen" ref="filterPanel" class="filter">
       <p class="filter-title">{{ t('map.filterTitle') }}</p>
       <button
         v-for="m in ALL_MODE_GROUPS"

@@ -1,13 +1,17 @@
+import { prepareSegment, type PreparedSegment } from '@shared/geo'
+import { MODE_PRIORITY } from '@shared/modes'
 import type { LonLat } from '@shared/polyline'
-import type { JourneyStop } from '@shared/types'
+import type { JourneyStop, TripDetails } from '@shared/types'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
-import { formatDuration, formatTime } from '@/lib/clock'
+import { formatDuration, formatTime, serverNow } from '@/lib/clock'
 import { isRide, type TripsById } from '@/lib/journey'
 import { journeyShape, journeyStations, stationStay, type JourneyStation } from '@/lib/journeyMap'
+import { pillImageId } from '@/lib/pills'
 import { MODE_STYLE } from '@/lib/theme'
 import { activeJourney, currentJourney, journeyNow, journeyTrips } from './useJourney'
+import { positionOn, type VehicleFeatureProps } from './useVehicles'
 
 /*
  * The journey you are on, shown on the map ("Fahrt" › "Karte"): its rides
@@ -74,6 +78,46 @@ export const journeyMapVehicles = computed<string[]>(() => {
   const now = journeyNow.value
   return [...new Set(j.legs.filter(isRide).filter((l) => (l.to.time ?? l.to.scheduled ?? 0) > now).map((l) => l.tripId))]
 })
+
+/** the decoded route of a vehicle's run, by its live data */
+const routes = new WeakMap<TripDetails, PreparedSegment[]>()
+
+function routeOf(trip: TripDetails): PreparedSegment[] {
+  let r = routes.get(trip)
+  if (!r) {
+    r = trip.segments.map((seg) => prepareSegment(seg, trip.precision))
+    routes.set(trip, r)
+  }
+  return r
+}
+
+/** A vehicle shows from shortly before it leaves the first stop of its run (as in the "Fahrt" tab), not waiting there for hours. */
+const ON_ITS_WAY_LEAD_SECONDS = 120
+
+/**
+ * The only vehicles on the map while it shows the journey: those of its rides
+ * still ahead that are on their way, where they are right now. Placed by their
+ * own live data (and shared GPS from on board), so they show at any zoom and
+ * whatever the filter of vehicle classes hides.
+ */
+export function journeyVehicleFeatures(): GeoJSON.FeatureCollection<GeoJSON.Point, VehicleFeatureProps> {
+  const trips = allTrips.value
+  const now = serverNow()
+  const features: GeoJSON.Feature<GeoJSON.Point, VehicleFeatureProps>[] = []
+  for (const id of journeyMapVehicles.value) {
+    const trip = trips[id]
+    const route = trip ? routeOf(trip) : []
+    if (!trip || !route.length || now < route[0].dep - ON_ITS_WAY_LEAD_SECONDS) continue
+    const p = positionOn(id, route, now, now)
+    if (!p) continue
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: p.pos },
+      properties: { id, mode: trip.mode, line: trip.line, icon: pillImageId(trip.mode, trip.line), prio: MODE_PRIORITY[trip.mode], live: false },
+    })
+  }
+  return { type: 'FeatureCollection', features }
+}
 
 /* ---- labels ---- */
 

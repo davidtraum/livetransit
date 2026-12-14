@@ -16,6 +16,7 @@ import {
   journeyMapOpen,
   journeyMapShape,
   journeyMapVehicles,
+  journeyVehicleFeatures,
   type JourneyFocus,
 } from '@/composables/useJourneyMap'
 import { isDesktop } from '@/composables/useLayout'
@@ -46,6 +47,8 @@ const PILL_ZOOM = 12.5
 const VIEW_KEY = 'livetransit.view'
 const DEFAULT_VIEW = { center: [10.45, 51.16] as [number, number], zoom: 5.8 }
 const TOP_INSET = 84 // search bar
+/** the journey on the map has no search bar on top */
+const JOURNEY_TOP_INSET = 24
 
 const router = useRouter()
 const container = ref<HTMLDivElement>()
@@ -561,7 +564,8 @@ function renderVehicles(ts: number) {
   if (!forceVehicleRender && ts - lastVehicleRender < interval) return
   forceVehicleRender = false
   lastVehicleRender = ts
-  const data = vehicleFeatures(map.getBounds(), selectedId.value)
+  // the journey on the map: its own vehicles, nothing else
+  const data = journeyMapOpen.value ? journeyVehicleFeatures() : vehicleFeatures(map.getBounds(), selectedId.value)
   const live = data.features.reduce((n, f) => n + (f.properties.live ? 1 : 0), 0)
   if (!live && liveShown) map.setPaintProperty('vehicle-live-pulse', 'circle-opacity', 0)
   liveShown = live
@@ -715,6 +719,15 @@ function focusJourney() {
   map.easeTo({ center: target.center, zoom: Math.max(map.getZoom(), 15), duration: 600 })
 }
 
+/** Everything on the map that is not the journey; hidden while the map shows it (the vehicles: see `renderVehicles`). */
+const NOT_THE_JOURNEY = [...STOP_LAYERS, 'search-pin', 'search-pin-label']
+
+function applyJourneyMode() {
+  if (!map) return
+  const visibility = journeyMapOpen.value ? 'none' : 'visible'
+  for (const layer of NOT_THE_JOURNEY) if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', visibility)
+}
+
 /** Which vehicles get a badge of their own: those of the journey's rides still ahead. */
 function updateJourneyVehicles() {
   if (!map?.getLayer('journey-vehicle')) return
@@ -797,7 +810,8 @@ function setUserPosition() {
 }
 
 function currentPadding() {
-  return { top: TOP_INSET, bottom: overlayInset.value.bottom, left: overlayInset.value.left, right: 0 }
+  const top = journeyMapOpen.value ? JOURNEY_TOP_INSET : TOP_INSET
+  return { top, bottom: overlayInset.value.bottom, left: overlayInset.value.left, right: 0 }
 }
 
 function applyPadding(animate: boolean) {
@@ -863,6 +877,7 @@ onMounted(() => {
     updateSelectedStop()
     updateJourney()
     updateJourneyVehicles()
+    applyJourneyMode()
     raf = requestAnimationFrame(loop)
   })
 
@@ -912,7 +927,13 @@ watch(
   },
   { deep: true },
 )
-watch(journeyMapOpen, (open) => aimJourney(open ? 'all' : null))
+watch(journeyMapOpen, (open) => {
+  // only the journey: its vehicles, no other stations, more room on top without the search bar
+  forceVehicleRender = true
+  applyJourneyMode()
+  applyPadding(true)
+  aimJourney(open ? 'all' : null)
+})
 watch(journeyMapFeatures, updateJourney)
 // more of the journey arrived (routes loaded, another way taken): all of it into view again, unless you moved the map
 watch(

@@ -32,6 +32,8 @@ const router = useRouter()
 const onMap = computed(
   () => route.name === 'home' || route.name === 'trip' || route.name === 'stop' || route.name === 'chat' || route.name === 'journeyMap',
 )
+/** the journey on the map: nothing but the journey, no search bar, no status */
+const journeyMap = computed(() => route.name === 'journeyMap')
 const withSheet = computed(() => route.name === 'trip' || route.name === 'stop' || route.name === 'chat' || route.name === 'journeyMap')
 
 // the URL is the source of truth for which vehicle or station is selected;
@@ -92,19 +94,19 @@ onBeforeUnmount(() => {
     <main class="main">
       <MapView />
 
-      <div v-show="onMap" class="top">
+      <div v-show="onMap && !journeyMap" class="top">
         <SearchBar class="search" />
       </div>
 
-      <div v-show="onMap" class="controls-slot">
-        <MapControls />
+      <div v-show="onMap" class="controls-slot" :class="{ 'no-search': journeyMap }">
+        <MapControls :filter="!journeyMap" />
       </div>
 
       <div class="toast-slot">
         <Toast />
       </div>
 
-      <div v-show="onMap" class="status" :class="{ 'with-sheet': withSheet }">
+      <div v-show="onMap && !journeyMap" class="status" :class="{ 'with-sheet': withSheet }">
         <MyTripBadge />
         <NearbyVehicles />
         <LiveStatus />
@@ -149,6 +151,11 @@ onBeforeUnmount(() => {
   top: calc(var(--safe-top) + 76px);
   right: calc(var(--safe-right) + 12px);
   z-index: 25;
+}
+
+/* no search bar above them */
+.controls-slot.no-search {
+  top: calc(var(--safe-top) + 12px);
 }
 
 .toast-slot {
@@ -198,7 +205,8 @@ onBeforeUnmount(() => {
     bottom: calc(var(--safe-bottom) + 18px);
   }
 
-  .controls-slot {
+  .controls-slot,
+  .controls-slot.no-search {
     top: calc(var(--safe-top) + 16px);
     right: calc(var(--safe-right) + 16px);
   }

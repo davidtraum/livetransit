@@ -213,7 +213,7 @@ watch(expanded, scrollToNow)
 </script>
 
 <template>
-  <MapSheet v-if="a && j" v-model:expanded="expanded" :label="t('journeyMap.label')" peek="36%" @close="close">
+  <MapSheet v-if="a && j" v-model:expanded="expanded" :label="t('journeyMap.label')" peek="36%" :search-bar="false" @close="close">
     <template #header>
       <header>
         <div class="title">

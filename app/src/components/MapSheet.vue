@@ -8,8 +8,14 @@ import { overlayInset } from '@/composables/useMap'
  * floating side panel on tablets & desktop. Keeps the map camera clear of it.
  */
 const props = withDefaults(
-  defineProps<{ label: string; /** height while collapsed on phones, in % of the map */ peek?: string }>(),
-  { peek: '34%' },
+  defineProps<{
+    label: string
+    /** height while collapsed on phones, in % of the map */
+    peek?: string
+    /** the search bar is on the map above it (tablets & desktop: the panel starts below it) */
+    searchBar?: boolean
+  }>(),
+  { peek: '34%', searchBar: true },
 )
 const emit = defineEmits<{ close: [] }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
@@ -115,7 +121,7 @@ onBeforeUnmount(() => {
   <aside
     ref="sheet"
     class="sheet"
-    :class="{ expanded: expanded || isDesktop }"
+    :class="{ expanded: expanded || isDesktop, 'no-search': !searchBar }"
     :style="{ '--peek': peek, '--expanded': `${EXPANDED * 100}%` }"
     :aria-label="label"
   >
@@ -214,6 +220,11 @@ onBeforeUnmount(() => {
     border-bottom: 1px solid var(--line);
     box-shadow: var(--shadow-float);
     animation: pop-in 180ms ease-out;
+  }
+
+  .sheet.no-search,
+  .sheet.no-search.expanded {
+    top: calc(var(--safe-top) + 16px);
   }
 
   .sheet::after {
