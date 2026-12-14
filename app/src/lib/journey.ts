@@ -509,3 +509,66 @@ export function suggestedAlights(
   const targets: { id?: string | null; name: string }[] = own ? [own.to] : [...ahead.flatMap((r) => [r.from, r.to]), goal]
   return options.filter((o) => targets.some((s) => sameStop(o.stop, s))).map((o) => o.index)
 }
+
+/* ---- what to do now ---- */
+
+/** From this long before a ride leaves you can be on board: check-in is offered then. */
+export const BOARDING_SECONDS = 3 * 60
+/** Before the start: "set off to the stop" from this long before you have to leave. */
+export const SET_OFF_SECONDS = 30 * 60
+
+export type JourneyGuide =
+  /**
+   * Before the first ride (`ride`): `leaveIn` until you have to set off (walks
+   * included), `departsIn` until it leaves; `setOff`: time to make your way to it.
+   */
+  | { kind: 'start'; ride: number; leaveIn: number; departsIn: number; setOff: boolean; boarding: boolean }
+  /** Changing at `at` to the ride `ride`, which leaves in `departsIn`. */
+  | { kind: 'change'; ride: number; at: string; departsIn: number; boarding: boolean }
+  /** On the ride `ride`: in `in` the next change at `at` (to the ride `next`), or the arrival there when `next` is null. */
+  | { kind: 'onboard'; ride: number; checkedIn: boolean; next: number | null; at: string; in: number }
+  /** All rides done: `in` until the walk to the address is done too. */
+  | { kind: 'walk'; in: number }
+
+const leaves = (s: JourneyStop) => s.time ?? s.scheduled ?? 0
+
+/**
+ * What the journey asks of you right now, for the line on top of it: when and
+ * where to set off, where to change, when to get off. `boarding`: the ride
+ * leaves so soon that you may be on board already (time to check in). Null
+ * when there is nothing to do (arrived, or the way on is missing).
+ */
+export function journeyGuide(
+  j: Journey,
+  pos: JourneyPosition,
+  now: number,
+  checkedInTrip: string | null,
+  tail: JourneyWalkLeg | null = null,
+): JourneyGuide | null {
+  if (pos.kind === 'end') {
+    return tail && tail.arr > now ? { kind: 'walk', in: tail.arr - now } : null
+  }
+  const leg = j.legs[pos.leg] as JourneyTransitLeg
+  const departsIn = leaves(leg.from) - now
+  const boarding = departsIn <= BOARDING_SECONDS && checkedInTrip !== leg.tripId && !leg.cancelled
+
+  if (pos.kind === 'before') {
+    const leaveIn = departsIn - walkSeconds(j.legs.slice(0, pos.leg))
+    return { kind: 'start', ride: pos.leg, leaveIn, departsIn, setOff: leaveIn <= SET_OFF_SECONDS, boarding }
+  }
+  if (pos.kind === 'change') {
+    let prev = pos.leg - 1
+    while (prev >= 0 && !isRide(j.legs[prev])) prev--
+    const at = prev >= 0 ? (j.legs[prev] as JourneyTransitLeg).to.name : leg.from.name
+    return { kind: 'change', ride: pos.leg, at, departsIn, boarding }
+  }
+  let next: number | null = null
+  for (let i = pos.leg + 1; i < j.legs.length; i++) {
+    if (isRide(j.legs[i])) {
+      next = i
+      break
+    }
+  }
+  const arrives = leg.to.time ?? leg.to.scheduled ?? now
+  return { kind: 'onboard', ride: pos.leg, checkedIn: checkedInTrip === leg.tripId, next, at: leg.to.name, in: Math.max(0, arrives - now) }
+}
