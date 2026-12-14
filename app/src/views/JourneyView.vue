@@ -28,7 +28,7 @@ import { following, tripProgress } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
-import { changeTimes, findStop, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
+import { alternativesAfter, changeTimes, findStop, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
@@ -79,8 +79,8 @@ function issueText(i: JourneyIssue): string {
 /** the way on from the last ride to the goal is missing (no connection found after a change) */
 const gap = computed(() => journeyProblems.value.find((i) => i.kind === 'gap') ?? null)
 
+/** how the rest is going, with the way to other connections: after the ride you are on */
 const status = computed(() => {
-  if (ended.value) return { cls: 'ok', icon: 'check' as const, text: t('current.arrived'), more: 0 }
   const top = journeyProblems.value[0]
   if (top) return { cls: top.severity, icon: 'alert' as const, text: issueText(top), more: journeyProblems.value.length - 1 }
   if (!realtime.value) return { cls: 'plain', icon: 'clock' as const, text: t('current.noRealtime'), more: 0 }
@@ -240,13 +240,24 @@ function toggleStops(i: number) {
 
 /* ---- actions ---- */
 
+/** the ride the alternatives come after; none checked in to the last ride to the goal */
+const altAfter = computed(() => {
+  const jj = j.value
+  const pos = journeyPos.value
+  return jj && pos ? alternativesAfter(jj, pos, checkin.value?.tripId ?? null, a.value?.incomplete) : null
+})
+
 const altOpen = ref(false)
-const altButton = ref<{ $el?: HTMLElement } | HTMLElement>()
+let altOpener: HTMLElement | null = null
+
+function openAlternatives(e: MouseEvent) {
+  altOpener = e.currentTarget as HTMLElement
+  altOpen.value = true
+}
 
 function closeAlternatives() {
   altOpen.value = false
-  const el = altButton.value
-  ;(el instanceof HTMLElement ? el : el?.$el)?.focus()
+  altOpener?.focus()
 }
 
 /** A vehicle counts as on its way shortly before it leaves its first stop. */
@@ -390,24 +401,6 @@ async function startCheckin() {
           </p>
         </header>
 
-        <!-- how it is going, and the way to other connections for the rest -->
-        <component
-          :is="ended ? 'p' : 'button'"
-          ref="altButton"
-          class="status"
-          :class="status.cls"
-          v-bind="ended ? {} : { type: 'button', 'aria-haspopup': 'dialog' }"
-          @click="!ended && (altOpen = true)"
-        >
-          <Icon :name="status.icon" class="status-icon" />
-          <span class="status-text">{{ status.text }}</span>
-          <span v-if="status.more" class="more">{{ t('current.more', { n: status.more }) }}</span>
-          <span v-if="!ended" class="status-action">
-            {{ t('current.alternatives') }}
-            <Icon name="chevron" />
-          </span>
-        </component>
-
         <button v-if="otherCheckin" class="checked-other" type="button" @click="showOnMap(otherCheckin.tripId)">
           <LineBadge :mode="otherCheckin.mode" :line="otherCheckin.line" size="sm" />
           <span class="checked-other-text">{{ t('current.checkedIn', { stop: otherCheckin.alightName }) }}</span>
@@ -439,6 +432,9 @@ async function startCheckin() {
                 {{ t('trip.checkIn') }}
               </button>
             </div>
+          </li>
+          <li v-else-if="ended" class="guide">
+            <p class="guide-title arrived"><Icon name="check" />{{ t('current.arrived') }}</p>
           </li>
 
           <template v-for="r in rows" :key="r.key">
@@ -556,6 +552,19 @@ async function startCheckin() {
                 </span>
               </div>
             </li>
+
+            <!-- how the rest is going, and the way to other connections for it -->
+            <li v-if="r.kind === 'ride' && r.index === altAfter" class="alt">
+              <button class="status" :class="status.cls" type="button" aria-haspopup="dialog" @click="openAlternatives">
+                <Icon :name="status.icon" class="status-icon" />
+                <span class="status-text">{{ status.text }}</span>
+                <span v-if="status.more" class="more">{{ t('current.more', { n: status.more }) }}</span>
+                <span class="status-action">
+                  {{ t('current.alternatives') }}
+                  <Icon name="chevron" />
+                </span>
+              </button>
+            </li>
           </template>
 
           <li v-if="gap" class="step problem gap">
@@ -563,7 +572,7 @@ async function startCheckin() {
             <span class="step-text">
               <b>{{ issueText(gap) }}</b>
             </span>
-            <button class="link" type="button" @click="altOpen = true">{{ t('current.alternatives') }}</button>
+            <button class="link" type="button" aria-haspopup="dialog" @click="openAlternatives">{{ t('current.alternatives') }}</button>
           </li>
 
           <li class="goal" :class="{ reached: ended }">
@@ -721,17 +730,20 @@ h1 {
   color: var(--green-dark) !important;
 }
 
-/* ---- status ---- */
+/* ---- status, after the ride you are on ---- */
+.alt {
+  margin: 4px 0;
+}
+
 .status {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  margin: 0 0 12px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 0;
   border-radius: var(--radius);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   text-align: left;
 }
@@ -773,7 +785,7 @@ h1 {
   height: 16px;
 }
 
-button.status:active {
+.status:active {
   transform: translateY(1px);
 }
 
@@ -1077,6 +1089,16 @@ button.status:active {
   font-weight: 700;
   line-height: 1.25;
   color: var(--ink);
+}
+
+.guide-title.arrived {
+  color: var(--green-dark);
+}
+
+.guide-title.arrived svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 .guide-text {

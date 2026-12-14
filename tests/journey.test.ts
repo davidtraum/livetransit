@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Journey, JourneyLeg, JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '../shared/types'
 import {
   activeJourneyOf,
+  alternativesAfter,
   applyTrip,
   bestConnection,
   continueWith,
@@ -373,5 +374,23 @@ describe('journeyGuide', () => {
     expect(journeyGuide(j, { kind: 'end' }, min(82), null, tail)).toEqual({ kind: 'walk', in: 180 })
     expect(journeyGuide(j, { kind: 'end' }, min(86), null, tail)).toBeNull()
     expect(journeyGuide(j, { kind: 'end' }, min(82), null)).toBeNull()
+  })
+})
+
+describe('alternativesAfter', () => {
+  const j = plan()
+
+  it('comes after the ride you are on, or the one you take next', () => {
+    expect(alternativesAfter(j, { kind: 'before', leg: 0 }, null)).toBe(0)
+    expect(alternativesAfter(j, { kind: 'ride', leg: 0 }, 'ice')).toBe(0)
+    expect(alternativesAfter(j, { kind: 'change', leg: 2 }, null)).toBe(2)
+    expect(alternativesAfter(j, { kind: 'ride', leg: 2 }, null)).toBe(2)
+  })
+
+  it('is gone checked in to the last ride to the goal, at the end and with the way on missing', () => {
+    expect(alternativesAfter(j, { kind: 'ride', leg: 2 }, 're')).toBeNull()
+    expect(alternativesAfter(j, { kind: 'before', leg: 0 }, 're')).toBeNull()
+    expect(alternativesAfter(j, { kind: 'end' }, null)).toBeNull()
+    expect(alternativesAfter(j, { kind: 'ride', leg: 0 }, 'ice', true)).toBeNull()
   })
 })
