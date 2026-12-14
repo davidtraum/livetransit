@@ -3,7 +3,7 @@ import { ALL_MODE_GROUPS } from '@shared/modes'
 import type { ModeGroup } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { locate, locating, userPosition } from '@/composables/useGeolocation'
+import { locate, locating, locationMessageKey, userPosition } from '@/composables/useGeolocation'
 import { flyTo } from '@/composables/useMap'
 import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
@@ -39,8 +39,8 @@ async function onLocate() {
   try {
     const p = await locate()
     flyTo(p.lon, p.lat, 15)
-  } catch {
-    toast(t('map.locationUnavailable'))
+  } catch (e) {
+    toast(t(locationMessageKey(e)))
   }
 }
 

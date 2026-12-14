@@ -3,7 +3,7 @@ import type { NearbyStop } from '@shared/nearby'
 import type { PlaceMatch, StopMarker } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { locate, userPosition } from '@/composables/useGeolocation'
+import { locate, locationMessageKey, userPosition } from '@/composables/useGeolocation'
 import { clearRecentPlaces, recentPlaces, type PlannerPlace } from '@/composables/usePlanner'
 import { findNearbyStops } from '@/composables/useStops'
 import { formatDistance, formatNumber, modeLabel } from '@/i18n'
@@ -103,7 +103,8 @@ const NEARBY_RADIUS = 2000
 const NEARBY_LIMIT = 15
 
 const view = ref<'search' | 'nearby'>('search')
-const nearbyState = ref<'locating' | 'loading' | 'list' | 'denied' | 'failed'>('locating')
+const nearbyState = ref<'locating' | 'loading' | 'list' | 'noLocation' | 'failed'>('locating')
+const locationError = ref('location.unavailable')
 const nearby = shallowRef<NearbyStop[]>([])
 let nearbyController: AbortController | null = null
 let releaseNearbyBack: (() => void) | null = null
@@ -123,8 +124,10 @@ async function loadNearby() {
   try {
     // the position is kept up to date once it has been located
     pos = userPosition.value ?? (await locate())
-  } catch {
-    if (!ctl.signal.aborted) nearbyState.value = 'denied'
+  } catch (e) {
+    if (ctl.signal.aborted) return
+    locationError.value = locationMessageKey(e)
+    nearbyState.value = 'noLocation'
     return
   }
   if (ctl.signal.aborted) return
@@ -183,8 +186,8 @@ onBeforeUnmount(() => {
           <Icon name="spinner" />
           {{ t(nearbyState === 'locating' ? 'planner.nearby.locating' : 'planner.nearby.loading') }}
         </p>
-        <div v-else-if="nearbyState === 'denied' || nearbyState === 'failed'" class="status-block">
-          <p>{{ t(nearbyState === 'denied' ? 'planner.nearby.denied' : 'planner.nearby.failed') }}</p>
+        <div v-else-if="nearbyState === 'noLocation' || nearbyState === 'failed'" class="status-block">
+          <p>{{ t(nearbyState === 'noLocation' ? locationError : 'planner.nearby.failed') }}</p>
           <button class="btn" type="button" @click="loadNearby">{{ t('planner.retry') }}</button>
         </div>
         <template v-else>

@@ -1,5 +1,5 @@
 import { Geolocation } from '@capacitor/geolocation'
-import { ensurePermission } from '@/composables/useGeolocation'
+import { ensurePermission, isPermissionError } from '@/composables/useGeolocation'
 
 export interface Fix {
   lat: number
@@ -40,9 +40,7 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (e: Erro
       const { latitude: lat, longitude: lon, accuracy, speed } = p.coords
       onFix({ lat, lon, accuracy, speed: speed ?? null, timestamp: p.timestamp })
     } else if (err) {
-      // browsers report a refused permission as code 1
-      const denied = (err as { code?: number }).code === 1 || /denied/i.test(String((err as Error).message ?? err))
-      onError(denied ? new LocationDenied() : new Error(String((err as Error).message ?? err)))
+      onError(isPermissionError(err) ? new LocationDenied() : new Error(String((err as Error).message ?? err)))
     }
   })
   return { stop: () => Geolocation.clearWatch({ id }) }

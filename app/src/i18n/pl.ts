@@ -64,7 +64,11 @@ const pl: Messages = {
     filter: 'Filtruj środki transportu',
     filterActive: 'Filtruj środki transportu (widoczne: {visible} z {total})',
     filterTitle: 'Co chcesz zobaczyć?',
-    locationUnavailable: 'Lokalizacja niedostępna. Zezwól na usługi lokalizacji.',
+  },
+  location: {
+    denied: 'Bez lokalizacji to niestety nie zadziała. Zezwól na dostęp do lokalizacji i spróbuj ponownie.',
+    blocked: 'Strona może korzystać z Twojej lokalizacji, ale urządzenie ją blokuje. Włącz lokalizację i zezwól przeglądarce na dostęp do niej (Android: Ustawienia › Aplikacje › Chrome › Uprawnienia › Lokalizacja).',
+    unavailable: 'Nie udało się teraz ustalić Twojej lokalizacji. Czy lokalizacja jest włączona? Spróbuj ponownie za chwilę, najlepiej z widokiem na niebo.',
   },
   search: {
     placeholder: 'Przystanek, miejsce lub linia',
@@ -130,7 +134,6 @@ const pl: Messages = {
   nearby: {
     button: 'Zamelduj się teraz',
     locating: 'Ustalanie lokalizacji …',
-    denied: 'Bez lokalizacji to niestety nie zadziała. Zezwól na dostęp do lokalizacji i spróbuj ponownie.',
     hint: 'Już jesteś w środku? Wybierz swój pojazd i zamelduj się.',
     via: 'przez {stop}',
     unknownDestination: 'Cel nieznany',
@@ -317,7 +320,6 @@ const pl: Messages = {
       locating: 'Szukam twojej lokalizacji …',
       loading: 'Szukam przystanków …',
       none: 'Brak przystanków w promieniu {km} km.',
-      denied: 'Bez lokalizacji to niestety nie zadziała. Zezwól na dostęp do lokalizacji i spróbuj ponownie.',
       failed: 'Nie udało się wczytać przystanków.',
     },
     swap: 'Zamień start i cel',

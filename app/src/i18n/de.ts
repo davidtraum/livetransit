@@ -63,7 +63,11 @@ const de = {
     filter: 'Verkehrsmittel filtern',
     filterActive: 'Verkehrsmittel filtern ({visible} von {total} sichtbar)',
     filterTitle: 'Was willst du sehen?',
-    locationUnavailable: 'Standort nicht verfügbar. Bitte Ortungsdienste erlauben.',
+  },
+  location: {
+    denied: 'Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.',
+    blocked: 'Die Website darf deinen Standort nutzen, aber dein Gerät blockiert ihn. Schalte die Ortung ein und erlaube deinem Browser den Standortzugriff (Android: Einstellungen › Apps › Chrome › Berechtigungen › Standort).',
+    unavailable: 'Dein Standort konnte gerade nicht ermittelt werden. Ist die Ortung eingeschaltet? Versuch es gleich nochmal, am besten mit freier Sicht zum Himmel.',
   },
   search: {
     placeholder: 'Haltestelle, Ort oder Linie',
@@ -126,7 +130,6 @@ const de = {
   nearby: {
     button: 'Jetzt einchecken',
     locating: 'Suche deinen Standort …',
-    denied: 'Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.',
     hint: 'Sitzt du schon drin? Wähl dein Fahrzeug und check ein.',
     via: 'über {stop}',
     unknownDestination: 'Ziel unbekannt',
@@ -311,7 +314,6 @@ const de = {
       locating: 'Suche deinen Standort …',
       loading: 'Suche Haltestellen …',
       none: 'Keine Haltestellen im Umkreis von {km} km.',
-      denied: 'Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.',
       failed: 'Haltestellen konnten nicht geladen werden.',
     },
     swap: 'Start und Ziel tauschen',
