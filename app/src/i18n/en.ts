@@ -491,7 +491,6 @@ const en: Messages = {
     },
   },
   journeyMap: {
-    open: 'Map',
     openTitle: 'Show the trip with its stations and changes on the map',
     label: 'Trip on the map',
     back: 'Back to the trip',

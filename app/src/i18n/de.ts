@@ -495,7 +495,6 @@ const de = {
     },
   },
   journeyMap: {
-    open: 'Karte',
     openTitle: 'Fahrt mit Bahnhöfen und Umstiegen auf der Karte zeigen',
     label: 'Fahrt auf der Karte',
     back: 'Zurück zur Fahrt',

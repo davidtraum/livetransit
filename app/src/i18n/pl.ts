@@ -501,7 +501,6 @@ const pl: Messages = {
     },
   },
   journeyMap: {
-    open: 'Mapa',
     openTitle: 'Pokaż podróż ze stacjami i przesiadkami na mapie',
     label: 'Podróż na mapie',
     back: 'Wróć do podróży',

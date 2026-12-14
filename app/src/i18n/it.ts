@@ -497,7 +497,6 @@ const it: Messages = {
     },
   },
   journeyMap: {
-    open: 'Mappa',
     openTitle: 'Mostra il viaggio con stazioni e cambi sulla mappa',
     label: 'Viaggio sulla mappa',
     back: 'Torna al viaggio',
