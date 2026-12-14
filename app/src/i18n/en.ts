@@ -315,6 +315,11 @@ const en: Messages = {
       loading: 'Finding stops …',
       none: 'No stops within {km} km.',
       failed: 'Could not load stops.',
+      tabs: {
+        list: 'List',
+        map: 'Map',
+      },
+      mapHint: 'Tap a stop to choose it.',
     },
     swap: 'Swap start and destination',
     reverse: 'Reverse route',

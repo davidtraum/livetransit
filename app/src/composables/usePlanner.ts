@@ -142,6 +142,10 @@ export type PlannerTab = 'search' | 'saved'
 /** the tab the planner shows: the search with its results, or the saved connections */
 export const plannerTab = ref<PlannerTab>('search')
 
+export type NearbyTab = 'list' | 'map'
+/** how "Haltestellen in der Nähe" shows the stations; kept for the session */
+export const nearbyTab = ref<NearbyTab>('list')
+
 // ---- results ----
 
 export const journeys = shallowRef<Journey[]>([])

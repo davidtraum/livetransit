@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { distance } from '../shared/geo'
-import { nearestStops } from '../shared/nearby'
+import { nearbyBounds, nearestStops } from '../shared/nearby'
 import { lonLatToTile, STOP_TILE_ZOOM, tileBounds, tilesAround } from '../shared/tiles'
 import type { StopMarker } from '../shared/types'
 
@@ -78,5 +78,35 @@ describe('nearestStops', () => {
   it('puts the busier one first at the same distance', () => {
     const list = nearestStops([stop('quiet', 0.002, 1), stop('busy', 0.002, 5)], here, 2000, 10)
     expect(list.map((n) => n.stop.id)).toEqual(['busy', 'quiet'])
+  })
+})
+
+describe('nearbyBounds', () => {
+  const here = { lat: 50.11, lon: 8.68 }
+  const near = (id: string, lat: number, lon: number) => ({
+    stop: { id, name: id, lat, lon, modes: ['bus'], importance: 1 } satisfies StopMarker,
+    distance: 0,
+  })
+
+  it('takes in the point and every station', () => {
+    const stops = [near('n', 50.12, 8.681), near('sw', 50.105, 8.67), near('e', 50.111, 8.69)]
+    expect(nearbyBounds(here, stops)).toEqual([
+      [8.67, 50.105],
+      [8.69, 50.12],
+    ])
+  })
+
+  it('keeps the point inside when all stations lie to one side', () => {
+    expect(nearbyBounds(here, [near('ne', 50.12, 8.69)])).toEqual([
+      [8.68, 50.11],
+      [8.69, 50.12],
+    ])
+  })
+
+  it('is just the point without stations', () => {
+    expect(nearbyBounds(here, [])).toEqual([
+      [8.68, 50.11],
+      [8.68, 50.11],
+    ])
   })
 })

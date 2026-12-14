@@ -321,6 +321,11 @@ const it: Messages = {
       loading: 'Cerco fermate …',
       none: 'Nessuna fermata entro {km} km.',
       failed: 'Impossibile caricare le fermate.',
+      tabs: {
+        list: 'Elenco',
+        map: 'Mappa',
+      },
+      mapHint: 'Tocca una fermata per sceglierla.',
     },
     swap: 'Inverti partenza e destinazione',
     reverse: 'Inverti il percorso',

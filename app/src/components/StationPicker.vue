@@ -4,7 +4,7 @@ import type { PlaceMatch, StopMarker } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { locate, locationMessageKey, userPosition } from '@/composables/useGeolocation'
-import { clearRecentPlaces, recentPlaces, type PlannerPlace } from '@/composables/usePlanner'
+import { clearRecentPlaces, nearbyTab, recentPlaces, type NearbyTab, type PlannerPlace } from '@/composables/usePlanner'
 import { findNearbyStops } from '@/composables/useStops'
 import { formatDistance, formatNumber, modeLabel } from '@/i18n'
 import { geocode } from '@/lib/api'
@@ -12,11 +12,12 @@ import { onBack } from '@/lib/back'
 import { matchRecents } from '@/lib/recents'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
+import NearbyMap from './NearbyMap.vue'
 
 /**
  * Full-screen dialog to pick a station or address (a centered panel on wide
  * screens). Besides the search it offers "Mein Standort" and, like the DB
- * Navigator, the stations around the user.
+ * Navigator, the stations around the user, as a list or on a map.
  */
 const props = defineProps<{
   title: string
@@ -106,6 +107,11 @@ const view = ref<'search' | 'nearby'>('search')
 const nearbyState = ref<'locating' | 'loading' | 'list' | 'noLocation' | 'failed'>('locating')
 const locationError = ref('location.unavailable')
 const nearby = shallowRef<NearbyStop[]>([])
+/** where the stations were searched around */
+const nearbyFrom = shallowRef<{ lat: number; lon: number } | null>(null)
+/** the station tapped on the map, shown below it to be picked */
+const mapSelected = ref<string | null>(null)
+const mapSelectedStop = computed(() => nearby.value.find((n) => n.stop.id === mapSelected.value) ?? null)
 let nearbyController: AbortController | null = null
 let releaseNearbyBack: (() => void) | null = null
 
@@ -119,6 +125,7 @@ async function loadNearby() {
   nearbyController?.abort()
   const ctl = (nearbyController = new AbortController())
   nearby.value = []
+  mapSelected.value = null
   nearbyState.value = 'locating'
   let pos
   try {
@@ -132,6 +139,7 @@ async function loadNearby() {
   }
   if (ctl.signal.aborted) return
   nearbyState.value = 'loading'
+  nearbyFrom.value = { lat: pos.lat, lon: pos.lon }
   try {
     nearby.value = await findNearbyStops(pos, NEARBY_RADIUS, NEARBY_LIMIT, ctl.signal)
     nearbyState.value = 'list'
@@ -146,6 +154,10 @@ function leaveNearby() {
   releaseNearbyBack = null
   view.value = 'search'
   void nextTick(() => input.value?.focus())
+}
+
+function selectNearbyTab(tab: NearbyTab) {
+  nearbyTab.value = tab
 }
 
 function pickStop(s: StopMarker) {
@@ -172,7 +184,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="backdrop" @click.self="close" @keydown.esc="back">
-    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <section class="dialog" :class="{ tall: view === 'nearby' }" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <header>
         <button v-if="view === 'nearby'" class="close" type="button" :aria-label="t('common.back')" @click="leaveNearby">
           <Icon name="chevron" class="back-icon" />
@@ -181,30 +193,102 @@ onBeforeUnmount(() => {
         <h2 id="picker-title">{{ view === 'nearby' ? t('planner.nearby.title') : title }}</h2>
       </header>
 
-      <div v-if="view === 'nearby'" class="list nearby" aria-live="polite">
-        <p v-if="nearbyState === 'locating' || nearbyState === 'loading'" class="status">
-          <Icon name="spinner" />
-          {{ t(nearbyState === 'locating' ? 'planner.nearby.locating' : 'planner.nearby.loading') }}
-        </p>
-        <div v-else-if="nearbyState === 'noLocation' || nearbyState === 'failed'" class="status-block">
-          <p>{{ t(nearbyState === 'noLocation' ? locationError : 'planner.nearby.failed') }}</p>
-          <button class="btn" type="button" @click="loadNearby">{{ t('planner.retry') }}</button>
-        </div>
-        <template v-else>
-          <button v-for="n in nearby" :key="n.stop.id" class="row" type="button" @click="pickStop(n.stop)">
-            <span class="place-icon stop"><Icon name="stop" /></span>
-            <span class="row-text">
-              <span class="row-title">{{ n.stop.name }}</span>
-              <span class="row-sub">
-                <span v-for="m in n.stop.modes.slice(0, 5)" :key="m" class="mode-dot" :style="{ background: MODE_STYLE[m].color }" />
-                <span class="row-modes">{{ modeNames(n.stop) }}</span>
-              </span>
-            </span>
-            <span class="row-distance">{{ formatDistance(n.distance) }}</span>
+      <template v-if="view === 'nearby'">
+        <div class="tabs" role="tablist" :aria-label="t('planner.nearby.title')">
+          <button
+            id="nearby-tab-list"
+            class="tab"
+            :class="{ active: nearbyTab === 'list' }"
+            type="button"
+            role="tab"
+            :aria-selected="nearbyTab === 'list'"
+            aria-controls="nearby-panel"
+            @click="selectNearbyTab('list')"
+          >
+            <Icon name="list" />
+            <span class="tab-label">{{ t('planner.nearby.tabs.list') }}</span>
           </button>
-          <p v-if="nearby.length === 0" class="empty">{{ t('planner.nearby.none', { km: formatNumber(NEARBY_RADIUS / 1000) }) }}</p>
-        </template>
-      </div>
+          <button
+            id="nearby-tab-map"
+            class="tab"
+            :class="{ active: nearbyTab === 'map' }"
+            type="button"
+            role="tab"
+            :aria-selected="nearbyTab === 'map'"
+            aria-controls="nearby-panel"
+            @click="selectNearbyTab('map')"
+          >
+            <Icon name="map" />
+            <span class="tab-label">{{ t('planner.nearby.tabs.map') }}</span>
+          </button>
+        </div>
+
+        <div
+          v-if="nearbyState !== 'list' || nearbyTab === 'list' || !nearbyFrom"
+          id="nearby-panel"
+          class="list"
+          role="tabpanel"
+          :aria-labelledby="`nearby-tab-${nearbyTab}`"
+          aria-live="polite"
+        >
+          <p v-if="nearbyState === 'locating' || nearbyState === 'loading'" class="status">
+            <Icon name="spinner" />
+            {{ t(nearbyState === 'locating' ? 'planner.nearby.locating' : 'planner.nearby.loading') }}
+          </p>
+          <div v-else-if="nearbyState === 'noLocation' || nearbyState === 'failed'" class="status-block">
+            <p>{{ t(nearbyState === 'noLocation' ? locationError : 'planner.nearby.failed') }}</p>
+            <button class="btn" type="button" @click="loadNearby">{{ t('planner.retry') }}</button>
+          </div>
+          <template v-else>
+            <button v-for="n in nearby" :key="n.stop.id" class="row" type="button" @click="pickStop(n.stop)">
+              <span class="place-icon stop"><Icon name="stop" /></span>
+              <span class="row-text">
+                <span class="row-title">{{ n.stop.name }}</span>
+                <span class="row-sub">
+                  <span v-for="m in n.stop.modes.slice(0, 5)" :key="m" class="mode-dot" :style="{ background: MODE_STYLE[m].color }" />
+                  <span class="row-modes">{{ modeNames(n.stop) }}</span>
+                </span>
+              </span>
+              <span class="row-distance">{{ formatDistance(n.distance) }}</span>
+            </button>
+            <p v-if="nearby.length === 0" class="empty">{{ t('planner.nearby.none', { km: formatNumber(NEARBY_RADIUS / 1000) }) }}</p>
+          </template>
+        </div>
+
+        <div v-else id="nearby-panel" class="map-panel" role="tabpanel" aria-labelledby="nearby-tab-map">
+          <div class="map-box">
+            <NearbyMap
+              :stops="nearby"
+              :from="nearbyFrom"
+              :position="userPosition"
+              :selected="mapSelected"
+              @select="mapSelected = $event"
+            />
+          </div>
+          <div class="map-footer" aria-live="polite">
+            <button v-if="mapSelectedStop" class="row" type="button" @click="pickStop(mapSelectedStop.stop)">
+              <span class="place-icon stop"><Icon name="stop" /></span>
+              <span class="row-text">
+                <span class="row-title">{{ mapSelectedStop.stop.name }}</span>
+                <span class="row-sub">
+                  <span
+                    v-for="m in mapSelectedStop.stop.modes.slice(0, 5)"
+                    :key="m"
+                    class="mode-dot"
+                    :style="{ background: MODE_STYLE[m].color }"
+                  />
+                  <span class="row-modes">{{ modeNames(mapSelectedStop.stop) }}</span>
+                </span>
+              </span>
+              <span class="row-distance">{{ formatDistance(mapSelectedStop.distance) }}</span>
+              <Icon name="chevron" class="row-chevron" />
+            </button>
+            <p v-else class="map-hint">
+              {{ nearby.length ? t('planner.nearby.mapHint') : t('planner.nearby.none', { km: formatNumber(NEARBY_RADIUS / 1000) }) }}
+            </p>
+          </div>
+        </div>
+      </template>
 
       <template v-else>
         <div class="search">
@@ -596,9 +680,102 @@ h3 {
   margin: 0;
 }
 
-/* without the search field the list starts right below the title */
-.list.nearby {
-  margin-top: 8px;
+/* ---- nearby: list | map ---- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  margin: 8px calc(var(--safe-right) + 12px) 12px calc(var(--safe-left) + 12px);
+  padding: 4px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tab svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab:hover {
+  background: var(--surface-soft);
+}
+
+.tab.active {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+.tab:focus-visible {
+  outline: 3px solid var(--blue-soft);
+  outline-offset: 1px;
+}
+
+.map-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border-top: 2px solid var(--line);
+  background: var(--surface);
+}
+
+.map-box {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  overflow: hidden;
+}
+
+/* the tapped station, to be picked; the same height with or without one, so the map does not jump */
+.map-footer {
+  flex-shrink: 0;
+  min-height: 66px;
+  padding-bottom: var(--safe-bottom);
+  border-top: 2px solid var(--line);
+  background: var(--surface);
+}
+
+.map-footer .row {
+  border-bottom: 0;
+}
+
+.map-hint {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  margin: 0;
+  padding: 0 calc(var(--safe-right) + 18px) 0 calc(var(--safe-left) + 18px);
+  font-weight: 700;
+  color: var(--ink-soft);
 }
 
 @keyframes slide-up {
@@ -636,8 +813,22 @@ h3 {
     padding: 12px 16px 4px 10px;
   }
 
-  .search {
+  .search,
+  .tabs {
     margin: 8px 16px 14px;
+  }
+
+  /* stations nearby: as tall as it gets, so switching to the map does not resize the panel */
+  .dialog.tall {
+    height: min(680px, 84vh);
+  }
+
+  .map-footer {
+    padding-bottom: 0;
+  }
+
+  .map-hint {
+    padding: 0 18px;
   }
 
   .section,

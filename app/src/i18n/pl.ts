@@ -325,6 +325,11 @@ const pl: Messages = {
       loading: 'Szukam przystanków …',
       none: 'Brak przystanków w promieniu {km} km.',
       failed: 'Nie udało się wczytać przystanków.',
+      tabs: {
+        list: 'Lista',
+        map: 'Mapa',
+      },
+      mapHint: 'Stuknij przystanek, aby go wybrać.',
     },
     swap: 'Zamień start i cel',
     reverse: 'Odwróć trasę',
