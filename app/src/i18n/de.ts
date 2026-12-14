@@ -322,7 +322,6 @@ const de = {
     rideCancelled: 'Diese Fahrt fällt aus.',
     follow: 'Live verfolgen',
     liveChip: '{line} live',
-    liveFrom: 'Live ab {time}, sobald der Zug unterwegs ist',
     stops: 'Keine Zwischenhalte | 1 Zwischenhalt | {n} Zwischenhalte',
     walk: '{duration} Fußweg',
     walkDistance: '{duration} Fußweg ({distance})',

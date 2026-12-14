@@ -318,7 +318,6 @@ const en: Messages = {
     rideCancelled: 'This trip is cancelled.',
     follow: 'Follow live',
     liveChip: '{line} live',
-    liveFrom: 'Live from {time}, once the train is on its way',
     stops: 'No intermediate stops | 1 intermediate stop | {n} intermediate stops',
     walk: '{duration} walk',
     walkDistance: '{duration} walk ({distance})',

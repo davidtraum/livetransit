@@ -218,9 +218,6 @@ const walkText = (w: JourneyWalkLeg) => {
               <Icon name="follow" />
               {{ t('journey.follow') }}
             </button>
-            <p v-else-if="!s.leg.cancelled && s.leg.runStart && now < s.leg.runStart" class="hint">
-              {{ t('journey.liveFrom', { time: formatTime(s.leg.runStart - LIVE_LEAD_SECONDS) }) }}
-            </p>
 
             <button v-if="s.leg.intermediate.length" class="stops-toggle" type="button" :aria-expanded="openStops.has(si)" @click="toggleStops(si)">
               <Icon name="chevron" :class="{ open: openStops.has(si) }" />
@@ -639,13 +636,6 @@ const walkText = (w: JourneyWalkLeg) => {
 .live-btn svg {
   width: 18px;
   height: 18px;
-}
-
-.hint {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-mute);
 }
 
 .stops-toggle {

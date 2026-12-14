@@ -324,7 +324,6 @@ const it: Messages = {
     rideCancelled: 'Questa corsa è cancellata.',
     follow: 'Segui in diretta',
     liveChip: '{line} live',
-    liveFrom: 'In diretta dalle {time}, appena il treno è in viaggio',
     stops: 'Nessuna fermata intermedia | 1 fermata intermedia | {n} fermate intermedie',
     walk: '{duration} a piedi',
     walkDistance: '{duration} a piedi ({distance})',
