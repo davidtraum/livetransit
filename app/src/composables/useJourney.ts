@@ -56,6 +56,8 @@ export const journeyTrips = shallowRef<TripsById>({})
 export const journeyNow = ref(serverNow())
 /** the tab is open: its data is loaded more often */
 export const journeyViewOpen = ref(false)
+/** what was stored on the device has been read: no journey from then on means there is none */
+export const journeyRestored = ref(false)
 
 /** The journey with the live data of its vehicles. */
 export const currentJourney = computed(() => (activeJourney.value ? liveJourney(activeJourney.value.journey, journeyTrips.value) : null))
@@ -325,6 +327,7 @@ export function startJourneySync(): () => void {
       if (a && serverNow() <= journeyExpiresAt(a)) store(a)
       else if (raw) saveJson(STORAGE_KEY, null)
     }
+    journeyRestored.value = true
     journeyNow.value = serverNow()
     // a new check-in (also one picked up after a restart) can change the journey
     stopWatch = watch(

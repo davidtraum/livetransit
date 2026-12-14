@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import ChatSheet from './components/ChatSheet.vue'
+import JourneyMapSheet from './components/JourneyMapSheet.vue'
 import JourneyView from './views/JourneyView.vue'
 import StopSheet from './components/StopSheet.vue'
 import TripSheet from './components/TripSheet.vue'
@@ -23,6 +24,7 @@ export const router = createRouter({
     { path: '/chat', name: 'chat', component: ChatSheet },
     { path: '/verbindungen', name: 'planner', component: PlannerView },
     { path: '/fahrt', name: 'journey', component: JourneyView },
+    { path: '/fahrt/karte', name: 'journeyMap', component: JourneyMapSheet },
     { path: '/profil', name: 'profile', component: ProfileView },
     { path: '/profil/statistik', name: 'stats', component: StatsView },
     { path: '/profil/fahrten', name: 'rides', component: RidesView },
