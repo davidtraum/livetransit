@@ -64,7 +64,11 @@ const it: Messages = {
     filter: 'Filtra mezzi di trasporto',
     filterActive: 'Filtra mezzi di trasporto ({visible} di {total} visibili)',
     filterTitle: 'Cosa vuoi vedere?',
-    locationUnavailable: 'Posizione non disponibile. Attiva i servizi di localizzazione.',
+  },
+  location: {
+    denied: 'Senza la tua posizione purtroppo non funziona. Consenti l’accesso alla posizione e riprova.',
+    blocked: 'Il sito può usare la tua posizione, ma il dispositivo la blocca. Attiva la localizzazione e consenti al browser di accedervi (Android: Impostazioni › App › Chrome › Autorizzazioni › Posizione).',
+    unavailable: 'Al momento non è stato possibile determinare la tua posizione. La localizzazione è attiva? Riprova tra poco, possibilmente all’aperto.',
   },
   search: {
     placeholder: 'Fermata, luogo o linea',
@@ -128,7 +132,6 @@ const it: Messages = {
   nearby: {
     button: 'Fai il check-in ora',
     locating: 'Cerco la tua posizione …',
-    denied: 'Senza la tua posizione purtroppo non funziona. Consenti l’accesso alla posizione e riprova.',
     hint: 'Sei già a bordo? Scegli il tuo veicolo e fai il check-in.',
     via: 'via {stop}',
     unknownDestination: 'Destinazione sconosciuta',
@@ -160,6 +163,7 @@ const it: Messages = {
       timeout: 'Check-in terminato automaticamente (tempo scaduto).',
       offRoute: 'Check-in terminato: non sei più sul percorso.',
       user: 'Check-in terminato.',
+      elsewhere: 'Check-in terminato: ora hai fatto il check-in su un altro dispositivo.',
     },
     resumed: 'Il check-in su {line} continua.',
     noGpsHint: 'Nessuna posizione GPS: hai comunque il check-in e puoi partecipare alla chat. Ricevi punti solo mentre condividi la tua posizione tramite GPS.',
@@ -315,7 +319,6 @@ const it: Messages = {
       locating: 'Cerco la tua posizione …',
       loading: 'Cerco fermate …',
       none: 'Nessuna fermata entro {km} km.',
-      denied: 'Senza la tua posizione purtroppo non funziona. Consenti l’accesso alla posizione e riprova.',
       failed: 'Impossibile caricare le fermate.',
     },
     swap: 'Inverti partenza e destinazione',
@@ -378,6 +381,8 @@ const it: Messages = {
     saved: 'Salvato',
     saveHint: 'Resta visibile fino a 24 ore dopo l’arrivo.',
     savedHint: 'Salvato fino a 24 ore dopo l’arrivo.',
+    saveHintSynced: 'Resta visibile su tutti i tuoi dispositivi fino a 24 ore dopo l’arrivo.',
+    savedHintSynced: 'Salvato su tutti i tuoi dispositivi fino a 24 ore dopo l’arrivo.',
   },
   onboarding: {
     label: 'Introduzione',
@@ -461,13 +466,13 @@ const it: Messages = {
     chatTitle: 'Chat a bordo',
     chat: 'Dopo il check-in puoi chattare con gli altri sullo stesso veicolo. Prima di essere salvati, nomi e messaggi vengono controllati per contenuti offensivi dal modello Jev di TypeSafe (typesafe.ai) e quindi trasmessi a TypeSafe. Conserviamo al massimo gli ultimi 100 messaggi per corsa e cancelliamo tutto un giorno dopo l’ultimo messaggio.',
     accountTitle: 'Accesso con Google (facoltativo)',
-    account: 'Se accedi con Google, Google ci trasmette l’ID dell’account, il nome, l’indirizzo e-mail e la foto del profilo. Conserviamo: l’ID dell’account, l’indirizzo e-mail (lo vedi solo tu), il tuo nome e la tua foto, i tuoi accessi (solo come checksum, scadono dopo 180 giorni di inattività), i tuoi viaggi degli ultimi cinque anni con linea, fermata di salita e di discesa, orari, ritardo e distanza percorsa (solo come numero) e i tuoi punti – mai la tua posizione. Nel browser la pagina carica a questo scopo il servizio di accesso di Google, che può impostare cookie propri.',
+    account: 'Se accedi con Google, Google ci trasmette l’ID dell’account, il nome, l’indirizzo e-mail e la foto del profilo. Conserviamo: l’ID dell’account, l’indirizzo e-mail (lo vedi solo tu), il tuo nome e la tua foto, i tuoi accessi (solo come checksum, scadono dopo 180 giorni di inattività), i tuoi viaggi degli ultimi cinque anni con linea, fermata di salita e di discesa, orari, ritardo e distanza percorsa (solo come numero), i tuoi punti e i collegamenti salvati (fino a un giorno dopo l’arrivo, così li vedi su tutti i tuoi dispositivi) – mai la tua posizione. Nel browser la pagina carica a questo scopo il servizio di accesso di Google, che può impostare cookie propri.',
     deviceTitle: 'Sul tuo dispositivo',
-    device: 'Nella memoria del dispositivo restano la lingua scelta, la porzione di mappa, i filtri, il tuo nome in chat, l’ID casuale del dispositivo, un check-in in corso e, se hai effettuato l’accesso, il tuo token di accesso.',
+    device: 'Nella memoria del dispositivo restano la lingua scelta, la porzione di mappa, i filtri, il tuo nome in chat, l’ID casuale del dispositivo, un check-in in corso, i collegamenti salvati e, se hai effettuato l’accesso, il tuo token di accesso.',
     legalTitle: 'Base giuridica e destinatari',
     legal: 'Trattiamo i dati per offrirti le funzioni che usi (art. 6, par. 1, lett. b GDPR) e per un funzionamento sicuro e senza abusi (art. 6, par. 1, lett. f GDPR). Cloudflare, Google e TypeSafe possono trattare dati anche fuori dall’UE. I tuoi dati non vengono venduti né usati per pubblicità.',
     rightsTitle: 'Cancellazione e i tuoi diritti',
-    rights: 'Nel profilo puoi cancellare il tuo account in qualsiasi momento; profilo, foto, accessi e corse spariscono subito. Hai diritto di accesso, rettifica, cancellazione, limitazione del trattamento, portabilità dei dati e opposizione: scrivi a {email}. Puoi anche presentare reclamo a un’autorità per la protezione dei dati.',
+    rights: 'Nel profilo puoi cancellare il tuo account in qualsiasi momento; profilo, foto, accessi, corse e collegamenti salvati spariscono subito. Hai diritto di accesso, rettifica, cancellazione, limitazione del trattamento, portabilità dei dati e opposizione: scrivi a {email}. Puoi anche presentare reclamo a un’autorità per la protezione dei dati.',
   },
 }
 

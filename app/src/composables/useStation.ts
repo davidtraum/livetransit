@@ -10,6 +10,8 @@ export const selectedStopId = ref<string | null>(null)
 export const stopInfo = shallowRef<StopInfo | null>(null)
 export const boardKind = ref<StopEventKind>('departures')
 export const boardEvents = shallowRef<StopEvent[]>([])
+/** Which board the loaded events belong to: after a tab switch the old ones stay until the new ones arrive. */
+export const boardEventsKind = ref<StopEventKind>('departures')
 export const boardLoading = ref(false)
 export const boardError = ref<string | null>(null)
 /** Cursor for the events after the loaded ones, null = nothing more. */
@@ -50,12 +52,17 @@ async function loadBoard(id: string, kind: StopEventKind, initial: boolean) {
       boardEvents.value = [...board.events, ...later]
     } else {
       boardEvents.value = board.events
+      boardEventsKind.value = kind
       boardCursor.value = board.nextCursor
     }
     boardError.value = null
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (initial) boardError.value = t(kind === 'departures' ? 'stop.departuresFailed' : 'stop.arrivalsFailed')
+    if (initial) {
+      // the other tab's events would pass for this one's
+      if (boardEventsKind.value !== kind) boardEvents.value = []
+      boardError.value = t(kind === 'departures' ? 'stop.departuresFailed' : 'stop.arrivalsFailed')
+    }
   } finally {
     if (selectedStopId.value === id && boardKind.value === kind) boardLoading.value = false
   }
@@ -84,9 +91,10 @@ export async function loadMoreEvents() {
   }
 }
 
-function restartBoard(id: string) {
+/** keep = the same station on the other tab: its old events stay (dimmed) until the new ones arrive, so the sheet does not jump. */
+function restartBoard(id: string, keep = false) {
   clearInterval(timer)
-  boardEvents.value = []
+  if (!keep) boardEvents.value = []
   boardCursor.value = null
   boardError.value = null
   extraPages = false
@@ -109,11 +117,12 @@ watch(selectedStopId, (id, old) => {
     return
   }
   void loadInfo(id)
+  boardEvents.value = []
   // a new station starts with its departures; switching the tab reloads the board on its own
   if (boardKind.value !== 'departures') boardKind.value = 'departures'
   else restartBoard(id)
 })
 
 watch(boardKind, () => {
-  if (selectedStopId.value) restartBoard(selectedStopId.value)
+  if (selectedStopId.value) restartBoard(selectedStopId.value, boardEvents.value.length > 0)
 })

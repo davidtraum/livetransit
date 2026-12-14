@@ -44,16 +44,20 @@ export const NO_ROUTE: readonly PreparedSegment[] = []
 const OWN_ECHO_METERS = 300
 
 type MoveListener = (id: string, before: LonLat, after: LonLat) => void
+/** The moment a vehicle is drawn for, given the current time (see shared/glide: a bit off while its data catches up). */
+type DrawTime = (id: string, now: number) => number
 let onMove: MoveListener = () => undefined
+let drawTimeOf: DrawTime = (_, now) => now
 
 /**
  * Called when shared GPS puts a vehicle elsewhere than a moment ago: a new fix,
  * the first one, or the last one gone (old, or checked out) so that it is back
- * at its estimated position. Both positions are for the same moment, so the
- * vehicle can glide over instead of jumping.
+ * at its estimated position. Both positions are for the same moment, the one
+ * `drawTime` says the vehicle is drawn for, so it can glide over instead of jumping.
  */
-export function onGpsMove(listener: MoveListener) {
+export function onGpsMove(listener: MoveListener, drawTime: DrawTime = (_, now) => now) {
   onMove = listener
+  drawTimeOf = drawTime
 }
 
 /** Where a vehicle is at `now`: placed by shared GPS, or estimated without it. */
@@ -91,8 +95,9 @@ export function gpsPlacement(id: string, segs: readonly PreparedSegment[], now =
   const just = appeared.delete(id)
   const was = c ? (sameRoute ? c.placement : undefined) : just ? null : undefined
   if (was !== undefined && (was || placement)) {
-    const before = placedAt(segs, was, now)
-    const after = placedAt(segs, placement, now)
+    const at = drawTimeOf(id, now)
+    const before = placedAt(segs, was, at)
+    const after = placedAt(segs, placement, at)
     if (before && after) onMove(id, before.pos, after.pos)
   }
   // nobody shares it any more: back to the common case once it has glided over
@@ -101,10 +106,13 @@ export function gpsPlacement(id: string, segs: readonly PreparedSegment[], now =
   return placement
 }
 
-/** GPS-based position of a vehicle at `now`, or null when nobody on board shares theirs. */
-export function gpsPosition(id: string, segs: readonly PreparedSegment[], now = serverNow()): VehiclePosition | null {
+/**
+ * GPS-based position of a vehicle at `at` (by the fixes shared until `now`),
+ * or null when nobody on board shares theirs.
+ */
+export function gpsPosition(id: string, segs: readonly PreparedSegment[], now = serverNow(), at = now): VehiclePosition | null {
   const g = gpsPlacement(id, segs, now)
-  return g ? gpsPositionAt(segs, g, now) : null
+  return g ? gpsPositionAt(segs, g, at) : null
 }
 
 /** Vehicles with fresh GPS fixes (also those the timetable data does not know about any more). */

@@ -15,7 +15,11 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   neben „Mein Standort“ auch „Haltestellen in der Nähe“ (bis 2 km, nach Entfernung sortiert, aus denselben
   Stations-Kacheln wie die Karte). Bis zu zwei Zwischenhalte (nur Haltestellen, keine Adressen), je mit
   Mindestaufenthalt („Ohne Aufenthalt“ = Durchfahren im selben Zug reicht); „Tauschen“ dreht dann die ganze Route um.
-  In den Ergebnissen heißt der Umstieg am Zwischenhalt „Aufenthalt in …“, durchfahrene Zwischenhalte sind markiert
+  In den Ergebnissen heißt der Umstieg am Zwischenhalt „Aufenthalt in …“, durchfahrene Zwischenhalte sind markiert.
+  „Verbindung merken“ legt eine Verbindung oben in den Planer, bis 24 Stunden nach Ankunft. Angemeldet sind die gemerkten
+  Verbindungen auf allen Geräten gleich: Abgleich beim Anmelden (was vorher nur auf dem Gerät lag, kommt dazu), nach jeder
+  Änderung, wenn die App wieder in den Vordergrund kommt und jede Minute bei offenem Planer. Beim Abgleich gewinnt das
+  spätere von Merken und Entfernen, bei Verspätungen und Gleisen der neueste Stand (`shared/saved.ts`)
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
 - **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
@@ -75,6 +79,7 @@ berechnete Position.
 | `GET /api/me/rides` | Alle Fahrten, die der Account hält (für die Statistik) | – |
 | `POST /api/me/name` | Namen ändern; 422, wenn Jev ihn anstößig findet | – |
 | `PUT /api/me/picture` / `POST /api/me/picture` | Eigenes Bild hochladen (JPEG/PNG/WebP, max. 100 KB) / `{"source":"google"\|"none"}` | – |
+| `POST /api/me/saved` | Gemerkte Verbindungen abgleichen: `{saved, removed}` des Geräts rein, zusammengeführter Stand des Accounts zurück | – |
 | `GET /api/picture/{id}?v=…` | Hochgeladenes Profilbild, wie es der Chat zeigt | 1 Jahr (Version in der URL) |
 
 Alles unter `/api/me` und `/api/auth/logout` braucht `Authorization: Bearer <token>`. Mit Token zählen auch

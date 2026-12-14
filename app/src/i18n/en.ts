@@ -59,7 +59,11 @@ const en: Messages = {
     filter: 'Filter transport modes',
     filterActive: 'Filter transport modes ({visible} of {total} visible)',
     filterTitle: 'What do you want to see?',
-    locationUnavailable: 'Location unavailable. Please allow location services.',
+  },
+  location: {
+    denied: 'This does not work without your location. Allow access to your location and try again.',
+    blocked: 'The website may use your location, but your device is blocking it. Turn on location and allow your browser to access it (Android: Settings › Apps › Chrome › Permissions › Location).',
+    unavailable: 'Your location could not be determined right now. Is location turned on? Try again in a moment, ideally with a clear view of the sky.',
   },
   search: {
     placeholder: 'Stop, place or line',
@@ -122,7 +126,6 @@ const en: Messages = {
   nearby: {
     button: 'Check in now',
     locating: 'Finding your location …',
-    denied: 'This does not work without your location. Allow access to your location and try again.',
     hint: 'Already on board? Pick your vehicle and check in.',
     via: 'via {stop}',
     unknownDestination: 'Destination unknown',
@@ -154,6 +157,7 @@ const en: Messages = {
       timeout: 'Check-in ended automatically (time ran out).',
       offRoute: 'Check-in ended: you are no longer on the route.',
       user: 'Check-in ended.',
+      elsewhere: 'Check-in ended: you are now checked in on another device.',
     },
     resumed: 'Check-in on {line} continues.',
     noGpsHint: 'No GPS location: you are still checked in and can join the chat. You only earn points while sharing your position via GPS.',
@@ -309,7 +313,6 @@ const en: Messages = {
       locating: 'Finding your location …',
       loading: 'Finding stops …',
       none: 'No stops within {km} km.',
-      denied: 'This needs your location. Allow access to your location and try again.',
       failed: 'Could not load stops.',
     },
     swap: 'Swap start and destination',
@@ -372,6 +375,8 @@ const en: Messages = {
     saved: 'Saved',
     saveHint: 'Stays visible until 24 hours after arrival.',
     savedHint: 'Saved until 24 hours after arrival.',
+    saveHintSynced: 'Stays visible on all your devices until 24 hours after arrival.',
+    savedHintSynced: 'Saved on all your devices until 24 hours after arrival.',
   },
   onboarding: {
     label: 'Introduction',
@@ -455,13 +460,13 @@ const en: Messages = {
     chatTitle: 'On-board chat',
     chat: 'Once checked in, you can chat with the others on the same vehicle. Before they are stored, names and messages are checked for offensive content by the Jev model from TypeSafe (typesafe.ai), so they are sent to TypeSafe. At most the last 100 messages per trip are kept, and everything is deleted one day after the last message.',
     accountTitle: 'Sign-in with Google (optional)',
-    account: 'When you sign in with Google, Google gives us your account ID, name, email address and profile picture. We store the account ID, the email address (only you see it), your name and picture, your sign-ins (only as a checksum, expiring after 180 days without use), your rides of the last five years with line, boarding and alighting stop, times, delay and distance travelled (only as a number), and your points – never your location. In the browser the page loads Google’s sign-in service for this, which may set its own cookies.',
+    account: 'When you sign in with Google, Google gives us your account ID, name, email address and profile picture. We store the account ID, the email address (only you see it), your name and picture, your sign-ins (only as a checksum, expiring after 180 days without use), your rides of the last five years with line, boarding and alighting stop, times, delay and distance travelled (only as a number), your points and your saved connections (until a day after arrival, so they show up on all your devices) – never your location. In the browser the page loads Google’s sign-in service for this, which may set its own cookies.',
     deviceTitle: 'On your device',
-    device: 'Your device stores your language setting, the map view, filters, your chat name, the random device ID, an ongoing check-in and, when signed in, your sign-in token.',
+    device: 'Your device stores your language setting, the map view, filters, your chat name, the random device ID, an ongoing check-in, your saved connections and, when signed in, your sign-in token.',
     legalTitle: 'Legal basis and recipients',
     legal: 'We process data to provide the features you use (Art. 6(1)(b) GDPR) and to run the service securely and prevent abuse (Art. 6(1)(f) GDPR). Cloudflare, Google and TypeSafe may also process data outside the EU. Your data is never sold or used for advertising.',
     rightsTitle: 'Deletion and your rights',
-    rights: 'You can delete your account in your profile at any time; profile, picture, sign-ins and rides are then gone immediately. You have the right to access, rectification, erasure, restriction of processing, data portability and to object – write to {email}. You can also lodge a complaint with a data protection authority.',
+    rights: 'You can delete your account in your profile at any time; profile, picture, sign-ins, rides and saved connections are then gone immediately. You have the right to access, rectification, erasure, restriction of processing, data portability and to object – write to {email}. You can also lodge a complaint with a data protection authority.',
   },
 }
 

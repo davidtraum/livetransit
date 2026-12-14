@@ -136,6 +136,18 @@ export function positionAt(segs: PreparedSegment[], t: number): VehiclePosition 
   return { ...pointAlong(last, last.length), moving: false, segment: segs.length - 1, speed: 0 }
 }
 
+/**
+ * The first moment from `t` on at which `positionAt` has the vehicle standing
+ * (at a stop, or at the end of its known data): `t` itself while it stands.
+ */
+export function nextStand(segs: readonly PreparedSegment[], t: number): number {
+  if (segs.length === 0 || t < segs[0].dep) return t
+  for (const s of segs) {
+    if (t <= s.arr) return t < s.dep ? t : s.arr
+  }
+  return t
+}
+
 /** Closest point on segment ab to p, as fraction along ab and distance in meters. */
 export function projectOnEdge(p: LonLat, a: LonLat, b: LonLat): { f: number; dist: number; point: LonLat } {
   // work in a local metric plane around p

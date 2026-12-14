@@ -4,7 +4,7 @@ import { distance, prepareSegment } from '../shared/geo'
 import { encodePolyline, type LonLat } from '../shared/polyline'
 import { matchToRoute } from '../shared/route'
 import type { CheckinReport, TripDetails, TripStop, VehicleSegment } from '../shared/types'
-import { CheckinStore, parseEnd, parseReport } from '../worker/src/checkins'
+import { CheckinHolder, CheckinStore, HOLDER_STALE_SECONDS, parseClaim, parseEnd, parseReport, parseStarted } from '../worker/src/checkins'
 import worker from '../worker/src/index'
 
 // a line running east along 50°N: A -(100 s)- B, one minute stop, B -(100 s)- C, then C -(100 s)- D
@@ -327,6 +327,35 @@ describe('check-in store', () => {
     expect(parseReport({ ...report(), color: 'not-a-color' })?.color).toBeNull()
     expect(parseEnd({ trip: 'trip-1', device: 'device-0001' })).toEqual({ trip: 'trip-1', device: 'device-0001' })
     expect(parseEnd({ trip: '', device: 'device-0001' })).toBeNull()
+  })
+})
+
+describe('one check-in per account', () => {
+  it('lets the check-in started last win and names the device it took over from', () => {
+    const h = new CheckinHolder()
+    expect(h.claim('phone-0001', 'trip-1', 100, 1000)).toEqual({ ok: true, displaced: null })
+    expect(h.claim('phone-0001', 'trip-1', 100, 1005)).toEqual({ ok: true, displaced: null })
+    expect(h.claim('tablet-0002', 'trip-2', 200, 1010)).toEqual({ ok: true, displaced: { device: 'phone-0001', trip: 'trip-1' } })
+    // the phone keeps reporting its older check-in: it is over
+    expect(h.claim('phone-0001', 'trip-1', 100, 1015)).toEqual({ ok: false })
+    // a new check-in on the phone takes over again
+    expect(h.claim('phone-0001', 'trip-3', 300, 1020)).toEqual({ ok: true, displaced: { device: 'tablet-0002', trip: 'trip-2' } })
+  })
+
+  it('frees the check-in at check-out and when its device goes silent', () => {
+    const h = new CheckinHolder()
+    h.claim('tablet-0002', 'trip-2', 200, 1000)
+    expect(h.release('phone-0001')).toBe(false)
+    expect(h.claim('phone-0001', 'trip-1', 100, 1000 + HOLDER_STALE_SECONDS + 1).ok).toBe(true)
+    expect(h.release('phone-0001')).toBe(true)
+    expect(h.claim('tablet-0002', 'trip-2', 50, 2000)).toEqual({ ok: true, displaced: null })
+  })
+
+  it('validates claims', () => {
+    expect(parseClaim({ trip: 'trip-1', device: 'device-0001', started: 123 })).toEqual({ trip: 'trip-1', device: 'device-0001', started: 123 })
+    expect(parseClaim({ trip: 'trip-1', device: 'x', started: 123 })).toBeNull()
+    expect(parseStarted({ started: 'soon' })).toBe(0)
+    expect(parseStarted({})).toBe(0)
   })
 })
 

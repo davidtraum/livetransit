@@ -38,7 +38,7 @@ import {
   type PlannerPlace,
   type PlannerVia,
 } from '@/composables/usePlanner'
-import { dropExpiredSaved, isSaved, refreshSaved, savedJourneys, toggleSaved } from '@/composables/useSavedJourneys'
+import { dropExpiredSaved, isSaved, refreshSaved, savedJourneys, syncSaved, toggleSaved } from '@/composables/useSavedJourneys'
 import { following } from '@/composables/useTrip'
 import { formatDay, formatDuration, sameDay, serverNow } from '@/lib/clock'
 
@@ -118,6 +118,12 @@ const rows = computed(() => {
 
 // fresh search results bring new delays and tracks for saved connections
 watch(journeys, (list) => refreshSaved(list))
+
+// signed in: what was saved or removed on the other devices of the account
+const SAVED_SYNC_MS = 60_000
+void syncSaved()
+const savedSyncTimer = setInterval(() => document.visibilityState === 'visible' && void syncSaved(), SAVED_SYNC_MS)
+onBeforeUnmount(() => clearInterval(savedSyncTimer))
 
 function toggleResult(j: Journey) {
   const places = resultPlaces.value

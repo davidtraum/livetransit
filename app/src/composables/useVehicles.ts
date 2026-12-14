@@ -1,7 +1,8 @@
-import { positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
-import { Glides } from '@shared/glide'
+import { nextStand, positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
+import { Glides, type NewData } from '@shared/glide'
 import { MODE_PRIORITY } from '@shared/modes'
 import type { LonLat } from '@shared/polyline'
+import { secondsAhead } from '@shared/route'
 import { currentBucket, DATA_ZOOMS, dataZoomFor, lonLatToTile, MODES_AT_DATA_ZOOM, TILE_BUCKET_SECONDS } from '@shared/tiles'
 import type { ModeGroup, VehicleTile } from '@shared/types'
 import type { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl'
@@ -9,7 +10,7 @@ import { reactive, ref, watch } from 'vue'
 import { ApiError, fetchTile } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { pillImageId } from '@/lib/pills'
-import { gpsPosition, gpsVehicles, NO_ROUTE, onGpsMove } from './useGps'
+import { gpsPlacement, gpsPosition, gpsVehicles, NO_ROUTE, onGpsMove } from './useGps'
 
 export interface LiveVehicle {
   id: string
@@ -47,10 +48,15 @@ const STALE_AFTER = TILE_BUCKET_SECONDS * 4
 const vehicles = new Map<string, LiveVehicle>()
 const tiles = new Map<string, TileState>()
 
-/** Lets vehicles glide instead of jump when newer data moves them (see shared/glide). */
+/** Keeps vehicles where they are drawn when newer data would move them, or lets them glide over (see shared/glide). */
 const glides = new Glides()
 // also when shared GPS moves them: a new fix, or back to the estimate once nobody shares it
-onGpsMove((id, before, after) => glides.start(id, before, after, performance.now()))
+onGpsMove(
+  (id, before, after) => glides.start(id, before, after, performance.now()),
+  (id, now) => drawTime(id, now),
+)
+/** A drawn position farther than this from a vehicle's new route is not on it: it glides over instead of staying. */
+const ON_ROUTE_METERS = 100
 /** The selected vehicle, once it is drawn from its own trip details: newer map data must not move it. */
 let detailedId: string | null = null
 
@@ -92,9 +98,41 @@ export function getVehicle(id: string): LiveVehicle | undefined {
   return vehicles.get(id)
 }
 
-/** Where a vehicle is now: shared GPS from people on board wins over the timetable. */
+/**
+ * Where a vehicle is at `at` on the route `segs`: shared GPS from people on board
+ * (as of `now`) wins over the timetable.
+ */
+export function positionOn(id: string, segs: readonly PreparedSegment[], at: number, now = serverNow()): VehiclePosition | null {
+  const route = segs as PreparedSegment[]
+  const p = gpsPosition(id, segs, now, at) ?? positionAt(route, at)
+  // a vehicle drawn ahead (see drawTime) can reach past the end of its known data
+  return p ?? (at !== now ? positionAt(route, now) : null)
+}
+
+/** Where a vehicle is now. */
 function currentPosition(v: LiveVehicle, now: number): VehiclePosition | null {
-  return gpsPosition(v.id, v.segments, now) ?? positionAt(v.segments, now)
+  return positionOn(v.id, v.segments, now, now)
+}
+
+/**
+ * The moment a vehicle is drawn for: now, or a few seconds of its run earlier or
+ * later while its newer data catches up with where it is drawn (see shared/glide).
+ */
+export function drawTime(id: string, now = serverNow()): number {
+  return now + glides.lead(id, performance.now())
+}
+
+/** A vehicle's new data for `Glides.change`: the route `segs`, placed by shared GPS if anybody on board shares it. */
+function newData(id: string, segs: readonly PreparedSegment[], now: number): NewData {
+  const g = segs.length ? gpsPlacement(id, segs, now) : null
+  // shared GPS runs the vehicle `lag` seconds behind the timetable; at a raw fix it is off the route
+  const onRoute = g?.lag !== null
+  const lag = g?.lag ?? 0
+  return {
+    position: (at) => positionOn(id, segs, at, now)?.pos ?? null,
+    secondsAhead: (p) => (onRoute ? secondsAhead(segs, p, now - lag, ON_ROUTE_METERS) : null),
+    nextStand: (at) => nextStand(segs, at - lag) + lag,
+  }
 }
 
 /** Tiles covering the viewport (+ a margin), nearest to the center first. */
@@ -158,16 +196,15 @@ export function stopSearchCoverage() {
 function ingest(tile: VehicleTile) {
   const now = serverNow()
   const nowMs = performance.now()
-  /** Newer times (e.g. a changed delay) can move a vehicle: let it glide over from where it was. */
-  const glide = (id: string, before: VehiclePosition | null) => {
-    const v = vehicles.get(id)
-    const after = before && v ? currentPosition(v, now) : null
-    if (before && after) glides.start(id, before.pos, after.pos, nowMs)
+  /** Newer times (e.g. a changed delay) would move a vehicle: it stays where it is drawn (or glides over). */
+  const changed = (id: string, before: VehiclePosition | null, segs: PreparedSegment[]) => {
+    if (before) glides.change(id, before.pos, newData(id, segs, now), now, nowMs)
   }
   for (const v of tile.vehicles) {
     const existing = vehicles.get(v.id)
     if (existing && existing.windowStart > tile.windowStart) continue
-    const before = existing && v.id !== detailedId ? currentPosition(existing, now) : null
+    // where the old data has it at the moment it is drawn for
+    const before = existing && v.id !== detailedId ? positionOn(v.id, existing.segments, now + glides.lead(v.id, nowMs), now) : null
     const segments = v.segments.map((s) => prepareSegment(s, tile.precision))
     if (existing && existing.windowStart === tile.windowStart) {
       // same time window from a neighbouring tile: add the hops we did not have yet
@@ -176,7 +213,7 @@ function ingest(tile: VehicleTile) {
       }
       existing.segments.sort((a, b) => a.dep - b.dep)
       if (v.delay !== null) existing.delay = v.delay
-      glide(v.id, before)
+      changed(v.id, before, existing.segments)
       continue
     }
     vehicles.set(v.id, {
@@ -188,7 +225,7 @@ function ingest(tile: VehicleTile) {
       segments,
       windowStart: tile.windowStart,
     })
-    glide(v.id, before)
+    changed(v.id, before, segments)
   }
 }
 
@@ -351,8 +388,10 @@ export function vehicleFeatures(
   }
   for (const v of vehicles.values()) {
     if (v.id === excludeId || !isModeShown(v.mode)) continue
-    const gps = gpsPosition(v.id, v.segments, now)
-    const p = gps ?? positionAt(v.segments, now)
+    // a bit ahead of (or behind) its data while that catches up with where it is drawn
+    const at = now + glides.lead(v.id, nowMs)
+    const gps = gpsPosition(v.id, v.segments, now, at)
+    const p = gps ?? positionAt(v.segments, at) ?? (at !== now ? positionAt(v.segments, now) : null)
     if (p) add(v.id, v.mode, v.line, p.pos, !!gps)
   }
   // shared GPS of vehicles the timetable data has lost (e.g. running late past its last known stop)
@@ -365,21 +404,24 @@ export function vehicleFeatures(
   return { type: 'FeatureCollection', features }
 }
 
-/** Where the map data puts a vehicle now, without smoothing (see `drawnPosition`). */
-export function vehiclePosition(id: string): VehiclePosition | null {
+/** Where the map data puts a vehicle at `at` (default: now), without smoothing (see `drawnPosition`). */
+export function vehiclePosition(id: string, at?: number): VehiclePosition | null {
   const now = serverNow()
-  const v = vehicles.get(id)
-  return v ? currentPosition(v, now) : gpsPosition(id, NO_ROUTE, now)
+  return positionOn(id, vehicles.get(id)?.segments ?? NO_ROUTE, at ?? now, now)
 }
 
-/** Where to draw a vehicle whose data puts it at `pos`: still gliding after a change of its data. */
+/** Where to draw a vehicle whose data puts it at `pos` (at its `drawTime`): still gliding after a change of its data. */
 export function drawnPosition(id: string, pos: LonLat): LonLat {
   return glides.apply(id, pos, performance.now())
 }
 
-/** The data a vehicle is drawn from now puts it at `after` instead of `before`: glide over, do not jump. */
-export function glideVehicle(id: string, before: LonLat, after: LonLat) {
-  glides.start(id, before, after, performance.now())
+/**
+ * The data a vehicle is drawn from changes to the route `segs`: its trip details, or the map data again.
+ * `before`: where the old data has it at its `drawTime`. It stays where it is drawn (or glides over).
+ */
+export function redrawVehicle(id: string, before: LonLat, segs: readonly PreparedSegment[]) {
+  const now = serverNow()
+  glides.change(id, before, newData(id, segs, now), now, performance.now())
 }
 
 /** Marks the vehicle drawn from its own trip details (null = none), so map tiles leave its glide alone. */

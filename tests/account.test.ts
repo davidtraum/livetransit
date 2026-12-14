@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ACCOUNT, levelFor, levelInfo, pointsForLevel } from '../shared/account'
-import type { AccountView, ChatMessage, CheckinReport, RideHistory, SignInResult } from '../shared/types'
+import { savedKey } from '../shared/saved'
+import type { AccountView, ChatMessage, CheckinReport, Journey, RideHistory, SavedState, SignInResult } from '../shared/types'
 import { AccountStore, parseRideInfo, parseToken, pictureType, type AccountStorage, type RideInfo } from '../worker/src/account'
 import { Account } from '../worker/src/accountObject'
 import { ChatRoom } from '../worker/src/chatRoom'
@@ -288,6 +289,54 @@ describe('AccountStore', () => {
     expect((await store.view()).rides).toEqual([])
   })
 
+  it('keeps a ride without GPS for the history and the time on board, without points', async () => {
+    const store = new AccountStore(memoryStorage(), ACCOUNT_ID)
+    const { secret } = await store.signIn(GOOGLE, null, 0)
+    // checked in without a position: a claim every 15 seconds for 20 minutes
+    for (let t = 1000; t <= 1000 + 20 * 60; t += 15) await store.recordRide(ride('trip-1', { arrDelay: 240 }), t, false)
+    expect(await store.view()).toMatchObject({ points: 0, rideCount: 1, seconds: 1200 })
+    await store.endRide('trip-1', 2210)
+    expect(await store.authenticate(secret, 2300)).toBe(true)
+    const view = await store.view()
+    expect(view).toMatchObject({ points: 0, rideCount: 1, seconds: 1200 })
+    expect(view.rides).toEqual([expect.objectContaining({ trip: 'trip-1', seconds: 1200, points: 0, arrDelay: 240, active: false })])
+  })
+
+  it('gives points only for the time the position was shared', async () => {
+    const store = new AccountStore(memoryStorage(), ACCOUNT_ID)
+    const { secret } = await store.signIn(GOOGLE, null, 0)
+    // 10 minutes without GPS, then 10 minutes sharing, then 10 minutes without again
+    for (let t = 1000; t < 1600; t += 15) await store.recordRide(ride('trip-1'), t, false)
+    for (let t = 1600; t <= 2200; t += 5) await store.recordRide(ride('trip-1'), t)
+    for (let t = 2215; t <= 2800; t += 15) await store.recordRide(ride('trip-1'), t, false)
+    await store.endRide('trip-1', 2810)
+    expect(await store.authenticate(secret, 2900)).toBe(true)
+    const view = await store.view()
+    expect(view).toMatchObject({ points: 10, seconds: 1800 })
+    expect(view.rides[0]).toMatchObject({ seconds: 1800, points: 10 })
+  })
+
+  it('counts the whole gap between two shared positions for the points, also with claims in between', async () => {
+    const store = new AccountStore(memoryStorage(), ACCOUNT_ID)
+    await store.signIn(GOOGLE, null, 0)
+    await store.recordRide(ride('trip-1'), 1000)
+    // in a tunnel: only claims
+    for (let t = 1015; t < 1300; t += 15) await store.recordRide(ride('trip-1'), t, false)
+    await store.recordRide(ride('trip-1'), 1300)
+    expect((await store.view()).points).toBe(5)
+  })
+
+  it('counts a ride stored before rides without GPS were kept fully for the points', async () => {
+    const storage = memoryStorage()
+    const { secret } = await new AccountStore(storage, ACCOUNT_ID).signIn(GOOGLE, null, 0)
+    const { lastShared: _s, pointSeconds: _p, ...old } = { id: 'r1', ...ride('trip-1'), startedAt: 1000, lastSeen: 1600, seconds: 600, lastShared: 0, pointSeconds: 0 }
+    await storage.put('ride', old)
+    const store = new AccountStore(storage, ACCOUNT_ID)
+    expect(await store.authenticate(secret, 1610)).toBe(true)
+    await store.recordRide(ride('trip-1'), 1660)
+    expect(await store.view()).toMatchObject({ points: 11, seconds: 660 })
+  })
+
   it('keeps delays and distance of a ride, the latest realtime data wins', async () => {
     const store = new AccountStore(memoryStorage(), ACCOUNT_ID)
     const { secret } = await store.signIn(GOOGLE, null, 0)
@@ -369,6 +418,7 @@ describe('AccountStore', () => {
     })
     const stored = storage.data.get('account') as Record<string, unknown>
     delete stored.rideMonths
+    delete stored.boardSeconds
     storage.data.set('account', { ...stored, closedSeconds: 1200, rides: [legacy('r2', Date.UTC(2026, 10, 3) / 1000), legacy('r1', Date.UTC(2026, 9, 30) / 1000)] })
 
     const store = new AccountStore(storage, ACCOUNT_ID)
@@ -730,6 +780,43 @@ describe('account API', () => {
     // a session that is gone cannot post under the account
     const wrongSecret = `${token.split('.')[0]}.${'B'.repeat(43)}`
     expect((await post('/api/chat', { trip: 'trip-chat', device: 'device-chat5', text: 'x' }, wrongSecret)).status).toBe(401)
+  })
+
+  it('keeps saved connections for every device of the account', async () => {
+    const phone = await signIn({ sub: 'user-saved' })
+    const laptop = await signIn({ sub: 'user-saved' })
+    const now = Date.now() / 1000
+    const journey: Journey = {
+      dep: now + 600,
+      arr: now + 1800,
+      scheduledDep: now + 600,
+      scheduledArr: now + 1800,
+      transfers: 0,
+      legs: [{ kind: 'walk', from: null, to: null, dep: now + 600, arr: now + 1800, distance: 900 }],
+    }
+    const entry = { key: savedKey(journey), journey, fromLabel: 'A', toLabel: 'B', via: [], savedAt: now, updatedAt: now }
+
+    expect((await post('/api/me/saved', { saved: [], removed: [] })).status).toBe(401)
+    expect((await post('/api/me/saved', { saved: 'all' }, phone.token)).status).toBe(400)
+    const pushed = (await (await post('/api/me/saved', { saved: [entry], removed: [] }, phone.token)).json()) as SavedState
+    expect(pushed.saved).toEqual([entry])
+    // the other device gets it with its own (empty) list
+    expect(await (await post('/api/me/saved', { saved: [], removed: [] }, laptop.token)).json()).toEqual(pushed)
+
+    // removed on the laptop: gone for the phone too
+    const removal = { key: entry.key, removedAt: now + 5, until: now + 99999 }
+    await post('/api/me/saved', { saved: [], removed: [removal] }, laptop.token)
+    expect(await (await post('/api/me/saved', { saved: [entry], removed: [] }, phone.token)).json()).toEqual({ saved: [], removed: [removal] })
+
+    // another account sees none of it
+    const other = await signIn({ sub: 'user-saved-other' })
+    expect(await (await post('/api/me/saved', { saved: [], removed: [] }, other.token)).json()).toEqual({ saved: [], removed: [] })
+
+    // deleting the account deletes them as well
+    await post('/api/me/saved', { saved: [{ ...entry, savedAt: now + 10, updatedAt: now + 10 }], removed: [] }, phone.token)
+    expect((await call('/api/me', { method: 'DELETE' }, phone.token)).status).toBe(200)
+    const fresh = await signIn({ sub: 'user-saved' })
+    expect(await (await post('/api/me/saved', { saved: [], removed: [] }, fresh.token)).json()).toEqual({ saved: [], removed: [] })
   })
 
   it('signs out one device and deletes the whole account', async () => {

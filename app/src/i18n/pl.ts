@@ -64,7 +64,11 @@ const pl: Messages = {
     filter: 'Filtruj środki transportu',
     filterActive: 'Filtruj środki transportu (widoczne: {visible} z {total})',
     filterTitle: 'Co chcesz zobaczyć?',
-    locationUnavailable: 'Lokalizacja niedostępna. Zezwól na usługi lokalizacji.',
+  },
+  location: {
+    denied: 'Bez lokalizacji to niestety nie zadziała. Zezwól na dostęp do lokalizacji i spróbuj ponownie.',
+    blocked: 'Strona może korzystać z Twojej lokalizacji, ale urządzenie ją blokuje. Włącz lokalizację i zezwól przeglądarce na dostęp do niej (Android: Ustawienia › Aplikacje › Chrome › Uprawnienia › Lokalizacja).',
+    unavailable: 'Nie udało się teraz ustalić Twojej lokalizacji. Czy lokalizacja jest włączona? Spróbuj ponownie za chwilę, najlepiej z widokiem na niebo.',
   },
   search: {
     placeholder: 'Przystanek, miejsce lub linia',
@@ -130,7 +134,6 @@ const pl: Messages = {
   nearby: {
     button: 'Zamelduj się teraz',
     locating: 'Ustalanie lokalizacji …',
-    denied: 'Bez lokalizacji to niestety nie zadziała. Zezwól na dostęp do lokalizacji i spróbuj ponownie.',
     hint: 'Już jesteś w środku? Wybierz swój pojazd i zamelduj się.',
     via: 'przez {stop}',
     unknownDestination: 'Cel nieznany',
@@ -162,6 +165,7 @@ const pl: Messages = {
       timeout: 'Zameldowanie zakończone automatycznie (upłynął czas).',
       offRoute: 'Zameldowanie zakończone: nie jesteś już na trasie.',
       user: 'Zameldowanie zakończone.',
+      elsewhere: 'Zameldowanie zakończone: twoje konto jest teraz zameldowane na innym urządzeniu.',
     },
     resumed: 'Zameldowanie w {line} trwa dalej.',
     noGpsHint: 'Brak lokalizacji GPS: nadal jesteś zameldowany i możesz pisać na czacie. Punkty dostajesz tylko wtedy, gdy udostępniasz swoją pozycję przez GPS.',
@@ -319,7 +323,6 @@ const pl: Messages = {
       locating: 'Szukam twojej lokalizacji …',
       loading: 'Szukam przystanków …',
       none: 'Brak przystanków w promieniu {km} km.',
-      denied: 'Bez lokalizacji to niestety nie zadziała. Zezwól na dostęp do lokalizacji i spróbuj ponownie.',
       failed: 'Nie udało się wczytać przystanków.',
     },
     swap: 'Zamień start i cel',
@@ -382,6 +385,8 @@ const pl: Messages = {
     saved: 'Zapamiętane',
     saveHint: 'Pozostaje widoczne do 24 godzin po przyjeździe.',
     savedHint: 'Zapamiętane do 24 godzin po przyjeździe.',
+    saveHintSynced: 'Pozostaje widoczne na wszystkich Twoich urządzeniach do 24 godzin po przyjeździe.',
+    savedHintSynced: 'Zapamiętane na wszystkich Twoich urządzeniach do 24 godzin po przyjeździe.',
   },
   onboarding: {
     label: 'Wprowadzenie',
@@ -465,13 +470,13 @@ const pl: Messages = {
     chatTitle: 'Czat na pokładzie',
     chat: 'Po zameldowaniu możesz czatować z innymi w tym samym pojeździe. Przed zapisaniem nazwy i wiadomości są sprawdzane pod kątem obraźliwych treści przez model Jev firmy TypeSafe (typesafe.ai) i w tym celu przekazywane do TypeSafe. Przechowujemy najwyżej 100 ostatnich wiadomości na przejazd, a wszystko usuwamy dzień po ostatniej wiadomości.',
     accountTitle: 'Logowanie przez Google (dobrowolne)',
-    account: 'Gdy logujesz się przez Google, Google przekazuje nam identyfikator konta, imię, adres e-mail i zdjęcie profilowe. Przechowujemy: identyfikator konta, adres e-mail (widoczny tylko dla Ciebie), Twoją nazwę i zdjęcie, Twoje sesje logowania (tylko jako sumę kontrolną, wygasają po 180 dniach nieużywania), Twoje przejazdy z ostatnich pięciu lat z linią, przystankiem wsiadania i wysiadania, czasem, opóźnieniem i przejechanym dystansem (tylko jako liczba) oraz Twoje punkty – nigdy Twoją lokalizację. W przeglądarce strona ładuje w tym celu usługę logowania Google, która może ustawiać własne pliki cookie.',
+    account: 'Gdy logujesz się przez Google, Google przekazuje nam identyfikator konta, imię, adres e-mail i zdjęcie profilowe. Przechowujemy: identyfikator konta, adres e-mail (widoczny tylko dla Ciebie), Twoją nazwę i zdjęcie, Twoje sesje logowania (tylko jako sumę kontrolną, wygasają po 180 dniach nieużywania), Twoje przejazdy z ostatnich pięciu lat z linią, przystankiem wsiadania i wysiadania, czasem, opóźnieniem i przejechanym dystansem (tylko jako liczba), Twoje punkty oraz zapamiętane połączenia (do dnia po przyjeździe, aby były widoczne na wszystkich Twoich urządzeniach) – nigdy Twoją lokalizację. W przeglądarce strona ładuje w tym celu usługę logowania Google, która może ustawiać własne pliki cookie.',
     deviceTitle: 'Na Twoim urządzeniu',
-    device: 'W pamięci urządzenia zapisane są: ustawienie języka, widok mapy, filtry, Twoja nazwa na czacie, losowy identyfikator urządzenia, trwający check-in oraz – jeśli jesteś zalogowany – Twój token logowania.',
+    device: 'W pamięci urządzenia zapisane są: ustawienie języka, widok mapy, filtry, Twoja nazwa na czacie, losowy identyfikator urządzenia, trwający check-in, zapamiętane połączenia oraz – jeśli jesteś zalogowany – Twój token logowania.',
     legalTitle: 'Podstawa prawna i odbiorcy',
     legal: 'Przetwarzamy dane, aby udostępniać funkcje, z których korzystasz (art. 6 ust. 1 lit. b RODO), oraz w celu bezpiecznego działania i zapobiegania nadużyciom (art. 6 ust. 1 lit. f RODO). Cloudflare, Google i TypeSafe mogą przetwarzać dane także poza UE. Twoje dane nie są sprzedawane ani wykorzystywane do reklam.',
     rightsTitle: 'Usuwanie i Twoje prawa',
-    rights: 'W profilu możesz w każdej chwili usunąć konto; profil, zdjęcie, sesje i przejazdy znikają wtedy natychmiast. Masz prawo do dostępu, sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia danych i sprzeciwu – napisz na {email}. Możesz też złożyć skargę do organu ochrony danych.',
+    rights: 'W profilu możesz w każdej chwili usunąć konto; profil, zdjęcie, sesje, przejazdy i zapamiętane połączenia znikają wtedy natychmiast. Masz prawo do dostępu, sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia danych i sprzeciwu – napisz na {email}. Możesz też złożyć skargę do organu ochrony danych.',
   },
 }
 

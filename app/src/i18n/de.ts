@@ -63,7 +63,11 @@ const de = {
     filter: 'Verkehrsmittel filtern',
     filterActive: 'Verkehrsmittel filtern ({visible} von {total} sichtbar)',
     filterTitle: 'Was willst du sehen?',
-    locationUnavailable: 'Standort nicht verfügbar. Bitte Ortungsdienste erlauben.',
+  },
+  location: {
+    denied: 'Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.',
+    blocked: 'Die Website darf deinen Standort nutzen, aber dein Gerät blockiert ihn. Schalte die Ortung ein und erlaube deinem Browser den Standortzugriff (Android: Einstellungen › Apps › Chrome › Berechtigungen › Standort).',
+    unavailable: 'Dein Standort konnte gerade nicht ermittelt werden. Ist die Ortung eingeschaltet? Versuch es gleich nochmal, am besten mit freier Sicht zum Himmel.',
   },
   search: {
     placeholder: 'Haltestelle, Ort oder Linie',
@@ -126,7 +130,6 @@ const de = {
   nearby: {
     button: 'Jetzt einchecken',
     locating: 'Suche deinen Standort …',
-    denied: 'Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.',
     hint: 'Sitzt du schon drin? Wähl dein Fahrzeug und check ein.',
     via: 'über {stop}',
     unknownDestination: 'Ziel unbekannt',
@@ -158,6 +161,7 @@ const de = {
       timeout: 'Check-in automatisch beendet (Zeit abgelaufen).',
       offRoute: 'Check-in beendet: Du bist nicht mehr auf der Strecke.',
       user: 'Check-in beendet.',
+      elsewhere: 'Check-in beendet: Du bist jetzt auf einem anderen Gerät eingecheckt.',
     },
     resumed: 'Check-in in {line} läuft weiter.',
     noGpsHint: 'Kein GPS-Standort: Du bist trotzdem eingecheckt und kannst mitchatten. Punkte gibt es nur, solange du deine Position per GPS teilst.',
@@ -313,7 +317,6 @@ const de = {
       locating: 'Suche deinen Standort …',
       loading: 'Suche Haltestellen …',
       none: 'Keine Haltestellen im Umkreis von {km} km.',
-      denied: 'Ohne Standort geht das leider nicht. Erlaube den Zugriff auf deinen Standort und versuch es nochmal.',
       failed: 'Haltestellen konnten nicht geladen werden.',
     },
     swap: 'Start und Ziel tauschen',
@@ -376,6 +379,8 @@ const de = {
     saved: 'Gemerkt',
     saveHint: 'Bleibt bis 24 Stunden nach Ankunft sichtbar.',
     savedHint: 'Gemerkt bis 24 Stunden nach Ankunft.',
+    saveHintSynced: 'Bleibt auf all deinen Geräten bis 24 Stunden nach Ankunft sichtbar.',
+    savedHintSynced: 'Auf all deinen Geräten gemerkt, bis 24 Stunden nach Ankunft.',
   },
   onboarding: {
     label: 'Einführung',
@@ -459,13 +464,13 @@ const de = {
     chatTitle: 'Chat an Bord',
     chat: 'Wer eingecheckt ist, kann mit den anderen im selben Fahrzeug chatten. Name und Nachrichten prüft vor dem Speichern das Modell Jev von TypeSafe (typesafe.ai) auf anstößige Inhalte; dafür werden sie an TypeSafe übermittelt. Gespeichert werden höchstens die letzten 100 Nachrichten pro Fahrt, gelöscht wird alles einen Tag nach der letzten Nachricht.',
     accountTitle: 'Anmeldung mit Google (freiwillig)',
-    account: 'Wenn du dich mit Google anmeldest, übermittelt Google uns deine Konto-ID, deinen Namen, deine E-Mail-Adresse und dein Profilbild. Gespeichert werden: die Konto-ID, die E-Mail-Adresse (siehst nur du), dein Name und Bild, deine Anmeldungen (nur als Prüfsumme, verfallen nach 180 Tagen ohne Nutzung), deine Fahrten der letzten fünf Jahre mit Linie, Ein- und Ausstieg, Zeit, Verspätung und gefahrener Strecke (nur als Zahl) und deine Punkte – nie dein Standort. Im Browser lädt die Seite dafür den Anmeldedienst von Google, der eigene Cookies setzen kann.',
+    account: 'Wenn du dich mit Google anmeldest, übermittelt Google uns deine Konto-ID, deinen Namen, deine E-Mail-Adresse und dein Profilbild. Gespeichert werden: die Konto-ID, die E-Mail-Adresse (siehst nur du), dein Name und Bild, deine Anmeldungen (nur als Prüfsumme, verfallen nach 180 Tagen ohne Nutzung), deine Fahrten der letzten fünf Jahre mit Linie, Ein- und Ausstieg, Zeit, Verspätung und gefahrener Strecke (nur als Zahl), deine Punkte und deine gemerkten Verbindungen (bis einen Tag nach Ankunft, damit sie auf all deinen Geräten erscheinen) – nie dein Standort. Im Browser lädt die Seite dafür den Anmeldedienst von Google, der eigene Cookies setzen kann.',
     deviceTitle: 'Auf deinem Gerät',
-    device: 'Im Speicher deines Geräts liegen deine Spracheinstellung, der Kartenausschnitt, Filter, dein Chat-Name, die zufällige Geräte-ID, ein laufender Check-in und, wenn du angemeldet bist, dein Anmelde-Token.',
+    device: 'Im Speicher deines Geräts liegen deine Spracheinstellung, der Kartenausschnitt, Filter, dein Chat-Name, die zufällige Geräte-ID, ein laufender Check-in, deine gemerkten Verbindungen und, wenn du angemeldet bist, dein Anmelde-Token.',
     legalTitle: 'Rechtsgrundlage und Empfänger',
     legal: 'Wir verarbeiten die Daten, um dir die Funktionen bereitzustellen, die du nutzt (Art. 6 Abs. 1 lit. b DSGVO), und für einen sicheren Betrieb ohne Missbrauch (Art. 6 Abs. 1 lit. f DSGVO). Cloudflare, Google und TypeSafe können Daten auch außerhalb der EU verarbeiten. Verkauft oder für Werbung genutzt werden deine Daten nicht.',
     rightsTitle: 'Löschen und deine Rechte',
-    rights: 'Im Profil kannst du deinen Account jederzeit löschen; Profil, Bild, Anmeldungen und Fahrten sind dann sofort weg. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch – schreib dafür an {email}. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.',
+    rights: 'Im Profil kannst du deinen Account jederzeit löschen; Profil, Bild, Anmeldungen, Fahrten und gemerkte Verbindungen sind dann sofort weg. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch – schreib dafür an {email}. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.',
   },
 }
 

@@ -331,9 +331,9 @@ export interface RideRecord {
   startedAt: number
   /** last report from on board */
   endedAt: number
-  /** seconds on board that count */
+  /** seconds on board, also while no position was shared (checked in without GPS) */
   seconds: number
-  /** points this ride brought */
+  /** points this ride brought: only the time the position was shared counts */
   points: number
   /** seconds late leaving the boarding stop (realtime data, negative = early); null = unknown */
   depDelay: number | null
@@ -374,4 +374,37 @@ export interface SignInResult {
 export interface AuthConfig {
   googleClientId: string | null
   googleIosClientId: string | null
+}
+
+/* ---- saved connections ("Verbindung merken"), synced between the devices of an account ---- */
+
+/** A connection the user marked in the planner. */
+export interface SavedJourney {
+  /** see `savedKey`: stays the same while delays change */
+  key: string
+  journey: Journey
+  /** names for walks from/to the searched address or position */
+  fromLabel: string
+  toLabel: string
+  /** names of the via stops the search asked for */
+  via: string[]
+  /** server time when it was saved; a later removal undoes it */
+  savedAt: number
+  /** server time of the journey data (delays, tracks); the freshest data wins */
+  updatedAt: number
+}
+
+/** A saved connection the user removed again, so other devices drop it too. */
+export interface SavedRemoval {
+  key: string
+  /** server time of the removal; undoes saves from before */
+  removedAt: number
+  /** kept until then, a while after the connection would have expired anyway */
+  until: number
+}
+
+/** POST /api/me/saved, both ways: what one side knows. */
+export interface SavedState {
+  saved: SavedJourney[]
+  removed: SavedRemoval[]
 }

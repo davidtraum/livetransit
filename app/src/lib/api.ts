@@ -10,6 +10,7 @@ import type {
   JourneyPlan,
   PlaceMatch,
   RideHistory,
+  SavedState,
   SignInResult,
   StopBoard,
   StopEventKind,
@@ -169,8 +170,24 @@ export interface RideFields {
   meters: number | null
 }
 
-export function sendCheckin(report: CheckinReport & Partial<RideFields>): Promise<void> {
-  return postJson('/api/checkin', report)
+/** What the server says to a report or claim; `elsewhere`: the account is checked in on another device now. */
+export interface CheckinAnswer {
+  ok: boolean
+  accepted?: boolean
+  elsewhere?: boolean
+}
+
+/** `started`: when the check-in began (server time), so the newest check-in of an account wins. */
+export function sendCheckin(report: CheckinReport & { started: number } & Partial<RideFields>): Promise<CheckinAnswer> {
+  return postForJson('/api/checkin', report)
+}
+
+/** What a claim tells the account about the ride, so a ride without GPS still goes into its history. */
+export type ClaimRide = Pick<CheckinReport, 'line' | 'mode' | 'color'> & RideFields
+
+/** Signed in: tells the account that this device is checked in, also while it shares no position. */
+export function sendCheckinClaim(trip: string, device: string, started: number, ride?: ClaimRide): Promise<CheckinAnswer> {
+  return postForJson('/api/checkin/claim', { trip, device, started, ...ride })
 }
 
 export function sendCheckout(trip: string, device: string): Promise<void> {
@@ -250,6 +267,11 @@ export async function uploadPicture(picture: Blob): Promise<AccountView> {
 /** Shows the picture of the Google account, or none (an uploaded one is deleted). */
 export function choosePictureSource(source: 'google' | 'none'): Promise<AccountView> {
   return postForJson('/api/me/picture', { source })
+}
+
+/** Hands the server what this device knows about saved connections; resolves to the merged list of the account. */
+export function syncSavedJourneys(state: SavedState): Promise<SavedState> {
+  return postForJson('/api/me/saved', state)
 }
 
 export function deleteAccount(): Promise<{ ok: true }> {

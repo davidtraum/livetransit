@@ -11,6 +11,7 @@ import {
   boardCursor,
   boardError,
   boardEvents,
+  boardEventsKind,
   boardKind,
   boardLoading,
   boardLoadingMore,
@@ -194,7 +195,8 @@ onBeforeUnmount(() => clearInterval(nowTimer))
         {{ boardKind === 'departures' ? t('stop.noDepartures') : t('stop.noArrivals') }}
       </p>
 
-      <ol v-if="events.length" class="events">
+      <!-- after a tab switch the old events stay, dimmed, until the new ones are there: the sheet keeps its height -->
+      <ol v-if="events.length" class="events" :class="{ stale: boardEventsKind !== boardKind }" :aria-busy="boardEventsKind !== boardKind">
         <li v-for="e in events" :key="`${e.tripId}|${e.scheduled}`">
           <button class="event" :class="{ cancelled: e.cancelled }" type="button" @click="openTrip(e)">
             <span class="time">
@@ -208,7 +210,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
             </span>
             <span class="main">
               <span class="direction">
-                <template v-if="boardKind === 'arrivals'">{{ t('stop.from', { place: shortDirection(e.direction) || modeLabel(e.mode) }) }}</template>
+                <template v-if="boardEventsKind === 'arrivals'">{{ t('stop.from', { place: shortDirection(e.direction) || modeLabel(e.mode) }) }}</template>
                 <template v-else>{{ shortDirection(e.direction) || modeLabel(e.mode) }}</template>
               </span>
               <span v-if="trackLabel(e)" class="track" :class="{ changed: e.trackChanged }">{{ trackLabel(e) }}</span>
@@ -220,7 +222,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
       </ol>
 
       <button
-        v-if="events.length && boardCursor"
+        v-if="events.length && boardCursor && boardEventsKind === boardKind"
         class="btn later"
         type="button"
         :disabled="boardLoadingMore"
@@ -385,6 +387,12 @@ header {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.events.stale {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 150ms;
 }
 
 .events li + li {
