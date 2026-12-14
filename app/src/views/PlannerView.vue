@@ -7,6 +7,7 @@ import Icon from '@/components/Icon.vue'
 import JourneyCard from '@/components/JourneyCard.vue'
 import StationInput from '@/components/StationInput.vue'
 import StationPicker from '@/components/StationPicker.vue'
+import WhenSheet from '@/components/WhenSheet.vue'
 import {
   addVia,
   arriveBy,
@@ -43,7 +44,7 @@ import {
 import { followJourney } from '@/composables/useJourney'
 import { dropExpiredSaved, isSaved, refreshSaved, savedJourneys, syncSaved, toggleSaved, type SavedLabels } from '@/composables/useSavedJourneys'
 import { following } from '@/composables/useTrip'
-import { formatDay, formatDuration, sameDay, serverNow } from '@/lib/clock'
+import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
 
 /** Second tab: connection search from A to B, like a railway app, and the connections the user saved. */
 const { t } = useI18n()
@@ -56,21 +57,27 @@ const nowTimer = setInterval(() => {
 dropExpiredSaved(now.value)
 onBeforeUnmount(() => clearInterval(nowTimer))
 
-const pad = (n: number) => String(n).padStart(2, '0')
+/* ---- time ---- */
 
-function toLocalInput(epochSeconds: number): string {
-  const d = new Date(epochSeconds * 1000)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+const whenOpen = ref(false)
+const whenButton = ref<HTMLButtonElement>()
+
+const whenLabel = computed(() => {
+  const mode = arriveBy.value ? t('planner.arrival') : t('planner.departure')
+  const at = when.value === null ? t('planner.now') : t('planner.whenAt', { day: formatDay(when.value, now.value), time: formatTime(when.value) })
+  return t('planner.whenSummary', { mode, at })
+})
+
+function applyWhen(v: { arriveBy: boolean; when: number | null }) {
+  arriveBy.value = v.arriveBy
+  when.value = v.when
+  closeWhen()
 }
 
-/** The picker shows the current time while searching "now". */
-const whenInput = computed({
-  get: () => toLocalInput(when.value ?? now.value),
-  set: (v: string) => {
-    const ms = new Date(v).getTime() // no offset in the string = local time
-    when.value = Number.isFinite(ms) ? Math.floor(ms / 1000) : null
-  },
-})
+function closeWhen() {
+  whenOpen.value = false
+  whenButton.value?.focus()
+}
 
 const canSearch = computed(() => !!fromPlace.value && !!toPlace.value && !searching.value)
 
@@ -263,21 +270,12 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
             <StationPicker v-if="pickingVia" :title="t('planner.via.pick')" :current="null" stops-only @pick="pickVia" @close="closeViaPicker" />
           </Teleport>
 
-          <div class="when">
-            <div class="segmented" role="radiogroup" :aria-label="t('planner.timeMode')">
-              <button type="button" role="radio" :aria-checked="!arriveBy" :class="{ on: !arriveBy }" @click="arriveBy = false">
-                {{ t('planner.departure') }}
-              </button>
-              <button type="button" role="radio" :aria-checked="arriveBy" :class="{ on: arriveBy }" @click="arriveBy = true">
-                {{ t('planner.arrival') }}
-              </button>
-            </div>
-            <label class="time-field">
-              <Icon name="clock" />
-              <input v-model="whenInput" type="datetime-local" :aria-label="t('planner.dateTime')" />
-            </label>
-            <button class="now" type="button" :class="{ on: when === null }" @click="when = null">{{ t('planner.now') }}</button>
-          </div>
+          <button ref="whenButton" class="when" type="button" :aria-label="`${t('planner.dateTime')}: ${whenLabel}`" @click="whenOpen = true">
+            <Icon name="clock" />
+            <span class="when-text">{{ whenLabel }}</span>
+            <Icon name="chevron" class="when-chev" />
+          </button>
+          <WhenSheet :open="whenOpen" :arrive-by="arriveBy" :when="when" @apply="applyWhen" @close="closeWhen" />
 
           <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
             <Icon v-if="searching" name="spinner" />
@@ -712,85 +710,43 @@ h1 {
 
 .when {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.segmented {
-  display: flex;
-  padding: 3px;
-  border-radius: 14px;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
-}
-
-.segmented button {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-
-.segmented button.on {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(16, 24, 32, 0.12);
-}
-
-.time-field {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 190px;
+  width: 100%;
   min-height: 46px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: var(--surface);
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
-.time-field:focus-within {
-  border-color: var(--blue);
+.when:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  outline-offset: 2px;
 }
 
-.time-field svg {
+.when svg {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
   color: var(--ink-mute);
 }
 
-.time-field input {
+.when-text {
   flex: 1;
   min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font-size: 15px;
-  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.now {
-  min-height: 46px;
-  padding: 0 14px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-
-.now.on {
-  background: var(--blue-soft);
-  border-color: color-mix(in srgb, var(--blue) 45%, transparent);
-  color: var(--blue-dark);
+.when .when-chev {
+  width: 16px;
+  height: 16px;
 }
 
 .search-btn {
