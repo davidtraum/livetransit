@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { chatUnread } from '@/composables/useChat'
 import { checkin, checkinState, checkinStateText, endCheckin, startCheckin } from '@/composables/useCheckin'
-import { activeJourney, currentJourney } from '@/composables/useJourney'
+import { activeJourney, currentJourney, followNewCheckin } from '@/composables/useJourney'
 import { isDesktop } from '@/composables/useLayout'
 import { rememberStop } from '@/composables/useStops'
 import { toast } from '@/composables/useToast'
@@ -191,6 +191,8 @@ async function pickAlight(index: number) {
   const board = progress.value ? firstAlightIndex(progress.value) - 1 : null
   closePicker()
   await startCheckin(t, index, board)
+  // no journey on: this ride becomes the one on the "Fahrt" tab
+  followNewCheckin(t)
 }
 
 watch(selectedId, () => (picking.value = false))

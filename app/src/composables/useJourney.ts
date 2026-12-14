@@ -1,5 +1,5 @@
 import { cleanJourney, savedKey } from '@shared/saved'
-import type { Journey, JourneyWalkLeg, TripDetails } from '@shared/types'
+import type { Journey, JourneyTransitLeg, JourneyWalkLeg, TripDetails } from '@shared/types'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { fetchPlan, fetchTrip } from '@/lib/api'
@@ -32,7 +32,8 @@ import { toast } from './useToast'
 
 /*
  * The journey you are on ("Fahrt" tab): picked from the planner, a saved
- * connection or a check-in, kept on the device. While there is one, the live
+ * connection or a check-in (checking in with no journey on makes that ride
+ * the journey), kept on the device. While there is one, the live
  * data of its vehicles is loaded now and then, so delays, changed tracks and
  * missed connections show up. Checking in to a vehicle the journey does not
  * plan changes it: that ride, then the best way on to the goal.
@@ -93,16 +94,29 @@ export function followJourney(j: Journey, labels: { fromLabel: string; toLabel: 
   return true
 }
 
+/** Follows one ride as the journey: from where you got on to where you get off. */
+function followRide(ride: JourneyTransitLeg | null): boolean {
+  return !!ride && followJourney(journeyOf([ride]), { fromLabel: ride.from.name, toLabel: ride.to.name })
+}
+
 /** Follows the ride you are checked in to as a journey: from where you got on to where you get off. */
 export async function followCheckin(c: ActiveCheckin): Promise<boolean> {
   try {
-    const trip = await fetchTrip(c.tripId)
-    const ride = checkinRide(c, trip)
-    if (!ride) return false
-    return followJourney(journeyOf([ride]), { fromLabel: ride.from.name, toLabel: ride.to.name })
+    return followRide(checkinRide(c, await fetchTrip(c.tripId)))
   } catch {
     return false
   }
+}
+
+/**
+ * Checked in to a vehicle directly (`trip`, as loaded for the check-in) with
+ * no journey on: that ride becomes the journey you are on. A journey that is
+ * on adapts to the check-in instead (see `adaptToCheckin`).
+ */
+export function followNewCheckin(trip: TripDetails): boolean {
+  const c = checkin.value
+  if (activeJourney.value || !c || c.tripId !== trip.id) return false
+  return followRide(checkinRide(c, trip))
 }
 
 export function endJourney() {

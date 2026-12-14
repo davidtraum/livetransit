@@ -24,7 +24,7 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   spätere von Merken und Entfernen, bei Verspätungen und Gleisen der neueste Stand (`shared/saved.ts`)
 - **Fahrt (dritter Tab):** die Fahrt, auf der man gerade ist. Auswählen mit „Fahrt starten“ an einer Verbindung im
   Planer (auch an gemerkten), im leeren Tab aus den gemerkten Verbindungen oder „Als Fahrt verfolgen“ für den laufenden
-  Check-in. Oben Ziel und Ankunft (mit Verspätung, noch wie lange), darunter eine Zeile, wie es läuft („Alles im Plan“,
+  Check-in. Wer ohne Fahrt direkt in ein Fahrzeug eincheckt, hat diese Fahrt (Einstieg bis Ausstieg) gleich als Fahrt. Oben Ziel und Ankunft (mit Verspätung, noch wie lange), darunter eine Zeile, wie es läuft („Alles im Plan“,
   sonst das schlimmste Problem zuerst, rot oder orange) und dahinter der Weg zu den Alternativen. Darunter der Verlauf:
   Fahrten mit Gleisen und Live-Zeiten, Umstiege mit Umsteigezeit, Fußwege, „Jetzt“ dort, wo man gerade ist (nächster
   Halt, Abfahrt in …), Erledigtes blass; ein Kartensymbol öffnet ein fahrendes Fahrzeug live auf der Karte. Probleme
