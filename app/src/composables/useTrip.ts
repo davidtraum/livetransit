@@ -1,12 +1,12 @@
 import type { GpsPlacement } from '@shared/checkin'
-import { positionAt, prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
+import { prepareSegment, type PreparedSegment, type VehiclePosition } from '@shared/geo'
 import type { TripDetails, TripStop } from '@shared/types'
 import { ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
-import { gpsPlacement, gpsPosition, NO_ROUTE } from './useGps'
-import { drawnPosition, getVehicle, glideVehicle, setDetailedVehicle, vehiclePosition } from './useVehicles'
+import { gpsPlacement, NO_ROUTE } from './useGps'
+import { drawnPosition, drawTime, getVehicle, positionOn, redrawVehicle, setDetailedVehicle, vehiclePosition } from './useVehicles'
 
 const REFRESH_MS = 20_000
 
@@ -29,14 +29,13 @@ async function load(id: string, initial: boolean) {
   try {
     const details = await fetchTrip(id, controller.signal)
     if (selectedId.value !== id) return
-    const before = rawPosition(id, prepared)
+    const before = rawPosition(id, prepared, drawTime(id))
     trip.value = details
     prepared = details.segments.map((s) => prepareSegment(s, details.precision))
     setDetailedVehicle(prepared.length ? id : null)
-    // the trip details are newer than the map data (and than the last refresh) and can put
-    // the vehicle a bit elsewhere: it glides over instead of jumping
-    const after = rawPosition(id, prepared)
-    if (before && after) glideVehicle(id, before.pos, after.pos)
+    // the trip details are newer than the map data (and than the last refresh) and can put the
+    // vehicle a bit elsewhere, mostly further back: it glides over, or waits where it is for them
+    if (before) redrawVehicle(id, before.pos, routeOf(id, prepared))
     tripError.value = null
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
@@ -46,12 +45,11 @@ async function load(id: string, initial: boolean) {
   }
 }
 
-/** The selection ends: the vehicle goes back to the map data and glides there from where it was drawn. */
+/** The selection ends: the vehicle goes back to the map data and glides (or waits) there from where it was drawn. */
 function handBack(id: string) {
-  const before = rawPosition(id, prepared)
+  const before = rawPosition(id, prepared, drawTime(id))
   setDetailedVehicle(null)
-  const after = vehiclePosition(id)
-  if (before && after) glideVehicle(id, before.pos, after.pos)
+  if (before) redrawVehicle(id, before.pos, routeOf(id, NO_ROUTE))
 }
 
 watch(selectedId, (id, old) => {
@@ -75,24 +73,25 @@ export function tripSegments(): readonly PreparedSegment[] {
   return prepared
 }
 
-/** Position by shared GPS, else on the given trip shape, else from the map data; no smoothing. */
-function rawPosition(id: string, segs: PreparedSegment[]): VehiclePosition | null {
-  if (segs.length) {
-    const now = serverNow()
-    const p = gpsPosition(id, segs, now) ?? positionAt(segs, now)
-    if (p) return p
-  }
-  return vehiclePosition(id)
+/** The route a vehicle is drawn on: the given trip shape, else the map data. */
+function routeOf(id: string, segs: readonly PreparedSegment[]): readonly PreparedSegment[] {
+  return segs.length ? segs : (getVehicle(id)?.segments ?? NO_ROUTE)
+}
+
+/** Position at `at` by shared GPS, else on the given trip shape, else from the map data; no smoothing. */
+function rawPosition(id: string, segs: readonly PreparedSegment[], at: number): VehiclePosition | null {
+  return (segs.length ? positionOn(id, segs, at) : null) ?? vehiclePosition(id, at)
 }
 
 /**
  * Live position of the selected vehicle: shared GPS first, then the detailed trip shape, then the map data.
- * `pos` is where it is drawn, still gliding for a moment when newer data has moved it.
+ * `pos` is where it is drawn: still gliding for a moment when newer data has moved it, and a bit ahead
+ * of its data while it waits for newer data that has it further back.
  */
 export function selectedPosition(): VehiclePosition | null {
   const id = selectedId.value
   if (!id) return null
-  const p = rawPosition(id, prepared)
+  const p = rawPosition(id, prepared, drawTime(id))
   return p && { ...p, pos: drawnPosition(id, p.pos) }
 }
 
