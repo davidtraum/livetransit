@@ -45,7 +45,8 @@ const GPS_MATCH_METERS = 150
  */
 const GPS_OPEN_END_METERS = 30
 
-export type CheckinEndReason = 'arrived' | 'timeout' | 'off-route' | 'user' | 'replaced'
+/** `replaced`: a new check-in on this device; `elsewhere`: one on another device of the same account */
+export type CheckinEndReason = 'arrived' | 'timeout' | 'off-route' | 'user' | 'replaced' | 'elsewhere'
 
 export type FixVerdict =
   | { kind: 'share'; match: RouteMatch; offRouteSince: null }

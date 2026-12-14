@@ -59,7 +59,11 @@ const en: Messages = {
     filter: 'Filter transport modes',
     filterActive: 'Filter transport modes ({visible} of {total} visible)',
     filterTitle: 'What do you want to see?',
-    locationUnavailable: 'Location unavailable. Please allow location services.',
+  },
+  location: {
+    denied: 'This does not work without your location. Allow access to your location and try again.',
+    blocked: 'The website may use your location, but your device is blocking it. Turn on location and allow your browser to access it (Android: Settings › Apps › Chrome › Permissions › Location).',
+    unavailable: 'Your location could not be determined right now. Is location turned on? Try again in a moment, ideally with a clear view of the sky.',
   },
   search: {
     placeholder: 'Stop, place or line',
@@ -122,7 +126,6 @@ const en: Messages = {
   nearby: {
     button: 'Check in now',
     locating: 'Finding your location …',
-    denied: 'This does not work without your location. Allow access to your location and try again.',
     hint: 'Already on board? Pick your vehicle and check in.',
     via: 'via {stop}',
     unknownDestination: 'Destination unknown',
@@ -154,6 +157,7 @@ const en: Messages = {
       timeout: 'Check-in ended automatically (time ran out).',
       offRoute: 'Check-in ended: you are no longer on the route.',
       user: 'Check-in ended.',
+      elsewhere: 'Check-in ended: you are now checked in on another device.',
     },
     resumed: 'Check-in on {line} continues.',
     noGpsHint: 'No GPS location: you are still checked in and can join the chat. You only earn points while sharing your position via GPS.',
@@ -307,7 +311,6 @@ const en: Messages = {
       locating: 'Finding your location …',
       loading: 'Finding stops …',
       none: 'No stops within {km} km.',
-      denied: 'This needs your location. Allow access to your location and try again.',
       failed: 'Could not load stops.',
     },
     swap: 'Swap start and destination',

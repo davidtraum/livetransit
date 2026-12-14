@@ -8,7 +8,7 @@ import { parseRideInfo, parseToken, pictureType } from './account'
 import type { AccountResult } from './accountObject'
 import { authorTag, parseAfter, parseChatPost, parseNameCheck, RateLimiter } from './chat'
 import type { PostResult } from './chatRoom'
-import { parseEnd, parseReport } from './checkins'
+import { parseClaim, parseEnd, parseReport, parseStarted } from './checkins'
 import { searchOrigin, toPlaceMatches } from './geocode'
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
@@ -214,18 +214,60 @@ async function readJson(req: Request, maxChars = MAX_BODY_CHARS): Promise<unknow
 }
 
 /**
+ * One check-in per account: a signed-in device only shares its position while
+ * it holds the account's check-in (the one started last). The device it takes
+ * over from loses its position at once. Null: no (valid) session, the device
+ * counts on its own; false: another device of the account holds it.
+ */
+async function claimCheckin(
+  session: ReturnType<typeof sessionOf>,
+  claim: { device: string; trip: string; started: number },
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<boolean | null> {
+  if (!session) return null
+  const result = await session.account.claimCheckin(session.secret, claim.device, claim.trip, claim.started)
+  if (!result) return null
+  if (result.ok && result.displaced) {
+    const { device, trip } = result.displaced
+    ctx.waitUntil(hub(env).end(device, trip).catch((e: unknown) => console.error(e)))
+  }
+  return result.ok
+}
+
+/**
  * POST /api/checkin: latest position of a checked-in device. Signed in, the
  * time on board also counts for the account (the account never sees the position).
+ * `elsewhere`: the account is checked in on another device now, this one's check-in is over.
  */
 async function handleCheckin(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const body = await readJson(req)
   const report = parseReport(body)
   if (!report) return error(400, 'invalid report')
+  const session = sessionOf(req, env)
+  const held = await claimCheckin(session, { device: report.device, trip: report.trip, started: parseStarted(body) }, env, ctx)
+  if (held === false) return json(JSON.stringify({ ok: true, accepted: false, elsewhere: true }))
   const accepted = await hub(env).report(report)
-  const session = accepted ? sessionOf(req, env) : null
   const ride = parseRideInfo(body)
-  if (session && ride) ctx.waitUntil(session.account.ride(session.secret, ride).catch((e: unknown) => console.error(e)))
+  if (held && accepted && ride) ctx.waitUntil(session!.account.ride(session!.secret, ride).catch((e: unknown) => console.error(e)))
   return json(JSON.stringify({ ok: true, accepted }))
+}
+
+/**
+ * POST /api/checkin/claim: a signed-in device is checked in (also without GPS,
+ * when it reports no positions). With the ride's details the time on board
+ * counts for the account's history and statistics, not for its points.
+ * `elsewhere`: another device of the account took over.
+ */
+async function handleCheckinClaim(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const body = await readJson(req)
+  const claim = parseClaim(body)
+  if (!claim) return error(400, 'invalid request')
+  const session = sessionOf(req, env)
+  const held = await claimCheckin(session, claim, env, ctx)
+  const ride = parseRideInfo(body)
+  if (held && ride && ride.trip === claim.trip) ctx.waitUntil(session!.account.ride(session!.secret, ride, false).catch((e: unknown) => console.error(e)))
+  return json(JSON.stringify({ ok: true, elsewhere: held === false }))
 }
 
 /** POST /api/checkin/end: check-out, the position disappears at once (and the ride of a signed-in device is over). */
@@ -234,7 +276,7 @@ async function handleCheckinEnd(req: Request, env: Env, ctx: ExecutionContext): 
   if (!body) return error(400, 'invalid request')
   await hub(env).end(body.device, body.trip)
   const session = sessionOf(req, env)
-  if (session) ctx.waitUntil(session.account.endRide(session.secret, body.trip).catch((e: unknown) => console.error(e)))
+  if (session) ctx.waitUntil(session.account.endRide(session.secret, body.trip, body.device).catch((e: unknown) => console.error(e)))
   return json(JSON.stringify({ ok: true }))
 }
 
@@ -463,6 +505,7 @@ export default {
         if (req.method === 'POST') {
           if (path === '/api/checkin') return await handleCheckin(req, env, ctx)
           if (path === '/api/checkin/end') return await handleCheckinEnd(req, env, ctx)
+          if (path === '/api/checkin/claim') return await handleCheckinClaim(req, env, ctx)
           if (path === '/api/chat') return await handleChatPost(req, env)
           if (path === '/api/chat/name') return await handleChatName(req, env)
           if (path === '/api/auth/google') return await handleGoogleSignIn(req, env)

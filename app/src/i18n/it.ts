@@ -64,7 +64,11 @@ const it: Messages = {
     filter: 'Filtra mezzi di trasporto',
     filterActive: 'Filtra mezzi di trasporto ({visible} di {total} visibili)',
     filterTitle: 'Cosa vuoi vedere?',
-    locationUnavailable: 'Posizione non disponibile. Attiva i servizi di localizzazione.',
+  },
+  location: {
+    denied: 'Senza la tua posizione purtroppo non funziona. Consenti l’accesso alla posizione e riprova.',
+    blocked: 'Il sito può usare la tua posizione, ma il dispositivo la blocca. Attiva la localizzazione e consenti al browser di accedervi (Android: Impostazioni › App › Chrome › Autorizzazioni › Posizione).',
+    unavailable: 'Al momento non è stato possibile determinare la tua posizione. La localizzazione è attiva? Riprova tra poco, possibilmente all’aperto.',
   },
   search: {
     placeholder: 'Fermata, luogo o linea',
@@ -128,7 +132,6 @@ const it: Messages = {
   nearby: {
     button: 'Fai il check-in ora',
     locating: 'Cerco la tua posizione …',
-    denied: 'Senza la tua posizione purtroppo non funziona. Consenti l’accesso alla posizione e riprova.',
     hint: 'Sei già a bordo? Scegli il tuo veicolo e fai il check-in.',
     via: 'via {stop}',
     unknownDestination: 'Destinazione sconosciuta',
@@ -160,6 +163,7 @@ const it: Messages = {
       timeout: 'Check-in terminato automaticamente (tempo scaduto).',
       offRoute: 'Check-in terminato: non sei più sul percorso.',
       user: 'Check-in terminato.',
+      elsewhere: 'Check-in terminato: ora hai fatto il check-in su un altro dispositivo.',
     },
     resumed: 'Il check-in su {line} continua.',
     noGpsHint: 'Nessuna posizione GPS: hai comunque il check-in e puoi partecipare alla chat. Ricevi punti solo mentre condividi la tua posizione tramite GPS.',
@@ -313,7 +317,6 @@ const it: Messages = {
       locating: 'Cerco la tua posizione …',
       loading: 'Cerco fermate …',
       none: 'Nessuna fermata entro {km} km.',
-      denied: 'Senza la tua posizione purtroppo non funziona. Consenti l’accesso alla posizione e riprova.',
       failed: 'Impossibile caricare le fermate.',
     },
     swap: 'Inverti partenza e destinazione',

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { checkin } from '@/composables/useCheckin'
-import { locate, userPosition } from '@/composables/useGeolocation'
+import { locate, locationMessageKey, userPosition } from '@/composables/useGeolocation'
 import { useHeadsigns } from '@/composables/useHeadsigns'
 import { flyTo } from '@/composables/useMap'
 import {
@@ -31,7 +31,8 @@ const LIST_REFRESH_MS = 3000
 const { t } = useI18n()
 const router = useRouter()
 const open = ref(false)
-const phase = ref<'locating' | 'denied' | 'list'>('locating')
+const phase = ref<'locating' | 'failed' | 'list'>('locating')
+const locationError = ref('location.unavailable')
 const hits = shallowRef<VehicleSearchHit[]>([])
 /** first data around a fresh position can take a moment: say "searching" instead of "nothing here" */
 const warmingUp = ref(true)
@@ -63,8 +64,10 @@ async function show() {
   let pos
   try {
     pos = await locate()
-  } catch {
-    if (open.value) phase.value = 'denied'
+  } catch (e) {
+    if (!open.value) return
+    locationError.value = locationMessageKey(e)
+    phase.value = 'failed'
     return
   }
   if (!open.value) return
@@ -118,7 +121,7 @@ const searching = computed(() => hits.value.length === 0 && (warmingUp.value || 
             <Icon name="spinner" class="spin" />
             {{ t('nearby.locating') }}
           </p>
-          <p v-else-if="phase === 'denied'" class="info">{{ t('nearby.denied') }}</p>
+          <p v-else-if="phase === 'failed'" class="info">{{ t(locationError) }}</p>
           <template v-else>
             <p class="hint">{{ t('nearby.hint') }}</p>
             <ul v-if="hits.length" class="list">

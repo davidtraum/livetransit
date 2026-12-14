@@ -31,8 +31,10 @@ interface AccountRecord {
   pictureSource: PictureSource
   /** bumped with every uploaded picture, so caches see a new URL */
   pictureVersion: number
-  /** seconds on board of all finished rides */
+  /** seconds of all finished rides that count for the points (the position was shared) */
   closedSeconds: number
+  /** seconds on board of all finished rides, also without GPS; missing = as `closedSeconds` (older accounts) */
+  boardSeconds?: number
   createdAt: number
   /** finished rides kept per month ("2026-12", UTC), see `rideKey` */
   rideMonths: Record<string, number>
@@ -60,6 +62,10 @@ interface OpenRide {
   startedAt: number
   lastSeen: number
   seconds: number
+  /** last report with a shared position; null = none yet (checked in without GPS) */
+  lastShared: number | null
+  /** the part of `seconds` that counts for the points: between reports with a shared position */
+  pointSeconds: number
   depDelay: number | null
   arrDelay: number | null
   meters: number | null
@@ -143,7 +149,7 @@ export class AccountStore {
       if (this.account === undefined) {
         this.account = account ? { ...account, rideMonths: account.rideMonths ?? {} } : null
         this.sessions = sessions ?? []
-        this.ride = ride ? { ...ride, depDelay: ride.depDelay ?? null, arrDelay: ride.arrDelay ?? null, meters: ride.meters ?? null } : null
+        this.ride = ride ? openRideWithDefaults(ride) : null
         if (this.account?.rides) await this.moveRides()
       }
     }
@@ -203,6 +209,7 @@ export class AccountStore {
         pictureSource: google.picture ? 'google' : 'none',
         pictureVersion: 0,
         closedSeconds: 0,
+        boardSeconds: 0,
         createdAt: Math.round(now),
         rideMonths: {},
       }
@@ -282,7 +289,7 @@ export class AccountStore {
       points: this.points(),
       rides,
       rideCount: kept + (this.ride ? 1 : 0),
-      seconds: Math.round(a.closedSeconds + (this.ride?.seconds ?? 0)),
+      seconds: Math.round((a.boardSeconds ?? a.closedSeconds) + (this.ride?.seconds ?? 0)),
       createdAt: a.createdAt,
     }
   }
@@ -292,7 +299,7 @@ export class AccountStore {
     const a = this.account
     if (!a) throw new Error('no account')
     const open = this.ride
-    const rides: RideRecord[] = open ? [{ ...rideRecord(open, ridePoints(a.closedSeconds, open.seconds)), active: true }] : []
+    const rides: RideRecord[] = open ? [{ ...rideRecord(open, ridePoints(a.closedSeconds, open.pointSeconds)), active: true }] : []
     for (const month of this.rideMonthList()) {
       if (rides.length >= limit) break
       rides.push(...(await this.monthRides(month)))
@@ -336,11 +343,14 @@ export class AccountStore {
   }
 
   /**
-   * Counts an accepted check-in report: the time since the previous report on
-   * the same vehicle goes to the ride (and its points), up to the gap after
-   * which a ride counts as over. A report for another vehicle starts a new ride.
+   * Counts a sign of life from on board: an accepted check-in report
+   * (`shared`) or a claim of a check-in without GPS. The time since the
+   * previous one on the same vehicle goes to the ride, up to the gap after
+   * which a ride counts as over; a report for another vehicle starts a new
+   * ride. Only the time between reports with a shared position brings points,
+   * so rides without GPS count for the statistics but not for the level.
    */
-  async recordRide(info: RideInfo, now: number): Promise<void> {
+  async recordRide(info: RideInfo, now: number, shared = true): Promise<void> {
     if (!(await this.load())) return
     await this.settle(now)
     let ride = this.ride
@@ -349,10 +359,12 @@ export class AccountStore {
       ride = null
     }
     if (!ride) {
-      this.ride = { id: newRideId(), ...info, startedAt: Math.round(now), lastSeen: now, seconds: 0 }
+      this.ride = { id: newRideId(), ...info, startedAt: Math.round(now), lastSeen: now, seconds: 0, lastShared: shared ? now : null, pointSeconds: 0 }
     } else {
       const gap = now - ride.lastSeen
       if (gap < ACCOUNT.minReportGapSeconds) return
+      // as before rides without GPS were counted: the whole gap between two shared positions brings points
+      const sharedGap = shared && ride.lastShared !== null && now - ride.lastShared <= ACCOUNT.continueSeconds ? now - ride.lastShared : 0
       this.ride = {
         ...ride,
         // the start of a check-in knows these, later reports may not
@@ -366,6 +378,8 @@ export class AccountStore {
         meters: info.meters === null ? ride.meters : Math.max(info.meters, ride.meters ?? 0),
         seconds: ride.seconds + gap,
         lastSeen: now,
+        pointSeconds: Math.min(ride.seconds + gap, ride.pointSeconds + sharedGap),
+        lastShared: shared ? now : ride.lastShared,
       }
     }
     await this.storage.put(KEYS.ride, this.ride)
@@ -388,8 +402,8 @@ export class AccountStore {
     const a = this.account
     if (!ride || !a) return
     this.ride = null
-    const record = rideRecord(ride, ridePoints(a.closedSeconds, ride.seconds))
-    this.account = { ...a, closedSeconds: a.closedSeconds + ride.seconds }
+    const record = rideRecord(ride, ridePoints(a.closedSeconds, ride.pointSeconds))
+    this.account = { ...a, closedSeconds: a.closedSeconds + ride.pointSeconds, boardSeconds: (a.boardSeconds ?? a.closedSeconds) + ride.seconds }
     if (ride.seconds > 0) await this.keepRide(record)
     await this.storage.put(KEYS.account, this.account)
     await this.storage.delete(KEYS.ride)
@@ -416,7 +430,7 @@ export class AccountStore {
   }
 
   private points(): number {
-    return pointsFor((this.account?.closedSeconds ?? 0) + (this.ride?.seconds ?? 0))
+    return pointsFor((this.account?.closedSeconds ?? 0) + (this.ride?.pointSeconds ?? 0))
   }
 
   private pictureUrl(a: AccountRecord): string | null {
@@ -429,6 +443,18 @@ export class AccountStore {
     if (!this.account) return
     this.account = { ...this.account, ...patch }
     await this.storage.put(KEYS.account, this.account)
+  }
+}
+
+/** An open ride as stored, also by older versions (without delays, distance or the GPS part: all of it was shared then). */
+function openRideWithDefaults(r: OpenRide): OpenRide {
+  return {
+    ...r,
+    depDelay: r.depDelay ?? null,
+    arrDelay: r.arrDelay ?? null,
+    meters: r.meters ?? null,
+    lastShared: r.lastShared === undefined ? r.lastSeen : r.lastShared,
+    pointSeconds: r.pointSeconds ?? r.seconds,
   }
 }
 
