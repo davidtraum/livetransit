@@ -9,13 +9,14 @@ import type { ModeGroup, RideRecord } from '@shared/types'
 /** Arriving less than this late counts as on time (the same 6 minutes the railways count with). */
 export const PUNCTUAL_SECONDS = 6 * 60
 
-/** Which rides the statistics look at: the last 12 months up to now, or one calendar year. */
-export type StatsPeriod = { kind: 'recent' } | { kind: 'year'; year: number }
+/** Which rides the statistics look at: the last 12 months up to now, all of them, or one calendar year. */
+export type StatsPeriod = { kind: 'recent' } | { kind: 'all' } | { kind: 'year'; year: number }
 
-export interface MonthStats {
+/** One month, or one whole year, of the period. */
+export interface TimeStats {
   year: number
-  /** 0 = January */
-  month: number
+  /** 0 = January; null = the whole year */
+  month: number | null
   rides: number
   seconds: number
   meters: number
@@ -54,8 +55,10 @@ export interface RideStats {
   delayRides: number
   /** share of those that arrived less than 6 minutes late, 0–1 */
   punctuality: number | null
-  /** the months of the period, oldest first (always 12) */
-  months: MonthStats[]
+  /** the months of the period, oldest first: 12 for a year or the last 12 months, all since the first ride (at least 12) for everything */
+  months: TimeStats[]
+  /** the years the months touch, oldest first */
+  years: TimeStats[]
   /** most rides first */
   modes: ModeStats[]
   /** most rides first, at most `TOP` */
@@ -76,16 +79,23 @@ const lateness = (r: RideRecord) => (r.arrDelay === null ? null : Math.max(0, r.
 
 const monthIndex = (d: Date) => d.getFullYear() * 12 + d.getMonth()
 
-/** First month of the period and the month after its end, as year * 12 + month. */
-function periodMonths(period: StatsPeriod, now: number): { first: number; end: number } {
+/**
+ * First month of the period and the month after its end, as year * 12 + month.
+ * Everything starts with the month of the first ride, but shows at least 12 months.
+ */
+function periodMonths(period: StatsPeriod, now: number, rides: readonly RideRecord[]): { first: number; end: number } {
   if (period.kind === 'year') return { first: period.year * 12, end: period.year * 12 + 12 }
   const current = monthIndex(new Date(now * 1000))
-  return { first: current - 11, end: current + 1 }
+  if (period.kind === 'recent') return { first: current - 11, end: current + 1 }
+  const starts = rides.map((r) => monthIndex(new Date(r.startedAt * 1000)))
+  // a ride "from the future" (a device clock that is off) still counts
+  return { first: Math.min(current - 11, ...starts), end: Math.max(current, ...starts) + 1 }
 }
 
 /** The rides of a period, newest first. */
 export function ridesInPeriod(rides: readonly RideRecord[], period: StatsPeriod, now: number): RideRecord[] {
-  const { first, end } = periodMonths(period, now)
+  if (period.kind === 'all') return [...rides]
+  const { first, end } = periodMonths(period, now, rides)
   return rides.filter((r) => {
     const m = monthIndex(new Date(r.startedAt * 1000))
     return m >= first && m < end
@@ -118,18 +128,43 @@ function top<T extends { rides: number }>(groups: Map<string, T>, limit = Infini
   return [...groups.values()].sort((a, b) => b.rides - a.rides).slice(0, limit)
 }
 
+/** Rides, time, distance and delay per bucket; `bucketOf` says which bucket a ride belongs to. */
+function timeBuckets(
+  rides: readonly RideRecord[],
+  labels: { year: number; month: number | null }[],
+  bucketOf: (start: Date) => number,
+): TimeStats[] {
+  const buckets: TimeStats[] = labels.map((l) => ({ ...l, rides: 0, seconds: 0, meters: 0, avgDelay: null }))
+  const delays: number[][] = labels.map(() => [])
+  for (const r of rides) {
+    const i = bucketOf(new Date(r.startedAt * 1000))
+    const b = buckets[i]
+    if (!b) continue
+    b.rides++
+    b.seconds += r.seconds
+    b.meters += r.meters ?? 0
+    const delay = lateness(r)
+    if (delay !== null) delays[i].push(delay)
+  }
+  buckets.forEach((b, i) => (b.avgDelay = average(delays[i])))
+  return buckets
+}
+
 /** Everything the statistics page shows for one period. */
 export function rideStats(all: readonly RideRecord[], period: StatsPeriod, now: number): RideStats {
   const rides = ridesInPeriod(all, period, now)
-  const { first } = periodMonths(period, now)
-
-  const months: MonthStats[] = []
-  const monthDelays: number[][] = []
-  for (let i = 0; i < 12; i++) {
-    const m = first + i
-    months.push({ year: Math.floor(m / 12), month: m % 12, rides: 0, seconds: 0, meters: 0, avgDelay: null })
-    monthDelays.push([])
-  }
+  const { first, end } = periodMonths(period, now, rides)
+  const firstYear = Math.floor(first / 12)
+  const months = timeBuckets(
+    rides,
+    Array.from({ length: end - first }, (_, i) => ({ year: Math.floor((first + i) / 12), month: (first + i) % 12 })),
+    (start) => monthIndex(start) - first,
+  )
+  const years = timeBuckets(
+    rides,
+    Array.from({ length: Math.floor((end - 1) / 12) - firstYear + 1 }, (_, i) => ({ year: firstYear + i, month: null })),
+    (start) => start.getFullYear() - firstYear,
+  )
 
   const modes = new Map<ModeGroup, ModeStats>()
   const lines = new Map<string, LineStats>()
@@ -139,15 +174,8 @@ export function rideStats(all: readonly RideRecord[], period: StatsPeriod, now: 
 
   for (const r of rides) {
     const start = new Date(r.startedAt * 1000)
-    const month = months[monthIndex(start) - first]
     const delay = lateness(r)
-    month.rides++
-    month.seconds += r.seconds
-    month.meters += r.meters ?? 0
-    if (delay !== null) {
-      delays.push(delay)
-      monthDelays[monthIndex(start) - first].push(delay)
-    }
+    if (delay !== null) delays.push(delay)
     // getDay: 0 = Sunday
     weekdays[(start.getDay() + 6) % 7]++
 
@@ -162,7 +190,6 @@ export function rideStats(all: readonly RideRecord[], period: StatsPeriod, now: 
       routes.set(routeKey, { ...route, rides: route.rides + 1 })
     }
   }
-  months.forEach((m, i) => (m.avgDelay = average(monthDelays[i])))
 
   return {
     rides: rides.length,
@@ -173,6 +200,7 @@ export function rideStats(all: readonly RideRecord[], period: StatsPeriod, now: 
     delayRides: delays.length,
     punctuality: delays.length ? delays.filter((d) => d < PUNCTUAL_SECONDS).length / delays.length : null,
     months,
+    years,
     modes: top(modes),
     lines: top(lines, TOP),
     routes: top(routes, TOP),

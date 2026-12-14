@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { niceCeil } from '@/lib/rideStats'
 
@@ -11,6 +11,8 @@ export interface Bar {
   title: string
   /** null = nothing known (not the same as 0) */
   value: number | null
+  /** a second line under the labels, shown where it changes: the year of a month */
+  group?: string
 }
 
 /**
@@ -32,11 +34,38 @@ const props = defineProps<{
 const { t } = useI18n()
 
 const max = computed(() => niceCeil(Math.max(0, ...props.bars.map((b) => b.value ?? 0)), props.whole))
-const ticks = computed(() => [max.value, max.value / 2].filter((v) => !props.whole || Number.isInteger(v)))
+/** The top and a line in between: half of it, but 10 rather than 12.5 below 25 (and so on). */
+const ticks = computed(() => {
+  const top = max.value
+  const lead = top / 10 ** Math.floor(Math.log10(top))
+  const mid = Math.abs(lead - 2.5) < 1e-9 ? top * 0.4 : top / 2
+  return [top, mid].filter((v) => !props.whole || Number.isInteger(v))
+})
 
 const pinned = ref<number | null>(null)
 const hovered = ref<number | null>(null)
 const shown = computed(() => hovered.value ?? pinned.value)
+// other bars (another period): nothing stays picked
+watch(
+  () => props.bars.map((b) => b.key).join(),
+  () => {
+    pinned.value = null
+    hovered.value = null
+  },
+)
+
+/**
+ * Where a group starts, and its name if it spans at least two bars (a single
+ * column is too narrow, the name would run into the next one).
+ */
+const groups = computed(() => {
+  const bars = props.bars
+  if (!bars.some((b) => b.group)) return null
+  return bars.map((b, i) => {
+    const start = !!b.group && b.group !== bars[i - 1]?.group
+    return { start, text: start && bars[i + 1]?.group === b.group ? b.group : '' }
+  })
+})
 
 const valueText = (bar: Bar) => (bar.value === null ? t('stats.noData') : props.format(bar.value))
 const readout = computed(() => {
@@ -88,6 +117,9 @@ function enter(e: PointerEvent, i: number) {
     </div>
     <div class="labels" aria-hidden="true">
       <span v-for="(bar, i) in bars" :key="bar.key" class="label" :class="{ on: shown === i }">{{ bar.label }}</span>
+    </div>
+    <div v-if="groups" class="groups" aria-hidden="true">
+      <span v-for="(group, i) in groups" :key="bars[i].key" class="group" :class="{ start: group.start }">{{ group.text }}</span>
     </div>
   </figure>
 </template>
@@ -227,5 +259,26 @@ h3 {
 
 .label.on {
   color: var(--ink);
+}
+
+/* the year under its first month; it may reach over the next columns */
+.groups {
+  display: flex;
+  margin: 2px 44px 0 0;
+}
+
+.group {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink-mute);
+}
+
+.group.start {
+  padding-left: 3px;
+  border-left: 1px solid var(--line-dark);
 }
 </style>

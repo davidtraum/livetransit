@@ -127,6 +127,56 @@ describe('rideStats', () => {
   })
 })
 
+describe('rideStats over everything', () => {
+  it('takes all rides, the months from the first ride on, and sums up the years', () => {
+    expect(ridesInPeriod(rides, { kind: 'all' }, NOW)).toEqual(rides)
+    const s = rideStats(rides, { kind: 'all' }, NOW)
+    expect(s.rides).toBe(5)
+    // December 2025 to December 2026
+    expect(s.months).toHaveLength(13)
+    expect(s.months[0]).toMatchObject({ year: 2025, month: 11, rides: 1, avgDelay: 60 })
+    expect(s.months.at(-1)).toMatchObject({ year: 2026, month: 11, rides: 2 })
+    expect(s.years.map((y) => [y.year, y.month, y.rides])).toEqual([
+      [2025, null, 1],
+      [2026, null, 4],
+    ])
+    expect(s.years[1]).toMatchObject({ seconds: 1800 + 1200 + 1200 + 4 * 3600, meters: 220_000, avgDelay: 280 })
+  })
+
+  it('shows at least the last 12 months', () => {
+    const s = rideStats([rides[0]], { kind: 'all' }, NOW)
+    expect(s.months).toHaveLength(12)
+    expect(s.months[0]).toMatchObject({ year: 2026, month: 0 })
+    expect(s.years.map((y) => y.year)).toEqual([2026])
+  })
+
+  it('reaches back over years, empty years included', () => {
+    const s = rideStats([...rides, ride(at(2022, 2, 5), { arrDelay: 120 })], { kind: 'all' }, NOW)
+    // March 2022 to December 2026
+    expect(s.months).toHaveLength(10 + 4 * 12)
+    expect(s.years.map((y) => [y.year, y.rides])).toEqual([
+      [2022, 1],
+      [2023, 0],
+      [2024, 0],
+      [2025, 1],
+      [2026, 4],
+    ])
+    expect(s.years[0].avgDelay).toBe(120)
+    expect(s.years[1].avgDelay).toBeNull()
+  })
+
+  it('also counts a ride the device clock put after now', () => {
+    const s = rideStats([ride(at(2027, 1, 1))], { kind: 'all' }, NOW)
+    expect(s.rides).toBe(1)
+    expect(s.months.at(-1)).toMatchObject({ year: 2027, month: 1, rides: 1 })
+  })
+
+  it('has the years of a calendar year or the last 12 months, too', () => {
+    expect(rideStats(rides, { kind: 'recent' }, NOW).years.map((y) => [y.year, y.rides])).toEqual([[2026, 4]])
+    expect(rideStats(rides, { kind: 'year', year: 2025 }, NOW).years.map((y) => [y.year, y.rides])).toEqual([[2025, 1]])
+  })
+})
+
 describe('ridesByMonth', () => {
   it('groups the rides by the month they started in', () => {
     expect(ridesByMonth(rides).map((g) => [g.year, g.month, g.rides.length])).toEqual([

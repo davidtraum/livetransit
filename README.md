@@ -22,8 +22,9 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   im Fahrzeug), die letzten eingecheckten Fahrten, Statistik, Sprache wählen, Account löschen. Angemeldet zeigt der Chat
   an Bord Bild, Name und Level
 - **Statistik (im Profil):** Fahrten, Zeit an Bord, Strecke, Ø Verspätung bei Ankunft, Pünktlichkeit und Punkte für die
-  letzten 12 Monate oder ein Kalenderjahr; Diagramme pro Monat (Fahrten, Zeit, Strecke, Verspätung) und pro Wochentag,
-  Verkehrsmittel, häufigste Linien und Strecken, Rekorde und die Liste aller Fahrten
+  letzten 12 Monate, ein Kalenderjahr oder alles („Gesamt“); Diagramme pro Monat (Fahrten, Zeit, Strecke, Verspätung,
+  bei „Gesamt“ mit mehr als 24 Monaten pro Jahr) und pro Wochentag, Verkehrsmittel, häufigste Linien und Strecken,
+  Rekorde und die Liste aller Fahrten
 - **Einführung beim ersten Start:** animiertes Tutorial mit Mini-Demos zum Ausprobieren – Karte (Fahrzeug antippen) und
   Check-in, nachgebaut wie in der App („Jetzt einchecken“ → Fahrzeug in der Nähe → „Einchecken“ → Ausstieg wählen →
   GPS-Plakette, Auschecken, Check-in-Karte mit Chat). Wischen, Fortschrittsbalken oder Buttons; Überspringen zählt als

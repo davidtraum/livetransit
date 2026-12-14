@@ -11,7 +11,7 @@ import { accountReady, checkSession, signedIn } from '@/composables/useAccount'
 import { formatDistance, formatNumber, intlLocale, modeLabel } from '@/i18n'
 import { fetchRides } from '@/lib/api'
 import { formatDuration, serverNow } from '@/lib/clock'
-import { rideStats, rideYears, ridesByMonth, ridesInPeriod, type MonthStats, type StatsPeriod } from '@/lib/rideStats'
+import { rideStats, rideYears, ridesByMonth, ridesInPeriod, type StatsPeriod, type TimeStats } from '@/lib/rideStats'
 import { MODE_STYLE } from '@/lib/theme'
 
 /** Statistics over all rides of the account: totals, months, vehicle classes, lines, routes, records and the full list. */
@@ -65,10 +65,13 @@ onBeforeUnmount(() => controller?.abort())
 
 /* ---- period ---- */
 
-const periodKey = ref<'recent' | number>('recent')
-const period = computed<StatsPeriod>(() => (periodKey.value === 'recent' ? { kind: 'recent' } : { kind: 'year', year: periodKey.value }))
+const periodKey = ref<'recent' | 'all' | number>('recent')
+const period = computed<StatsPeriod>(() =>
+  typeof periodKey.value === 'number' ? { kind: 'year', year: periodKey.value } : { kind: periodKey.value },
+)
 const periods = computed(() => [
   { key: 'recent' as const, label: t('stats.recent') },
+  { key: 'all' as const, label: t('stats.all') },
   ...rideYears(rides.value ?? []).map((year) => ({ key: year, label: String(year) })),
 ])
 
@@ -84,23 +87,38 @@ const minutesText = (seconds: number) => {
 }
 const percent = (share: number) => share.toLocaleString(intlLocale(), { style: 'percent', maximumFractionDigits: 0 })
 
-const monthDate = (m: MonthStats) => new Date(m.year, m.month, 1)
-const monthBars = (value: (m: MonthStats) => number | null): Bar[] =>
-  (stats.value?.months ?? []).map((m) => ({
-    key: `${m.year}-${m.month}`,
-    label: monthDate(m).toLocaleDateString(intlLocale(), { month: 'narrow' }),
-    title: monthDate(m).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' }),
-    value: value(m),
-  }))
+/** More months than fit side by side (everything, over years): the charts go by year instead. */
+const MAX_MONTH_BARS = 24
+const byYear = computed(() => (stats.value?.months.length ?? 0) > MAX_MONTH_BARS)
+const buckets = computed<TimeStats[]>(() => (byYear.value ? stats.value?.years : stats.value?.months) ?? [])
 
-/** Time per month in minutes while short, in hours once a month has more than two. */
-const timeInHours = computed(() => Math.max(0, ...(stats.value?.months ?? []).map((m) => m.seconds)) > 2 * 3600)
+function timeBars(value: (b: TimeStats) => number | null): Bar[] {
+  const all = buckets.value
+  const severalYears = all.some((b) => b.year !== all[0].year)
+  return all.map((b) => {
+    if (b.month === null) return { key: String(b.year), label: String(b.year), title: String(b.year), value: value(b) }
+    const date = new Date(b.year, b.month, 1)
+    return {
+      key: `${b.year}-${b.month}`,
+      label: date.toLocaleDateString(intlLocale(), { month: 'narrow' }),
+      title: date.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' }),
+      value: value(b),
+      group: severalYears ? String(b.year) : undefined,
+    }
+  })
+}
+
+/** Time in minutes while short, in hours once a month (or year) has more than two. */
+const timeInHours = computed(() => Math.max(0, ...buckets.value.map((b) => b.seconds)) > 2 * 3600)
 const timeChart = computed(() => {
   const unit = timeInHours.value ? 3600 : 60
   return {
-    bars: monthBars((m) => m.seconds / unit),
+    bars: timeBars((b) => b.seconds / unit),
     format: (v: number) => formatDuration(v * unit),
-    axis: (v: number) => (timeInHours.value ? t('time.hours', { h: formatNumber(v) }) : t('time.minutes', { m: formatNumber(v) })),
+    axis: (v: number) => {
+      const n = formatNumber(v, Number.isInteger(v) ? 0 : 1)
+      return timeInHours.value ? t('time.hours', { h: n }) : t('time.minutes', { m: n })
+    },
   }
 })
 
@@ -239,11 +257,11 @@ watch(rides, async (r) => {
             </div>
           </div>
 
-          <h2 class="section">{{ t('stats.perMonth') }}</h2>
+          <h2 class="section">{{ byYear ? t('stats.perYear') : t('stats.perMonth') }}</h2>
           <div class="charts">
             <BarChart
               :title="t('stats.ridesLabel')"
-              :bars="monthBars((m) => m.rides)"
+              :bars="timeBars((m) => m.rides)"
               :format="ridesText"
               :axis="(v) => formatNumber(v)"
               :summary="ridesText(stats.rides)"
@@ -258,14 +276,14 @@ watch(rides, async (r) => {
             />
             <BarChart
               :title="t('stats.distance')"
-              :bars="monthBars((m) => m.meters / 1000)"
+              :bars="timeBars((m) => m.meters / 1000)"
               :format="(v) => formatDistance(v * 1000)"
               :axis="(v) => formatDistance(v * 1000)"
               :summary="stats.meters ? formatDistance(stats.meters) : '–'"
             />
             <BarChart
               :title="t('stats.delayPerMonth')"
-              :bars="monthBars((m) => (m.avgDelay === null ? null : m.avgDelay / 60))"
+              :bars="timeBars((m) => (m.avgDelay === null ? null : m.avgDelay / 60))"
               :format="(v) => minutesText(v * 60)"
               :axis="delayAxis"
               :summary="stats.avgDelay === null ? t('stats.noData') : t('stats.average', { value: minutesText(stats.avgDelay) })"
