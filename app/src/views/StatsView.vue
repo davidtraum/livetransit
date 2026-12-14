@@ -154,6 +154,9 @@ const records = computed(() => {
   ].filter((r): r is { id: string; label: string; ride: RideRecord; value: string } => r.ride !== null)
 })
 
+/** The record whose ride is shown in full; the others only show line and value. */
+const openRecord = ref<string | null>(null)
+
 /* ---- the list of all rides ---- */
 
 const PAGE = 30
@@ -333,14 +336,24 @@ watch(rides, async (r) => {
           </template>
 
           <h2 class="section">{{ t('stats.records') }}</h2>
-          <template v-for="r in records" :key="r.id">
-            <h3 class="sub">
-              {{ r.label }} <span class="sub-value">{{ r.value }}</span>
-            </h3>
-            <ul class="card list">
-              <RideRow :ride="r.ride" date="full" />
-            </ul>
-          </template>
+          <ul class="card list">
+            <li v-for="r in records" :key="r.id" class="record" :class="{ open: openRecord === r.id }">
+              <button
+                class="row record-head"
+                type="button"
+                :aria-expanded="openRecord === r.id"
+                @click="openRecord = openRecord === r.id ? null : r.id"
+              >
+                <LineBadge :mode="r.ride.mode" :line="r.ride.line" size="sm" />
+                <span class="row-text">{{ r.label }}</span>
+                <span class="count">{{ r.value }}</span>
+                <Icon name="chevron" class="record-chevron" />
+              </button>
+              <ul v-if="openRecord === r.id" class="record-ride">
+                <RideRow :ride="r.ride" date="full" />
+              </ul>
+            </li>
+          </ul>
 
           <h2 ref="listEl" class="section">{{ t('stats.list') }}</h2>
           <template v-for="m in listMonths" :key="m.key">
@@ -641,6 +654,51 @@ h1 {
   font-size: 14px;
   font-weight: 900;
   white-space: nowrap;
+}
+
+/* ---- records ---- */
+.record + .record {
+  border-top: 2px solid var(--line);
+}
+
+.record-head {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.record-head:focus-visible {
+  outline: 3px solid var(--blue-soft);
+  outline-offset: -3px;
+}
+
+.record-head .row-text {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.record-chevron {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-mute);
+  transition: transform 0.15s;
+}
+
+.record.open .record-chevron {
+  transform: rotate(90deg);
+}
+
+.record-ride {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px dashed var(--line);
+  background: var(--surface-soft);
 }
 
 .more {
