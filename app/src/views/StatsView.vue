@@ -1,22 +1,20 @@
 <script setup lang="ts">
 import type { RideRecord } from '@shared/types'
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import BarChart, { type Bar } from '@/components/BarChart.vue'
 import Icon from '@/components/Icon.vue'
 import LineBadge from '@/components/LineBadge.vue'
 import RideRow from '@/components/RideRow.vue'
-import { accountReady, checkSession, signedIn } from '@/composables/useAccount'
+import { useRideHistory } from '@/composables/useRideHistory'
 import { formatDistance, formatNumber, intlLocale, modeLabel } from '@/i18n'
-import { fetchRides } from '@/lib/api'
-import { formatDuration, serverNow } from '@/lib/clock'
-import { rideStats, rideYears, ridesByMonth, ridesInPeriod, type StatsPeriod, type TimeStats } from '@/lib/rideStats'
+import { formatDuration } from '@/lib/clock'
+import { rideStats, rideYears, ridesInPeriod, type StatsPeriod, type TimeStats } from '@/lib/rideStats'
 import { MODE_STYLE } from '@/lib/theme'
 
-/** Statistics over all rides of the account: totals, months, vehicle classes, lines, routes, records and the full list. */
+/** Statistics over all rides of the account: totals, months, vehicle classes, lines, routes and records. */
 const { t } = useI18n()
-const route = useRoute()
 const router = useRouter()
 
 function back() {
@@ -24,44 +22,7 @@ function back() {
   else void router.push('/profil')
 }
 
-/* ---- loading ---- */
-
-const rides = shallowRef<RideRecord[] | null>(null)
-const loading = ref(false)
-const failed = ref(false)
-/** "now" of the statistics: when the rides were loaded */
-const now = ref(serverNow())
-let controller: AbortController | null = null
-
-async function load() {
-  controller?.abort()
-  const c = (controller = new AbortController())
-  loading.value = true
-  failed.value = false
-  try {
-    const history = await fetchRides(c.signal)
-    now.value = serverNow()
-    rides.value = history.rides
-  } catch (e) {
-    if (c.signal.aborted) return
-    if (!checkSession(e)) failed.value = true
-  } finally {
-    if (controller === c) loading.value = false
-  }
-}
-
-// only for the signed-in: without an account there is nothing to show
-watch(
-  [accountReady, signedIn],
-  ([ready, inside]) => {
-    if (!ready) return
-    if (!inside) void router.replace('/profil')
-    else if (!rides.value && !loading.value) void load()
-  },
-  { immediate: true },
-)
-
-onBeforeUnmount(() => controller?.abort())
+const { rides, loading, failed, now, load } = useRideHistory()
 
 /* ---- period ---- */
 
@@ -156,38 +117,6 @@ const records = computed(() => {
 
 /** The record whose ride is shown in full; the others only show line and value. */
 const openRecord = ref<string | null>(null)
-
-/* ---- the list of all rides ---- */
-
-const PAGE = 30
-const listLimit = ref(PAGE)
-watch(period, () => (listLimit.value = PAGE))
-
-/** Months with their rides, only as many rides as shown so far. */
-const listMonths = computed(() => {
-  let left = listLimit.value
-  const months = []
-  for (const group of ridesByMonth(periodRides.value)) {
-    if (left <= 0) break
-    months.push({
-      ...group,
-      key: `${group.year}-${group.month}`,
-      title: new Date(group.year, group.month, 1).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' }),
-      count: group.rides.length,
-      shown: group.rides.slice(0, left),
-    })
-    left -= group.rides.length
-  }
-  return months
-})
-
-// "all rides" in the profile jumps straight to the list
-const listEl = ref<HTMLElement>()
-watch(rides, async (r) => {
-  if (!r || route.query.show !== 'rides') return
-  await nextTick()
-  listEl.value?.scrollIntoView({ block: 'start' })
-})
 </script>
 
 <template>
@@ -355,18 +284,7 @@ watch(rides, async (r) => {
             </li>
           </ul>
 
-          <h2 ref="listEl" class="section">{{ t('stats.list') }}</h2>
-          <template v-for="m in listMonths" :key="m.key">
-            <h3 class="sub">
-              {{ m.title }} <span class="sub-value">{{ ridesText(m.count) }}</span>
-            </h3>
-            <ul class="card list">
-              <RideRow v-for="r in m.shown" :key="r.id" :ride="r" date="day" />
-            </ul>
-          </template>
-          <button v-if="periodRides.length > listLimit" class="btn more" type="button" @click="listLimit += PAGE">
-            {{ t('stats.more') }}
-          </button>
+          <RouterLink class="btn all-rides" to="/profil/fahrten">{{ t('rides.open') }}</RouterLink>
         </template>
       </template>
     </div>
@@ -432,28 +350,6 @@ h1 {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
-  scroll-margin-top: 12px;
-}
-
-.sub {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 14px 4px 6px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--ink-soft);
-}
-
-.section + .sub {
-  margin-top: 0;
-}
-
-.sub-value {
-  font-weight: 700;
-  color: var(--ink-mute);
-  white-space: nowrap;
 }
 
 .muted {
@@ -701,9 +597,10 @@ h1 {
   background: var(--surface-soft);
 }
 
-.more {
+.all-rides {
   width: 100%;
-  margin-top: 12px;
+  margin-top: 22px;
+  text-decoration: none;
 }
 
 @media (min-width: 560px) {

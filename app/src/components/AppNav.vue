@@ -44,8 +44,8 @@ const tabs = computed(() => [
     id: 'profile',
     label: t('nav.profile'),
     icon: 'person' as const,
-    // the statistics belong to the profile; the tab leads back to it
-    active: route.name === 'profile' || route.name === 'stats',
+    // the statistics and the rides belong to the profile; the tab leads back to it
+    active: route.name === 'profile' || route.name === 'stats' || route.name === 'rides',
     here: route.name === 'profile',
     to: '/profil',
   },
