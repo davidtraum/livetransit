@@ -224,6 +224,16 @@ const walkText = (w: JourneyWalkLeg) => {
             <div class="ride-head">
               <LineBadge :mode="s.leg.mode" :line="s.leg.line" size="sm" />
               <span class="headsign">{{ s.leg.headsign ? `→ ${s.leg.headsign}` : modeLabel(s.leg.mode) }}</span>
+              <button
+                v-if="isLive(s.leg)"
+                class="live-btn"
+                type="button"
+                :title="t('journey.follow')"
+                :aria-label="t('journey.follow')"
+                @click="emit('live', s.leg.tripId)"
+              >
+                <Icon name="follow" />
+              </button>
             </div>
             <div class="ride-sub">
               <template v-if="splitLineName(s.leg.line).number">{{ modeLabel(s.leg.mode) }} {{ splitLineName(s.leg.line).number }} · </template>
@@ -231,11 +241,6 @@ const walkText = (w: JourneyWalkLeg) => {
               {{ formatDuration((s.leg.to.time ?? 0) - (s.leg.from.time ?? 0)) }}
             </div>
             <p v-if="s.leg.cancelled" class="warn-line">{{ t('journey.rideCancelled') }}</p>
-
-            <button v-if="isLive(s.leg)" class="btn btn-primary live-btn" type="button" @click="emit('live', s.leg.tripId)">
-              <Icon name="follow" />
-              {{ t('journey.follow') }}
-            </button>
 
             <button v-if="s.leg.intermediate.length" class="stops-toggle" type="button" :aria-expanded="openStops.has(si)" @click="toggleStops(si)">
               <Icon name="chevron" :class="{ open: openStops.has(si) }" />
@@ -632,10 +637,11 @@ const walkText = (w: JourneyWalkLeg) => {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 100%;
+  width: 100%;
 }
 
 .headsign {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -657,11 +663,17 @@ const walkText = (w: JourneyWalkLeg) => {
   color: var(--red-dark);
 }
 
+/* running right now: follow it live, as a small icon next to the line */
 .live-btn {
-  min-height: 42px;
-  margin-top: 2px;
-  padding: 0 14px;
-  font-size: 14px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 2px solid color-mix(in srgb, var(--green) 45%, transparent);
+  background: var(--green-soft);
+  color: var(--green-dark);
 }
 
 .live-btn svg {

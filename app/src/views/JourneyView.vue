@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { Journey, JourneyStop, JourneyTransitLeg, JourneyWalkLeg } from '@shared/types'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { firstAlightIndex } from '@shared/checkin'
+import type { Journey, JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import AlightSheet from '@/components/AlightSheet.vue'
 import AlternativesSheet from '@/components/AlternativesSheet.vue'
 import Icon from '@/components/Icon.vue'
 import LineBadge from '@/components/LineBadge.vue'
-import { checkin } from '@/composables/useCheckin'
+import { checkin, endCheckin, startCheckin as checkInTo } from '@/composables/useCheckin'
 import {
   activeJourney,
   currentJourney,
@@ -16,15 +18,17 @@ import {
   journeyNow,
   journeyPos,
   journeyProblems,
+  journeyTrips,
   journeyViewOpen,
 } from '@/composables/useJourney'
 import { plannerTab } from '@/composables/usePlanner'
 import { savedJourneys, type SavedJourney } from '@/composables/useSavedJourneys'
 import { toast } from '@/composables/useToast'
-import { following } from '@/composables/useTrip'
+import { following, tripProgress } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
-import { formatDay, formatDuration, formatTime, sameDay } from '@/lib/clock'
-import { changeTimes, isRide, shiftedTail, type JourneyIssue } from '@/lib/journey'
+import { fetchTrip } from '@/lib/api'
+import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
+import { changeTimes, isRide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
@@ -212,6 +216,74 @@ function end() {
   toast(t('current.ended'))
 }
 
+/* ---- check-in on the vehicles that are on their way ---- */
+
+const checkedIn = (leg: JourneyTransitLeg) => checkin.value?.tripId === leg.tripId
+
+/** Checked in to a vehicle that is no ride of the journey (e.g. one from before it was picked). */
+const otherCheckin = computed(() => {
+  const c = checkin.value
+  if (!c || !j.value || j.value.legs.some((l) => isRide(l) && l.tripId === c.tripId)) return null
+  return c
+})
+
+interface CheckinPick {
+  trip: TripDetails
+  /** the stop the vehicle is at or has last left: where the ride starts in the history */
+  board: number
+  /** stops still ahead of the vehicle */
+  options: { stop: TripStop; index: number }[]
+  /** where the journey gets off it */
+  suggested: number[]
+}
+
+/** kept after closing, so the sheet can slide out */
+const checkinPick = shallowRef<CheckinPick | null>(null)
+const pickOpen = ref(false)
+/** trip id whose live data is loading for the check-in */
+const loadingTrip = ref<string | null>(null)
+let checkinButton: HTMLElement | null = null
+
+/** Checked in: checks out. Else asks where to get off, the journey's stop marked (like on the map). */
+async function onCheckin(leg: JourneyTransitLeg, e: MouseEvent) {
+  if (checkedIn(leg)) {
+    void endCheckin('user')
+    return
+  }
+  if (loadingTrip.value) return
+  checkinButton = e.currentTarget as HTMLElement
+  let trip: TripDetails | undefined = journeyTrips.value[leg.tripId]
+  if (!trip) {
+    loadingTrip.value = leg.tripId
+    trip = await fetchTrip(leg.tripId).catch(() => undefined)
+    loadingTrip.value = null
+    if (!trip) {
+      toast(t('current.followFailed'))
+      return
+    }
+  }
+  const progress = tripProgress(trip, serverNow())
+  const from = firstAlightIndex(progress)
+  const options = progress.finished
+    ? []
+    : trip.stops.map((stop, index) => ({ stop, index })).filter(({ stop, index }) => index >= from && !stop.cancelled)
+  const suggested = a.value && j.value ? suggestedAlights(j.value, a.value.goal, trip.id, options, now.value) : []
+  checkinPick.value = { trip, board: from - 1, options, suggested }
+  pickOpen.value = true
+}
+
+function closeCheckinPick() {
+  pickOpen.value = false
+  checkinButton?.focus()
+}
+
+async function pickAlight(index: number) {
+  const p = checkinPick.value
+  if (!p) return
+  closeCheckinPick()
+  await checkInTo(p.trip, index, p.board)
+}
+
 /* ---- no journey yet: pick one ---- */
 
 const pickable = computed(() =>
@@ -276,6 +348,12 @@ async function startCheckin() {
           </span>
         </component>
 
+        <button v-if="otherCheckin" class="checked-other" type="button" @click="showOnMap(otherCheckin.tripId)">
+          <LineBadge :mode="otherCheckin.mode" :line="otherCheckin.line" size="sm" />
+          <span class="checked-other-text">{{ t('current.checkedIn', { stop: otherCheckin.alightName }) }}</span>
+          <Icon name="chevron" class="chev" />
+        </button>
+
         <ol class="course">
           <li v-if="beforeText" class="now-row start">
             <span class="pulse" />
@@ -333,6 +411,19 @@ async function startCheckin() {
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
                   <span class="headsign">{{ r.leg.headsign ? `→ ${r.leg.headsign}` : modeLabel(r.leg.mode) }}</span>
                   <button
+                    v-if="checkedIn(r.leg) || (!r.past && isLive(r.leg))"
+                    class="checkin-btn"
+                    :class="{ on: checkedIn(r.leg) }"
+                    type="button"
+                    :title="checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn')"
+                    :aria-label="checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn')"
+                    :aria-haspopup="checkedIn(r.leg) ? undefined : 'dialog'"
+                    :disabled="loadingTrip === r.leg.tripId"
+                    @click="onCheckin(r.leg, $event)"
+                  >
+                    <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
+                  </button>
+                  <button
                     v-if="!r.past && isLive(r.leg)"
                     class="map-btn"
                     type="button"
@@ -343,6 +434,10 @@ async function startCheckin() {
                     <Icon name="map" />
                   </button>
                 </div>
+                <p v-if="checkin && checkedIn(r.leg)" class="checked-in">
+                  <Icon name="checkin" />
+                  {{ t('current.checkedIn', { stop: checkin.alightName }) }}
+                </p>
                 <p v-if="r.issue && r.issue.kind !== 'track'" class="warn-line">
                   <Icon name="alert" />
                   {{ issueText(r.issue) }}
@@ -412,6 +507,17 @@ async function startCheckin() {
         <button class="end-btn" type="button" @click="end">{{ t('current.end') }}</button>
 
         <AlternativesSheet :open="altOpen" @close="closeAlternatives" @live="showOnMap" />
+        <AlightSheet
+          v-if="checkinPick"
+          :open="pickOpen"
+          :mode="checkinPick.trip.mode"
+          :line="checkinPick.trip.line"
+          :options="checkinPick.options"
+          :other-line="checkin && checkin.tripId !== checkinPick.trip.id ? checkin.line : null"
+          :suggested="checkinPick.suggested"
+          @pick="pickAlight"
+          @close="closeCheckinPick"
+        />
       </template>
 
       <template v-else>
@@ -765,6 +871,82 @@ button.status:active {
 .map-btn svg {
   width: 18px;
   height: 18px;
+}
+
+/* check in to a vehicle on its way; filled while checked in to it */
+.checkin-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+.checkin-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.checkin-btn.on {
+  border-color: var(--blue-dark);
+  background: var(--blue);
+  color: #fff;
+}
+
+.checkin-btn:disabled {
+  opacity: 0.6;
+}
+
+/* the vehicle you are checked in to */
+.checked-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 5px 10px 5px 8px;
+  border-radius: 12px;
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.checked-in svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* checked in to a vehicle that is not part of the journey */
+.checked-other {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  border-radius: var(--radius);
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-size: 14px;
+  font-weight: 900;
+  text-align: left;
+}
+
+.checked-other-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.checked-other .chev {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
 .warn-line {
