@@ -31,7 +31,9 @@ export function tabOf(name: RouteRecordNameGeneric): Tab | null {
       return 'map'
     case 'planner':
       return 'planner'
+    // the journey on the map belongs to it
     case 'journey':
+    case 'journeyMap':
       return 'journey'
     // the statistics and the rides belong to the profile
     case 'profile':

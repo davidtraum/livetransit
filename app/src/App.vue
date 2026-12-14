@@ -29,8 +29,10 @@ import { syncClock } from './lib/clock'
 
 const route = useRoute()
 const router = useRouter()
-const onMap = computed(() => route.name === 'home' || route.name === 'trip' || route.name === 'stop' || route.name === 'chat')
-const withSheet = computed(() => route.name === 'trip' || route.name === 'stop' || route.name === 'chat')
+const onMap = computed(
+  () => route.name === 'home' || route.name === 'trip' || route.name === 'stop' || route.name === 'chat' || route.name === 'journeyMap',
+)
+const withSheet = computed(() => route.name === 'trip' || route.name === 'stop' || route.name === 'chat' || route.name === 'journeyMap')
 
 // the URL is the source of truth for which vehicle or station is selected;
 // the chat shows the vehicle you are checked in to
@@ -69,6 +71,7 @@ onMounted(async () => {
   await CapApp.addListener('backButton', () => {
     if (handleBack()) return
     if (route.name === 'stats' || route.name === 'rides') void router.push({ name: 'profile' })
+    else if (route.name === 'journeyMap') void router.push({ name: 'journey' })
     else if (route.name !== 'home') void router.push({ name: 'home' })
     else void CapApp.exitApp()
   })
