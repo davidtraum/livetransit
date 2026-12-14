@@ -2,6 +2,7 @@
 import type { Journey, JourneyStop, JourneyTransitLeg, JourneyWalkLeg } from '@shared/types'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { signedIn } from '@/composables/useAccount'
 import { formatDistance, modeLabel } from '@/i18n'
 import { formatDuration, formatTime } from '@/lib/clock'
 import { normalize } from '@/lib/recents'
@@ -28,6 +29,12 @@ const emit = defineEmits<{ live: [tripId: string]; save: [] }>()
 const { t } = useI18n()
 
 const expanded = ref(props.open ?? false)
+
+/** Signed in, saved connections show up on every device of the account. */
+const saveHint = computed(() => {
+  if (signedIn.value) return props.saved ? t('journey.savedHintSynced') : t('journey.saveHintSynced')
+  return props.saved ? t('journey.savedHint') : t('journey.saveHint')
+})
 const openStops = reactive(new Set<number>())
 
 /** A vehicle counts as on its way shortly before it leaves its first stop. */
@@ -272,7 +279,7 @@ const walkText = (w: JourneyWalkLeg) => {
           <Icon name="bookmark" />
           {{ saved ? t('journey.unsave') : t('journey.save') }}
         </button>
-        <span class="save-hint">{{ saved ? t('journey.savedHint') : t('journey.saveHint') }}</span>
+        <span class="save-hint">{{ saveHint }}</span>
       </li>
     </ol>
   </article>

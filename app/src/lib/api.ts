@@ -9,6 +9,7 @@ import type {
   GpsFeed,
   JourneyPlan,
   PlaceMatch,
+  SavedState,
   SignInResult,
   StopBoard,
   StopEventKind,
@@ -239,6 +240,11 @@ export async function uploadPicture(picture: Blob): Promise<AccountView> {
 /** Shows the picture of the Google account, or none (an uploaded one is deleted). */
 export function choosePictureSource(source: 'google' | 'none'): Promise<AccountView> {
   return postForJson('/api/me/picture', { source })
+}
+
+/** Hands the server what this device knows about saved connections; resolves to the merged list of the account. */
+export function syncSavedJourneys(state: SavedState): Promise<SavedState> {
+  return postForJson('/api/me/saved', state)
 }
 
 export function deleteAccount(): Promise<{ ok: true }> {

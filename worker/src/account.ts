@@ -1,13 +1,15 @@
 import { ACCOUNT, levelFor, pointsFor } from '../../shared/account'
 import { cleanName } from '../../shared/chat'
 import { ALL_MODE_GROUPS } from '../../shared/modes'
-import type { AccountView, ModeGroup, PictureSource, RideRecord } from '../../shared/types'
+import { EMPTY_SAVED, mergeSaved } from '../../shared/saved'
+import type { AccountView, ModeGroup, PictureSource, RideRecord, SavedState } from '../../shared/types'
 import type { GoogleIdentity } from './google'
 
 /*
  * One account per Google account, kept by a Durable Object (see accountObject.ts).
  * This is the logic, independent of the runtime: profile, sessions (signed-in
- * devices), the rides checked in while signed in and the points they brought.
+ * devices), the rides checked in while signed in and the points they brought,
+ * and the connections saved in the planner (the same on every device).
  */
 
 /** The part of a Durable Object's storage the account needs. */
@@ -82,7 +84,7 @@ export interface StoredPicture {
 
 export type PictureType = 'image/jpeg' | 'image/png' | 'image/webp'
 
-const KEYS = { account: 'account', sessions: 'sessions', ride: 'ride', picture: 'picture' } as const
+const KEYS = { account: 'account', sessions: 'sessions', ride: 'ride', picture: 'picture', saved: 'saved' } as const
 /** `used` of a session is written at most this often */
 const TOUCH_SECONDS = 24 * 3600
 
@@ -147,6 +149,17 @@ export class AccountStore {
     return { secret, account: this.view(now) }
   }
 
+  /**
+   * Merges what a device knows about saved connections into the account's and
+   * returns the result, which the device takes over. Call only after `authenticate`.
+   */
+  async syncSaved(theirs: SavedState, now: number): Promise<SavedState> {
+    const ours = (await this.storage.get<SavedState>(KEYS.saved)) ?? EMPTY_SAVED
+    const merged = mergeSaved(ours, theirs, now)
+    if (JSON.stringify(merged) !== JSON.stringify(ours)) await this.storage.put(KEYS.saved, merged)
+    return merged
+  }
+
   /** Whether `secret` belongs to a live session of this account. */
   async authenticate(secret: string, now: number): Promise<boolean> {
     if (!(await this.load())) return false
@@ -171,7 +184,7 @@ export class AccountStore {
     await this.storage.put(KEYS.sessions, left)
   }
 
-  /** Deletes everything: profile, picture, rides, sessions. */
+  /** Deletes everything: profile, picture, rides, saved connections, sessions. */
   async deleteAll(): Promise<void> {
     await this.storage.deleteAll()
     this.account = null

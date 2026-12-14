@@ -337,6 +337,8 @@ const it: Messages = {
     saved: 'Salvato',
     saveHint: 'Resta visibile fino a 24 ore dopo l’arrivo.',
     savedHint: 'Salvato fino a 24 ore dopo l’arrivo.',
+    saveHintSynced: 'Resta visibile su tutti i tuoi dispositivi fino a 24 ore dopo l’arrivo.',
+    savedHintSynced: 'Salvato su tutti i tuoi dispositivi fino a 24 ore dopo l’arrivo.',
   },
   onboarding: {
     label: 'Introduzione',
@@ -407,7 +409,7 @@ const it: Messages = {
   },
   privacy: {
     title: 'Informativa sulla privacy',
-    updated: 'Aggiornata al 13 dicembre 2026',
+    updated: 'Aggiornata al 14 dicembre 2026',
     intro: 'livetransit mostra autobus e treni in tempo reale sulla mappa. Qui trovi quali dati vengono trattati, a che scopo e per quanto tempo. Niente pubblicità, niente tracciamento e nessuno strumento di analisi.',
     controllerTitle: 'Titolare del trattamento',
     controller: 'David Traum, e-mail: {email}',
@@ -420,13 +422,13 @@ const it: Messages = {
     chatTitle: 'Chat a bordo',
     chat: 'Dopo il check-in puoi chattare con gli altri sullo stesso veicolo. Prima di essere salvati, nomi e messaggi vengono controllati per contenuti offensivi dal modello Jev di TypeSafe (typesafe.ai) e quindi trasmessi a TypeSafe. Conserviamo al massimo gli ultimi 100 messaggi per corsa e cancelliamo tutto un giorno dopo l’ultimo messaggio.',
     accountTitle: 'Accesso con Google (facoltativo)',
-    account: 'Se accedi con Google, Google ci trasmette l’ID dell’account, il nome, l’indirizzo e-mail e la foto del profilo. Conserviamo: l’ID dell’account, l’indirizzo e-mail (lo vedi solo tu), il tuo nome e la tua foto, i tuoi accessi (solo come checksum, scadono dopo 180 giorni di inattività), le ultime 200 corse con linea, fermata di salita e di discesa e i tuoi punti – mai la tua posizione. Nel browser la pagina carica a questo scopo il servizio di accesso di Google, che può impostare cookie propri.',
+    account: 'Se accedi con Google, Google ci trasmette l’ID dell’account, il nome, l’indirizzo e-mail e la foto del profilo. Conserviamo: l’ID dell’account, l’indirizzo e-mail (lo vedi solo tu), il tuo nome e la tua foto, i tuoi accessi (solo come checksum, scadono dopo 180 giorni di inattività), le ultime 200 corse con linea, fermata di salita e di discesa, i tuoi punti e i collegamenti salvati (fino a un giorno dopo l’arrivo, così li vedi su tutti i tuoi dispositivi) – mai la tua posizione. Nel browser la pagina carica a questo scopo il servizio di accesso di Google, che può impostare cookie propri.',
     deviceTitle: 'Sul tuo dispositivo',
-    device: 'Nella memoria del dispositivo restano la lingua scelta, la porzione di mappa, i filtri, il tuo nome in chat, l’ID casuale del dispositivo, un check-in in corso e, se hai effettuato l’accesso, il tuo token di accesso.',
+    device: 'Nella memoria del dispositivo restano la lingua scelta, la porzione di mappa, i filtri, il tuo nome in chat, l’ID casuale del dispositivo, un check-in in corso, i collegamenti salvati e, se hai effettuato l’accesso, il tuo token di accesso.',
     legalTitle: 'Base giuridica e destinatari',
     legal: 'Trattiamo i dati per offrirti le funzioni che usi (art. 6, par. 1, lett. b GDPR) e per un funzionamento sicuro e senza abusi (art. 6, par. 1, lett. f GDPR). Cloudflare, Google e TypeSafe possono trattare dati anche fuori dall’UE. I tuoi dati non vengono venduti né usati per pubblicità.',
     rightsTitle: 'Cancellazione e i tuoi diritti',
-    rights: 'Nel profilo puoi cancellare il tuo account in qualsiasi momento; profilo, foto, accessi e corse spariscono subito. Hai diritto di accesso, rettifica, cancellazione, limitazione del trattamento, portabilità dei dati e opposizione: scrivi a {email}. Puoi anche presentare reclamo a un’autorità per la protezione dei dati.',
+    rights: 'Nel profilo puoi cancellare il tuo account in qualsiasi momento; profilo, foto, accessi, corse e collegamenti salvati spariscono subito. Hai diritto di accesso, rettifica, cancellazione, limitazione del trattamento, portabilità dei dati e opposizione: scrivi a {email}. Puoi anche presentare reclamo a un’autorità per la protezione dei dati.',
   },
 }
 

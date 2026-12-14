@@ -331,6 +331,8 @@ const en: Messages = {
     saved: 'Saved',
     saveHint: 'Stays visible until 24 hours after arrival.',
     savedHint: 'Saved until 24 hours after arrival.',
+    saveHintSynced: 'Stays visible on all your devices until 24 hours after arrival.',
+    savedHintSynced: 'Saved on all your devices until 24 hours after arrival.',
   },
   onboarding: {
     label: 'Introduction',
@@ -401,7 +403,7 @@ const en: Messages = {
   },
   privacy: {
     title: 'Privacy policy',
-    updated: 'Last updated: 13 December 2026',
+    updated: 'Last updated: 14 December 2026',
     intro: 'livetransit shows buses and trains live on the map. This page explains which data that involves, what for and for how long. There are no ads, no tracking and no analytics tools.',
     controllerTitle: 'Controller',
     controller: 'David Traum, email: {email}',
@@ -414,13 +416,13 @@ const en: Messages = {
     chatTitle: 'On-board chat',
     chat: 'Once checked in, you can chat with the others on the same vehicle. Before they are stored, names and messages are checked for offensive content by the Jev model from TypeSafe (typesafe.ai), so they are sent to TypeSafe. At most the last 100 messages per trip are kept, and everything is deleted one day after the last message.',
     accountTitle: 'Sign-in with Google (optional)',
-    account: 'When you sign in with Google, Google gives us your account ID, name, email address and profile picture. We store the account ID, the email address (only you see it), your name and picture, your sign-ins (only as a checksum, expiring after 180 days without use), your last 200 rides with line, boarding and alighting stop, and your points – never your location. In the browser the page loads Google’s sign-in service for this, which may set its own cookies.',
+    account: 'When you sign in with Google, Google gives us your account ID, name, email address and profile picture. We store the account ID, the email address (only you see it), your name and picture, your sign-ins (only as a checksum, expiring after 180 days without use), your last 200 rides with line, boarding and alighting stop, your points and your saved connections (until a day after arrival, so they show up on all your devices) – never your location. In the browser the page loads Google’s sign-in service for this, which may set its own cookies.',
     deviceTitle: 'On your device',
-    device: 'Your device stores your language setting, the map view, filters, your chat name, the random device ID, an ongoing check-in and, when signed in, your sign-in token.',
+    device: 'Your device stores your language setting, the map view, filters, your chat name, the random device ID, an ongoing check-in, your saved connections and, when signed in, your sign-in token.',
     legalTitle: 'Legal basis and recipients',
     legal: 'We process data to provide the features you use (Art. 6(1)(b) GDPR) and to run the service securely and prevent abuse (Art. 6(1)(f) GDPR). Cloudflare, Google and TypeSafe may also process data outside the EU. Your data is never sold or used for advertising.',
     rightsTitle: 'Deletion and your rights',
-    rights: 'You can delete your account in your profile at any time; profile, picture, sign-ins and rides are then gone immediately. You have the right to access, rectification, erasure, restriction of processing, data portability and to object – write to {email}. You can also lodge a complaint with a data protection authority.',
+    rights: 'You can delete your account in your profile at any time; profile, picture, sign-ins, rides and saved connections are then gone immediately. You have the right to access, rectification, erasure, restriction of processing, data portability and to object – write to {email}. You can also lodge a complaint with a data protection authority.',
   },
 }
 

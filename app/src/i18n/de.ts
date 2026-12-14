@@ -335,6 +335,8 @@ const de = {
     saved: 'Gemerkt',
     saveHint: 'Bleibt bis 24 Stunden nach Ankunft sichtbar.',
     savedHint: 'Gemerkt bis 24 Stunden nach Ankunft.',
+    saveHintSynced: 'Bleibt auf all deinen Geräten bis 24 Stunden nach Ankunft sichtbar.',
+    savedHintSynced: 'Auf all deinen Geräten gemerkt, bis 24 Stunden nach Ankunft.',
   },
   onboarding: {
     label: 'Einführung',
@@ -405,7 +407,7 @@ const de = {
   },
   privacy: {
     title: 'Datenschutz',
-    updated: 'Stand: 13. Dezember 2026',
+    updated: 'Stand: 14. Dezember 2026',
     intro: 'livetransit zeigt Busse und Bahnen live auf der Karte. Hier steht, welche Daten dabei anfallen, wofür und wie lange. Es gibt keine Werbung, kein Tracking und keine Analyse-Tools.',
     controllerTitle: 'Verantwortlich',
     controller: 'David Traum, E-Mail: {email}',
@@ -418,13 +420,13 @@ const de = {
     chatTitle: 'Chat an Bord',
     chat: 'Wer eingecheckt ist, kann mit den anderen im selben Fahrzeug chatten. Name und Nachrichten prüft vor dem Speichern das Modell Jev von TypeSafe (typesafe.ai) auf anstößige Inhalte; dafür werden sie an TypeSafe übermittelt. Gespeichert werden höchstens die letzten 100 Nachrichten pro Fahrt, gelöscht wird alles einen Tag nach der letzten Nachricht.',
     accountTitle: 'Anmeldung mit Google (freiwillig)',
-    account: 'Wenn du dich mit Google anmeldest, übermittelt Google uns deine Konto-ID, deinen Namen, deine E-Mail-Adresse und dein Profilbild. Gespeichert werden: die Konto-ID, die E-Mail-Adresse (siehst nur du), dein Name und Bild, deine Anmeldungen (nur als Prüfsumme, verfallen nach 180 Tagen ohne Nutzung), die letzten 200 Fahrten mit Linie, Ein- und Ausstieg und deine Punkte – nie dein Standort. Im Browser lädt die Seite dafür den Anmeldedienst von Google, der eigene Cookies setzen kann.',
+    account: 'Wenn du dich mit Google anmeldest, übermittelt Google uns deine Konto-ID, deinen Namen, deine E-Mail-Adresse und dein Profilbild. Gespeichert werden: die Konto-ID, die E-Mail-Adresse (siehst nur du), dein Name und Bild, deine Anmeldungen (nur als Prüfsumme, verfallen nach 180 Tagen ohne Nutzung), die letzten 200 Fahrten mit Linie, Ein- und Ausstieg, deine Punkte und deine gemerkten Verbindungen (bis einen Tag nach Ankunft, damit sie auf all deinen Geräten erscheinen) – nie dein Standort. Im Browser lädt die Seite dafür den Anmeldedienst von Google, der eigene Cookies setzen kann.',
     deviceTitle: 'Auf deinem Gerät',
-    device: 'Im Speicher deines Geräts liegen deine Spracheinstellung, der Kartenausschnitt, Filter, dein Chat-Name, die zufällige Geräte-ID, ein laufender Check-in und, wenn du angemeldet bist, dein Anmelde-Token.',
+    device: 'Im Speicher deines Geräts liegen deine Spracheinstellung, der Kartenausschnitt, Filter, dein Chat-Name, die zufällige Geräte-ID, ein laufender Check-in, deine gemerkten Verbindungen und, wenn du angemeldet bist, dein Anmelde-Token.',
     legalTitle: 'Rechtsgrundlage und Empfänger',
     legal: 'Wir verarbeiten die Daten, um dir die Funktionen bereitzustellen, die du nutzt (Art. 6 Abs. 1 lit. b DSGVO), und für einen sicheren Betrieb ohne Missbrauch (Art. 6 Abs. 1 lit. f DSGVO). Cloudflare, Google und TypeSafe können Daten auch außerhalb der EU verarbeiten. Verkauft oder für Werbung genutzt werden deine Daten nicht.',
     rightsTitle: 'Löschen und deine Rechte',
-    rights: 'Im Profil kannst du deinen Account jederzeit löschen; Profil, Bild, Anmeldungen und Fahrten sind dann sofort weg. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch – schreib dafür an {email}. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.',
+    rights: 'Im Profil kannst du deinen Account jederzeit löschen; Profil, Bild, Anmeldungen, Fahrten und gemerkte Verbindungen sind dann sofort weg. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch – schreib dafür an {email}. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.',
   },
 }
 

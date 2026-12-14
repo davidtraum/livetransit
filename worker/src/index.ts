@@ -2,6 +2,7 @@ import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_
 import type { StopEventKind, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { ACCOUNT } from '../../shared/account'
+import { cleanSavedState, SAVED } from '../../shared/saved'
 import type { AccountView, AuthConfig, SignInResult } from '../../shared/types'
 import { parseRideInfo, parseToken, pictureType } from './account'
 import type { AccountResult } from './accountObject'
@@ -413,6 +414,12 @@ async function handleMe(req: Request, path: string, env: Env): Promise<Response>
     const source = body?.source
     if (source !== 'google' && source !== 'none') return error(400, 'invalid source')
     return accountResponse(await account.usePicture(secret, source))
+  }
+  if (path === '/api/me/saved' && method === 'POST') {
+    const theirs = cleanSavedState(await readJson(req, SAVED.maxBodyChars))
+    if (!theirs) return error(400, 'invalid')
+    const merged = await account.syncSaved(secret, theirs)
+    return merged ? json(JSON.stringify(merged)) : error(401, 'unauthorized')
   }
   if (path === '/api/auth/logout' && method === 'POST') {
     await account.signOut(secret)

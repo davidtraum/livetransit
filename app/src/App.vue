@@ -18,6 +18,7 @@ import { loadChat } from './composables/useChat'
 import { checkin, resumeCheckin } from './composables/useCheckin'
 import { startGpsFeed } from './composables/useGps'
 import { loadOnboarding } from './composables/useOnboarding'
+import { startSavedSync } from './composables/useSavedJourneys'
 import { selectedStopId } from './composables/useStation'
 import { selectedId } from './composables/useTrip'
 import { fetchServerTime } from './lib/api'
@@ -45,12 +46,15 @@ watch(
 const resync = () => void syncClock(fetchServerTime).catch(() => undefined)
 const onVisibility = () => document.visibilityState === 'visible' && resync()
 let stopGpsFeed: (() => void) | null = null
+let stopSavedSync: (() => void) | null = null
 
 onMounted(async () => {
   resync()
   stopGpsFeed = startGpsFeed()
   void loadChat()
   void loadAccount()
+  // signed in, saved connections are the same on every device
+  stopSavedSync = startSavedSync()
   void restoreLanguage()
   // the tutorial comes once, on the first start
   void loadOnboarding()
@@ -68,6 +72,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   stopGpsFeed?.()
+  stopSavedSync?.()
   document.removeEventListener('visibilitychange', onVisibility)
   if (Capacitor.isNativePlatform()) void CapApp.removeAllListeners()
 })

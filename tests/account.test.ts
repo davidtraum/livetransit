@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ACCOUNT, levelFor, levelInfo, pointsForLevel } from '../shared/account'
-import type { AccountView, ChatMessage, CheckinReport, SignInResult } from '../shared/types'
+import { savedKey } from '../shared/saved'
+import type { AccountView, ChatMessage, CheckinReport, Journey, SavedState, SignInResult } from '../shared/types'
 import { AccountStore, parseRideInfo, parseToken, pictureType, type AccountStorage, type RideInfo } from '../worker/src/account'
 import { Account } from '../worker/src/accountObject'
 import { ChatRoom } from '../worker/src/chatRoom'
@@ -596,6 +597,43 @@ describe('account API', () => {
     // a session that is gone cannot post under the account
     const wrongSecret = `${token.split('.')[0]}.${'B'.repeat(43)}`
     expect((await post('/api/chat', { trip: 'trip-chat', device: 'device-chat5', text: 'x' }, wrongSecret)).status).toBe(401)
+  })
+
+  it('keeps saved connections for every device of the account', async () => {
+    const phone = await signIn({ sub: 'user-saved' })
+    const laptop = await signIn({ sub: 'user-saved' })
+    const now = Date.now() / 1000
+    const journey: Journey = {
+      dep: now + 600,
+      arr: now + 1800,
+      scheduledDep: now + 600,
+      scheduledArr: now + 1800,
+      transfers: 0,
+      legs: [{ kind: 'walk', from: null, to: null, dep: now + 600, arr: now + 1800, distance: 900 }],
+    }
+    const entry = { key: savedKey(journey), journey, fromLabel: 'A', toLabel: 'B', via: [], savedAt: now, updatedAt: now }
+
+    expect((await post('/api/me/saved', { saved: [], removed: [] })).status).toBe(401)
+    expect((await post('/api/me/saved', { saved: 'all' }, phone.token)).status).toBe(400)
+    const pushed = (await (await post('/api/me/saved', { saved: [entry], removed: [] }, phone.token)).json()) as SavedState
+    expect(pushed.saved).toEqual([entry])
+    // the other device gets it with its own (empty) list
+    expect(await (await post('/api/me/saved', { saved: [], removed: [] }, laptop.token)).json()).toEqual(pushed)
+
+    // removed on the laptop: gone for the phone too
+    const removal = { key: entry.key, removedAt: now + 5, until: now + 99999 }
+    await post('/api/me/saved', { saved: [], removed: [removal] }, laptop.token)
+    expect(await (await post('/api/me/saved', { saved: [entry], removed: [] }, phone.token)).json()).toEqual({ saved: [], removed: [removal] })
+
+    // another account sees none of it
+    const other = await signIn({ sub: 'user-saved-other' })
+    expect(await (await post('/api/me/saved', { saved: [], removed: [] }, other.token)).json()).toEqual({ saved: [], removed: [] })
+
+    // deleting the account deletes them as well
+    await post('/api/me/saved', { saved: [{ ...entry, savedAt: now + 10, updatedAt: now + 10 }], removed: [] }, phone.token)
+    expect((await call('/api/me', { method: 'DELETE' }, phone.token)).status).toBe(200)
+    const fresh = await signIn({ sub: 'user-saved' })
+    expect(await (await post('/api/me/saved', { saved: [], removed: [] }, fresh.token)).json()).toEqual({ saved: [], removed: [] })
   })
 
   it('signs out one device and deletes the whole account', async () => {

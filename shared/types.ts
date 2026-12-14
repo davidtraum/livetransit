@@ -359,3 +359,36 @@ export interface AuthConfig {
   googleClientId: string | null
   googleIosClientId: string | null
 }
+
+/* ---- saved connections ("Verbindung merken"), synced between the devices of an account ---- */
+
+/** A connection the user marked in the planner. */
+export interface SavedJourney {
+  /** see `savedKey`: stays the same while delays change */
+  key: string
+  journey: Journey
+  /** names for walks from/to the searched address or position */
+  fromLabel: string
+  toLabel: string
+  /** names of the via stops the search asked for */
+  via: string[]
+  /** server time when it was saved; a later removal undoes it */
+  savedAt: number
+  /** server time of the journey data (delays, tracks); the freshest data wins */
+  updatedAt: number
+}
+
+/** A saved connection the user removed again, so other devices drop it too. */
+export interface SavedRemoval {
+  key: string
+  /** server time of the removal; undoes saves from before */
+  removedAt: number
+  /** kept until then, a while after the connection would have expired anyway */
+  until: number
+}
+
+/** POST /api/me/saved, both ways: what one side knows. */
+export interface SavedState {
+  saved: SavedJourney[]
+  removed: SavedRemoval[]
+}

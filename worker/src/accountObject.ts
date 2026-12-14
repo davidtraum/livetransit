@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { cleanName } from '../../shared/chat'
-import type { AccountView } from '../../shared/types'
+import type { AccountView, SavedState } from '../../shared/types'
 import { AccountStore, type ChatIdentity, type PictureType, type RideInfo, type StoredPicture } from './account'
 import { RateLimiter } from './chat'
 import type { GoogleIdentity } from './google'
@@ -57,6 +57,12 @@ export class Account extends DurableObject<Env> {
     if (!(await this.store.authenticate(secret, now()))) return UNAUTHORIZED
     if (!(await this.store.usePicture(source))) return { ok: false, reason: 'invalid' }
     return { ok: true, account: this.store.view(now()) }
+  }
+
+  /** Saved connections: merges the device's with the account's; null for an unknown session. */
+  async syncSaved(secret: string, theirs: SavedState): Promise<SavedState | null> {
+    if (!(await this.store.authenticate(secret, now()))) return null
+    return this.store.syncSaved(theirs, now())
   }
 
   /** The uploaded picture, for everybody who sees the person in a chat. */
