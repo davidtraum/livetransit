@@ -165,6 +165,7 @@ const pl: Messages = {
       timeout: 'Zameldowanie zakończone automatycznie (upłynął czas).',
       offRoute: 'Zameldowanie zakończone: nie jesteś już na trasie.',
       user: 'Zameldowanie zakończone.',
+      elsewhere: 'Zameldowanie zakończone: twoje konto jest teraz zameldowane na innym urządzeniu.',
     },
     resumed: 'Zameldowanie w {line} trwa dalej.',
     noGpsHint: 'Brak lokalizacji GPS: nadal jesteś zameldowany i możesz pisać na czacie. Punkty dostajesz tylko wtedy, gdy udostępniasz swoją pozycję przez GPS.',

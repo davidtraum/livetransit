@@ -163,6 +163,7 @@ const it: Messages = {
       timeout: 'Check-in terminato automaticamente (tempo scaduto).',
       offRoute: 'Check-in terminato: non sei più sul percorso.',
       user: 'Check-in terminato.',
+      elsewhere: 'Check-in terminato: ora hai fatto il check-in su un altro dispositivo.',
     },
     resumed: 'Il check-in su {line} continua.',
     noGpsHint: 'Nessuna posizione GPS: hai comunque il check-in e puoi partecipare alla chat. Ricevi punti solo mentre condividi la tua posizione tramite GPS.',

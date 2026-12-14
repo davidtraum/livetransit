@@ -161,6 +161,7 @@ const de = {
       timeout: 'Check-in automatisch beendet (Zeit abgelaufen).',
       offRoute: 'Check-in beendet: Du bist nicht mehr auf der Strecke.',
       user: 'Check-in beendet.',
+      elsewhere: 'Check-in beendet: Du bist jetzt auf einem anderen Gerät eingecheckt.',
     },
     resumed: 'Check-in in {line} läuft weiter.',
     noGpsHint: 'Kein GPS-Standort: Du bist trotzdem eingecheckt und kannst mitchatten. Punkte gibt es nur, solange du deine Position per GPS teilst.',

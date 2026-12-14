@@ -3,7 +3,7 @@ import { prepareSegment, type PreparedSegment } from '@shared/geo'
 import type { ModeGroup, TripDetails } from '@shared/types'
 import { ref, shallowRef } from 'vue'
 import { t } from '@/i18n'
-import { fetchTrip, sendCheckin, sendCheckout, type RideFields } from '@/lib/api'
+import { fetchTrip, sendCheckin, sendCheckinClaim, sendCheckout, type CheckinAnswer, type RideFields } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { deviceId } from '@/lib/device'
 import { LocationDenied, watchLocation, type Fix, type LocationWatch } from '@/lib/location'
@@ -16,7 +16,8 @@ import { toast } from './useToast'
  * GPS check-in: while riding, the device shares its position as the position
  * of the vehicle. Ends at the alighting stop, after a timeout, when the device
  * leaves the route, or whenever the user checks out. One vehicle per device:
- * a new check-in replaces the old one (also across tabs).
+ * a new check-in replaces the old one (also across tabs). Signed in, one
+ * vehicle per account: a check-in on another device of the account ends this one.
  * Without a usable position (refused, unavailable) the check-in still runs, so
  * the chat on board works; nothing is shared then, and only shared positions
  * count for the points of an account.
@@ -66,6 +67,8 @@ const TRIP_REFRESH_MS = 20_000
 const TICK_MS = 5000
 /** Without a new fix, share the last one again this often (see `tick`). */
 const HEARTBEAT_SECONDS = 10
+/** Signed in without a recent report: tell the account this often that this device is still checked in. */
+const CLAIM_SECONDS = 15
 /** Location unavailable (not refused): try to start it again this often. */
 const RETRY_LOCATION_SECONDS = 60
 
@@ -77,6 +80,8 @@ let lastFix: Fix | null = null
 /** when the device took the last fix it reported (device clock, ms); a renewed fix keeps this */
 let measuredAt = 0
 let lastSentAt = 0
+/** when the server last heard of this check-in (report or claim; server clock) */
+let lastClaimAt = 0
 let lastLag = 0
 /** meters along the route of the last shared fix */
 let lastAlong: number | null = null
@@ -136,6 +141,7 @@ export async function endCheckin(reason: CheckinEndReason = 'user'): Promise<voi
     'off-route': t('checkin.end.offRoute'),
     user: t('checkin.end.user'),
     replaced: null,
+    elsewhere: t('checkin.end.elsewhere'),
   }
   const text = message[reason]
   if (text) toast(text, 4500)
@@ -162,12 +168,14 @@ async function run() {
   offRouteSince = null
   lastFix = null
   lastSentAt = 0
+  lastClaimAt = 0
   lastAlong = null
   locationDenied = false
   noGpsHinted = false
   refreshTimer = setInterval(() => void refreshTrip(), TRIP_REFRESH_MS)
   tickTimer = setInterval(tick, TICK_MS)
   if (!trip) void refreshTrip()
+  void claim()
   await startLocation(gen)
 }
 
@@ -288,8 +296,9 @@ async function report(c: ActiveCheckin, fix: Fix) {
   const age = ageOf(fix)
   if (age > CHECKIN.maxFixAgeSeconds) return
   lastSentAt = serverNow()
+  const gen = generation
   try {
-    await sendCheckin({
+    const answer = await sendCheckin({
       trip: c.tripId,
       device: deviceId(),
       line: c.line,
@@ -299,9 +308,11 @@ async function report(c: ActiveCheckin, fix: Fix) {
       lon: fix.lon,
       acc: fix.accuracy,
       age: Math.round(age * 10) / 10,
+      started: c.startedAt,
       // the ride history of a signed-in account; anonymous reports carry only what the map needs
       ...(signedIn.value ? rideFields(c) : {}),
     })
+    heard(answer, gen)
   } catch {
     // offline for a moment (tunnel): the next fix tries again
   }
@@ -314,6 +325,28 @@ function rideFields(c: ActiveCheckin): RideFields {
   return { headsign: c.headsign, from: c.boardName ?? null, to: c.alightName, ...delays, meters }
 }
 
+/**
+ * Signed in, one check-in per account: tells the account that this device is
+ * checked in, also while it shares no position (reports do this as well).
+ */
+async function claim() {
+  const c = checkin.value
+  if (!c || !signedIn.value) return
+  lastClaimAt = serverNow()
+  const gen = generation
+  try {
+    heard(await sendCheckinClaim(c.tripId, deviceId(), c.startedAt), gen)
+  } catch {
+    // offline for a moment: the next tick tries again
+  }
+}
+
+/** The server's answer to a report or claim: a check-in on another device of the account ends this one. */
+function heard(answer: CheckinAnswer, gen: number) {
+  lastClaimAt = serverNow()
+  if (answer.elsewhere && gen === generation) void endCheckin('elsewhere')
+}
+
 function tick() {
   const c = checkin.value
   if (!c) return
@@ -321,6 +354,7 @@ function tick() {
     void endCheckin('timeout')
     return
   }
+  if (signedIn.value && serverNow() - lastClaimAt >= CLAIM_SECONDS) void claim()
   if (!location && !locationDenied && serverNow() - locationTriedAt >= RETRY_LOCATION_SECONDS) void startLocation(generation)
   if (!lastFix || checkinState.value !== 'sharing' || serverNow() - lastSentAt < HEARTBEAT_SECONDS) return
   // browsers only report a new fix when the position changes: while the vehicle stands, the last

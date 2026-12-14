@@ -3,6 +3,7 @@ import { cleanName } from '../../shared/chat'
 import type { AccountView, RideHistory, SavedState } from '../../shared/types'
 import { AccountStore, type ChatIdentity, type PictureType, type RideInfo, type StoredPicture } from './account'
 import { RateLimiter } from './chat'
+import { CheckinHolder, type ClaimResult } from './checkins'
 import type { GoogleIdentity } from './google'
 import { jevAsk, moderate } from './moderation'
 
@@ -23,6 +24,8 @@ export class Account extends DurableObject<Env> {
   private store = new AccountStore(this.ctx.storage, this.ctx.id.toString())
   /** name changes and picture uploads: each name costs a check with Jev */
   private limiter = new RateLimiter(1, 10, 60)
+  /** one check-in per account, whatever the number of devices */
+  private holder = new CheckinHolder()
 
   signIn(google: GoogleIdentity, nameHint: string | null): Promise<{ secret: string; account: AccountView }> {
     return this.store.signIn(google, nameHint, now())
@@ -82,9 +85,22 @@ export class Account extends DurableObject<Env> {
     if (await this.store.authenticate(secret, t)) await this.store.recordRide(info, t)
   }
 
-  async endRide(secret: string, trip: string): Promise<void> {
+  /**
+   * A device of the account is checked in on `trip` since `started`: it takes
+   * over the account's check-in unless another device started one later.
+   * null for an unknown session.
+   */
+  async claimCheckin(secret: string, device: string, trip: string, started: number): Promise<ClaimResult | null> {
     const t = now()
-    if (await this.store.authenticate(secret, t)) await this.store.endRide(trip, t)
+    if (!(await this.store.authenticate(secret, t))) return null
+    return this.holder.claim(device, trip, started, t)
+  }
+
+  /** Check-out of `device`; the ride only ends if that device held the account's check-in. */
+  async endRide(secret: string, trip: string, device: string): Promise<void> {
+    const t = now()
+    if (!(await this.store.authenticate(secret, t))) return
+    if (this.holder.release(device)) await this.store.endRide(trip, t)
   }
 
   /** How the person shows up in the chat; null for an unknown session. */

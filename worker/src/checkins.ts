@@ -121,3 +121,50 @@ export function parseEnd(body: unknown): { trip: string; device: string } | null
   if (typeof b.device !== 'string' || !DEVICE.test(b.device)) return null
   return { trip: b.trip, device: b.device }
 }
+
+/** A check-in holder that has not been heard of for this long no longer blocks others. */
+export const HOLDER_STALE_SECONDS = 5 * 60
+
+export type ClaimResult =
+  /** this device holds the account's check-in; `displaced`: the device that held it until now */
+  | { ok: true; displaced: { device: string; trip: string } | null }
+  /** a check-in started later on another device of the account holds it */
+  | { ok: false }
+
+/**
+ * One check-in per account: of the devices signed in to one account, only
+ * the one whose check-in started last may share a position. Kept in memory
+ * only; after a restart the next claim simply takes over again.
+ */
+export class CheckinHolder {
+  private holder: { device: string; trip: string; started: number; seen: number } | null = null
+
+  /** `started`: when the device's check-in began (server time); 0 when unknown (older apps). */
+  claim(device: string, trip: string, started: number, now: number): ClaimResult {
+    const h = this.holder
+    const free = !h || h.device === device || started >= h.started || now - h.seen > HOLDER_STALE_SECONDS
+    if (!free) return { ok: false }
+    const displaced = h && h.device !== device ? { device: h.device, trip: h.trip } : null
+    this.holder = { device, trip, started, seen: now }
+    return { ok: true, displaced }
+  }
+
+  /** Check-out of `device`; false if another device holds the account's check-in (its ride goes on). */
+  release(device: string): boolean {
+    if (this.holder && this.holder.device !== device) return false
+    this.holder = null
+    return true
+  }
+}
+
+/** When the check-in of a report or claim began; 0 when the app does not say (older versions). */
+export function parseStarted(body: unknown): number {
+  const v = body && typeof body === 'object' ? (body as Record<string, unknown>).started : undefined
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0
+}
+
+/** Validates a POST /api/checkin/claim body. */
+export function parseClaim(body: unknown): { trip: string; device: string; started: number } | null {
+  const end = parseEnd(body)
+  return end && { ...end, started: parseStarted(body) }
+}

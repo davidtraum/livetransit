@@ -170,8 +170,21 @@ export interface RideFields {
   meters: number | null
 }
 
-export function sendCheckin(report: CheckinReport & Partial<RideFields>): Promise<void> {
-  return postJson('/api/checkin', report)
+/** What the server says to a report or claim; `elsewhere`: the account is checked in on another device now. */
+export interface CheckinAnswer {
+  ok: boolean
+  accepted?: boolean
+  elsewhere?: boolean
+}
+
+/** `started`: when the check-in began (server time), so the newest check-in of an account wins. */
+export function sendCheckin(report: CheckinReport & { started: number } & Partial<RideFields>): Promise<CheckinAnswer> {
+  return postForJson('/api/checkin', report)
+}
+
+/** Signed in: tells the account that this device is checked in, also while it shares no position. */
+export function sendCheckinClaim(trip: string, device: string, started: number): Promise<CheckinAnswer> {
+  return postForJson('/api/checkin/claim', { trip, device, started })
 }
 
 export function sendCheckout(trip: string, device: string): Promise<void> {
