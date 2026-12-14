@@ -151,7 +151,6 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
           :from-label="point.name"
           :to-label="goalName"
           hide-save
-          hide-live-chips
           :pick-label="t('current.alt.take')"
           @pick="take(r.alt)"
           @live="emit('live', $event)"

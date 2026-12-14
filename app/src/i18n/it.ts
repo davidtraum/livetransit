@@ -392,7 +392,6 @@ const it: Messages = {
     departsFrom: 'partenza:',
     rideCancelled: 'Questa corsa è cancellata.',
     follow: 'Segui in diretta',
-    liveChip: '{line} live',
     stops: 'Nessuna fermata intermedia | 1 fermata intermedia | {n} fermate intermedie',
     walk: '{duration} a piedi',
     walkDistance: '{duration} a piedi ({distance})',

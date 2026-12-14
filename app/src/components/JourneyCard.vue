@@ -25,8 +25,6 @@ const props = defineProps<{
   open?: boolean
   /** no "Verbindung merken" (e.g. among the alternatives of a journey) */
   hideSave?: boolean
-  /** no "… live" chips below the summary (e.g. among the alternatives of a journey) */
-  hideLiveChips?: boolean
   /** a main action below the details, e.g. "Fahrt starten" */
   pickLabel?: string
 }>()
@@ -115,7 +113,6 @@ function isLive(leg: JourneyTransitLeg): boolean {
   return props.now >= leg.runStart - LIVE_LEAD_SECONDS && props.now <= leg.runEnd
 }
 
-const liveRides = computed(() => rides.value.filter(isLive))
 
 function delayClass(actual: number | null, scheduled: number | null): string {
   if (actual == null || scheduled == null) return ''
@@ -197,14 +194,6 @@ const walkText = (w: JourneyWalkLeg) => {
         </span>
       </div>
     </button>
-
-    <div v-if="liveRides.length && !expanded && !hideLiveChips" class="live-row">
-      <button v-for="r in liveRides" :key="r.tripId" class="live-chip" type="button" @click="emit('live', r.tripId)">
-        <span class="pulse" />
-        {{ t('journey.liveChip', { line: lineLabel(r) }) }}
-        <Icon name="chevron" />
-      </button>
-    </div>
 
     <ol v-if="expanded" class="details">
       <template v-for="(s, si) in steps" :key="s.key">
@@ -480,42 +469,6 @@ const walkText = (w: JourneyWalkLeg) => {
 .card.cancelled .time {
   color: var(--ink-mute);
   text-decoration: line-through;
-}
-
-/* ---- live shortcuts ---- */
-.live-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 0 16px 14px;
-}
-
-.live-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 0 8px 0 12px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
-  background: var(--green-soft);
-  color: var(--green-dark);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.live-chip svg {
-  width: 16px;
-  height: 16px;
-}
-
-.pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: blink 1.6s ease-in-out infinite;
 }
 
 @keyframes blink {

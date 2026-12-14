@@ -396,7 +396,6 @@ const pl: Messages = {
     departsFrom: 'odjazd:',
     rideCancelled: 'Ten kurs jest odwołany.',
     follow: 'Śledź na żywo',
-    liveChip: '{line} na żywo',
     stops: 'Bez przystanków pośrednich | 1 przystanek pośredni | {n} przystanki pośrednie | {n} przystanków pośrednich',
     walk: '{duration} pieszo',
     walkDistance: '{duration} pieszo ({distance})',

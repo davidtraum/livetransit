@@ -390,7 +390,6 @@ const de = {
     departsFrom: 'ab',
     rideCancelled: 'Diese Fahrt fällt aus.',
     follow: 'Live verfolgen',
-    liveChip: '{line} live',
     stops: 'Keine Zwischenhalte | 1 Zwischenhalt | {n} Zwischenhalte',
     walk: '{duration} Fußweg',
     walkDistance: '{duration} Fußweg ({distance})',

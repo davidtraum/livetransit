@@ -386,7 +386,6 @@ const en: Messages = {
     departsFrom: 'from',
     rideCancelled: 'This trip is cancelled.',
     follow: 'Follow live',
-    liveChip: '{line} live',
     stops: 'No intermediate stops | 1 intermediate stop | {n} intermediate stops',
     walk: '{duration} walk',
     walkDistance: '{duration} walk ({distance})',
