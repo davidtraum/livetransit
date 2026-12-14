@@ -26,6 +26,7 @@ import {
 import { getVehicle, hiddenModes, startVehicleLoading, vehicleFeatures } from '@/composables/useVehicles'
 import { t } from '@/i18n'
 import { BASE_STYLE_URL, brightenBaseStyle, LABEL_FONT } from '@/lib/mapStyle'
+import { pickHit, type MapHit } from '@/lib/mapHit'
 import { drawPill, parsePillImageId, pillImageId } from '@/lib/pills'
 import { MODE_STYLE } from '@/lib/theme'
 
@@ -47,6 +48,8 @@ let stopStopLoading: (() => void) | null = null
 let routeTimer: ReturnType<typeof setInterval> | undefined
 let forceVehicleRender = true
 let lastVehicleRender = 0
+/** position of each vehicle in the drawn data, to tell which of two stacked ones is on top */
+let vehicleOrder = new Map<string, number>()
 let selectedShown = false
 /** vehicles with shared GPS in the last render: only then the live rings need animating */
 let liveShown = 0
@@ -418,6 +421,7 @@ function renderVehicles(ts: number) {
   if (!live && liveShown) map.setPaintProperty('vehicle-live-pulse', 'circle-opacity', 0)
   liveShown = live
   void source('vehicles')?.setData(data)
+  vehicleOrder = new Map(data.features.map((f, i) => [f.properties.id, i]))
   // the selected vehicle is drawn by renderSelected
   const c = checkin.value
   if (c && c.tripId !== selectedId.value) {
@@ -567,22 +571,21 @@ function onMapClick(e: MapMouseEvent) {
     [e.point.x + pad, e.point.y + pad],
   ]
   const layers = [...VEHICLE_LAYERS, ...STOP_LAYERS].filter((l) => map!.getLayer(l))
-  const hits = map.queryRenderedFeatures(box, { layers })
-  // whatever is drawn closest to the finger wins, vehicle or station
-  let best: { kind: 'trip' | 'stop'; id: string } | null = null
-  let bestDist = Infinity
-  for (const f of hits) {
+  const order = map.getLayersOrder()
+  const hits: MapHit[] = []
+  for (const f of map.queryRenderedFeatures(box, { layers })) {
     const isStop = STOP_LAYERS.includes(f.layer.id)
     const id = isStop && f.layer.id === 'selected-stop' ? selectedStopId.value : (f.properties?.id as string | undefined)
     if (!id) continue
     const coords = (f.geometry as GeoJSON.Point).coordinates as [number, number]
     const p = map.project(coords)
-    const d = (p.x - e.point.x) ** 2 + (p.y - e.point.y) ** 2
-    if (d < bestDist) {
-      bestDist = d
-      best = { kind: isStop ? 'stop' : 'trip', id }
-    }
+    const dist = Math.hypot(p.x - e.point.x, p.y - e.point.y)
+    // painted on top: later layer, then higher priority, then later in the data
+    const z = [order.indexOf(f.layer.id), Number(f.properties?.prio ?? 0), isStop ? 0 : (vehicleOrder.get(id) ?? -1)]
+    hits.push({ kind: isStop ? 'stop' : 'trip', id, dist, z })
   }
+  // whatever is drawn closest to the finger wins, vehicle or station
+  const best = pickHit(hits, { trip: selectedId.value, stop: selectedStopId.value })
   if (best) {
     const current = best.kind === 'trip' ? selectedId.value : selectedStopId.value
     if (best.id !== current) void router.push({ name: best.kind, params: { id: best.id } })
