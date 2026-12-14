@@ -28,7 +28,7 @@ import { following, tripProgress } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
-import { changeTimes, isRide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
+import { changeTimes, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
@@ -149,12 +149,61 @@ const rows = computed<Row[]>(() => {
   return out
 })
 
-/** Before the first ride: how long until it leaves. */
-const beforeText = computed(() => {
-  const pos = journeyPos.value
+/* ---- on top of the course: what to do now ---- */
+
+const guide = computed(() => {
   const jj = j.value
-  if (!jj || pos?.kind !== 'before') return null
-  return departsText((jj.legs[pos.leg] as JourneyTransitLeg).from)
+  const pos = journeyPos.value
+  if (!jj || !pos || a.value?.incomplete) return null
+  return journeyGuide(jj, pos, now.value, checkin.value?.tripId ?? null, tail.value)
+})
+
+/** "10 min", at least a minute */
+const inTime = (seconds: number) => formatDuration(Math.max(60, seconds))
+const rideAt = (i: number) => j.value?.legs[i] as JourneyTransitLeg
+
+/** Title, one sentence, the vehicle that matters next and whether to offer the check-in (and to ask about it). */
+const guideView = computed(() => {
+  const g = guide.value
+  if (!g) return null
+  if (g.kind === 'walk') {
+    return { title: t('current.guide.almost'), text: t('current.guide.walkLeft', { walk: walkText(tail.value!), place: a.value?.toLabel ?? '' }), ride: null, then: false, checkin: null, ask: false }
+  }
+  const leg = rideAt(g.ride)
+  const line = lineName(leg.line)
+  if (g.kind === 'start') {
+    const title =
+      g.leaveIn >= 60
+        ? t('current.guide.startsIn', { duration: formatDuration(g.leaveIn) })
+        : g.departsIn >= 60
+          ? t('current.guide.departsIn', { duration: formatDuration(g.departsIn) })
+          : t('current.now.departsNow')
+    const stop = leg.from.name
+    const text = g.boarding
+      ? t('current.guide.board', { stop })
+      : g.setOff
+        ? t('current.guide.setOff', { stop })
+        : t('current.guide.from', { stop })
+    return { title, text, ride: leg, then: false, checkin: g.boarding ? leg : null, ask: true, line }
+  }
+  if (g.kind === 'change') {
+    const text = g.departsIn >= 60 ? t('current.guide.nextIn', { duration: formatDuration(g.departsIn) }) : t('current.now.departsNow')
+    return { title: t('current.guide.change', { stop: g.at }), text, ride: leg, then: false, checkin: g.boarding ? leg : null, ask: true, line }
+  }
+  const next = g.next === null ? null : rideAt(g.next)
+  const text = next
+    ? t('current.guide.changeIn', { duration: inTime(g.in), stop: g.at })
+    : t('current.guide.arriveIn', { duration: inTime(g.in), stop: g.at })
+  const after = !next && tail.value ? t('current.guide.thenWalk', { walk: walkText(tail.value), place: a.value?.toLabel ?? '' }) : null
+  return {
+    title: g.checkedIn ? t('current.guide.checkedIn') : t('current.guide.sitIn', { line }),
+    text: after ? `${text} ${after}` : text,
+    ride: next,
+    then: true,
+    checkin: g.checkedIn || leg.cancelled ? null : leg,
+    ask: false,
+    line,
+  }
 })
 
 function departsText(s: JourneyStop): string {
@@ -355,9 +404,31 @@ async function startCheckin() {
         </button>
 
         <ol class="course">
-          <li v-if="beforeText" class="now-row start">
-            <span class="pulse" />
-            <span><b>{{ t('current.now.label') }}</b> · {{ beforeText }}</span>
+          <li v-if="guideView" class="guide">
+            <p class="guide-title"><span class="pulse" />{{ guideView.title }}</p>
+            <p class="guide-text">{{ guideView.text }}</p>
+            <p v-if="guideView.ride" class="guide-ride">
+              <span v-if="guideView.then" class="guide-then">{{ t('current.guide.then') }}</span>
+              <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
+              <span class="guide-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
+              <b class="guide-time" :class="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled)">{{ formatTime(guideView.ride.from.time ?? guideView.ride.from.scheduled) }}</b>
+              <span v-if="guideView.ride.from.track" class="track" :class="{ changed: guideView.ride.from.trackChanged }">
+                {{ t('common.track', { track: guideView.ride.from.track }) }}
+              </span>
+            </p>
+            <div v-if="guideView.checkin" class="guide-action">
+              <span v-if="guideView.ask" class="guide-ask">{{ t('current.guide.sitIn', { line: guideView.line }) }}</span>
+              <button
+                class="btn btn-blue guide-checkin"
+                type="button"
+                aria-haspopup="dialog"
+                :disabled="loadingTrip === guideView.checkin.tripId"
+                @click="onCheckin(guideView.checkin, $event)"
+              >
+                <Icon :name="loadingTrip === guideView.checkin.tripId ? 'spinner' : 'checkin'" />
+                {{ t('trip.checkIn') }}
+              </button>
+            </div>
           </li>
 
           <template v-for="r in rows" :key="r.key">
@@ -380,10 +451,6 @@ async function startCheckin() {
                   <b>{{ r.issue ? issueText(r.issue) : viaNames.has(normalize(r.at)) ? t('journey.stayAt', { place: r.at }) : t('journey.transfer') }}</b>
                   <template v-if="r.seconds > 0"> · {{ formatDuration(r.seconds) }}</template>
                   <template v-if="r.walk"> · {{ t('journey.walk', { duration: formatDuration(r.walk) }) }}</template>
-                </span>
-                <span v-if="r.current" class="now-line">
-                  <span class="pulse" />
-                  <b>{{ t('current.now.label') }}</b> · {{ departsText((j.legs[r.index] as JourneyTransitLeg).from) }}
                 </span>
               </span>
             </li>
@@ -966,8 +1033,7 @@ button.status:active {
 }
 
 /* where you are right now */
-.now-line,
-.now-row {
+.now-line {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -977,14 +1043,95 @@ button.status:active {
   color: var(--green-dark);
 }
 
-.now-line b,
-.now-row b {
+.now-line b {
   font-weight: 900;
 }
 
-.now-row.start {
-  min-height: 36px;
-  padding-left: 4px;
+/* what to do now, on top of the course */
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 4px 2px 14px;
+  border-bottom: 2px solid var(--line);
+}
+
+.guide p {
+  margin: 0;
+}
+
+.guide-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.guide-text {
+  padding-left: 20px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.guide-ride {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.guide-then {
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.guide-headsign {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guide-time {
+  flex-shrink: 0;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.guide-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 4px;
+  padding-left: 20px;
+}
+
+.guide-ask {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--blue-dark);
+}
+
+.guide-checkin {
+  min-height: 42px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.guide-checkin svg {
+  width: 18px;
+  height: 18px;
 }
 
 .ride.current .ride-body {

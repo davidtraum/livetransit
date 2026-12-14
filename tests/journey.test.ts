@@ -6,6 +6,7 @@ import {
   bestConnection,
   continueWith,
   journeyCurrent,
+  journeyGuide,
   journeyIssues,
   journeyOf,
   journeyPosition,
@@ -342,5 +343,35 @@ describe('journeyCurrent', () => {
     expect(journeyCurrent(a, min(-60))).toBe(true)
     expect(journeyCurrent(a, min(100))).toBe(true)
     expect(journeyCurrent(a, min(200))).toBe(false)
+  })
+})
+
+describe('journeyGuide', () => {
+  const j = plan()
+  const tail = walk(min(80), min(85), 'Karlsruhe Hbf', null)
+
+  it('says when to set off before the start, walks included', () => {
+    expect(journeyGuide(j, { kind: 'before', leg: 0 }, min(-60), null)).toEqual({
+      kind: 'start', ride: 0, leaveIn: 3600, departsIn: 3600, setOff: false, boarding: false,
+    })
+    const withWalk = journeyOf([walk(min(-10), min(0), null, 'Frankfurt Hbf'), ...j.legs])
+    expect(journeyGuide(withWalk, { kind: 'before', leg: 1 }, min(-25), null)).toMatchObject({ leaveIn: 15 * 60, departsIn: 25 * 60, setOff: true })
+  })
+
+  it('offers the check-in shortly before a ride leaves, but not when checked in to it', () => {
+    expect(journeyGuide(j, { kind: 'before', leg: 0 }, min(-2), null)).toMatchObject({ boarding: true })
+    expect(journeyGuide(j, { kind: 'before', leg: 0 }, min(-2), 'ice')).toMatchObject({ boarding: false })
+    expect(journeyGuide(j, { kind: 'change', leg: 2 }, min(45), null)).toEqual({ kind: 'change', ride: 2, at: 'Mannheim Hbf', departsIn: 300, boarding: false })
+  })
+
+  it('tells the next change on board, or the arrival on the last ride', () => {
+    expect(journeyGuide(j, { kind: 'ride', leg: 0 }, min(30), 'ice')).toEqual({ kind: 'onboard', ride: 0, checkedIn: true, next: 2, at: 'Mannheim Hbf', in: 600 })
+    expect(journeyGuide(j, { kind: 'ride', leg: 2 }, min(70), null)).toEqual({ kind: 'onboard', ride: 2, checkedIn: false, next: null, at: 'Karlsruhe Hbf', in: 600 })
+  })
+
+  it('leaves the walk to the address, then nothing', () => {
+    expect(journeyGuide(j, { kind: 'end' }, min(82), null, tail)).toEqual({ kind: 'walk', in: 180 })
+    expect(journeyGuide(j, { kind: 'end' }, min(86), null, tail)).toBeNull()
+    expect(journeyGuide(j, { kind: 'end' }, min(82), null)).toBeNull()
   })
 })
