@@ -8,6 +8,7 @@ import AlightSheet from '@/components/AlightSheet.vue'
 import AlternativesSheet from '@/components/AlternativesSheet.vue'
 import Icon from '@/components/Icon.vue'
 import LineBadge from '@/components/LineBadge.vue'
+import { chatUnread } from '@/composables/useChat'
 import { checkin, endCheckin, startCheckin as checkInTo } from '@/composables/useCheckin'
 import {
   activeJourney,
@@ -487,7 +488,7 @@ async function startCheckin() {
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
                   <span class="headsign">{{ r.leg.headsign ? `→ ${r.leg.headsign}` : modeLabel(r.leg.mode) }}</span>
                   <button
-                    v-if="checkedIn(r.leg) || (!r.past && isLive(r.leg))"
+                    v-if="!r.current && (checkedIn(r.leg) || (!r.past && isLive(r.leg)))"
                     class="checkin-btn"
                     :class="{ on: checkedIn(r.leg) }"
                     type="button"
@@ -499,7 +500,7 @@ async function startCheckin() {
                     <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
                   </button>
                   <button
-                    v-if="!r.past && isLive(r.leg)"
+                    v-if="!r.current && !r.past && isLive(r.leg)"
                     class="map-btn"
                     type="button"
                     :title="t('current.map')"
@@ -553,6 +554,35 @@ async function startCheckin() {
                 <span v-if="r.leg.to.track" class="track" :class="{ changed: r.leg.to.trackChanged }">
                   {{ t('common.track', { track: r.leg.to.track }) }}
                 </span>
+              </div>
+
+              <!-- what to do on the ride you are on -->
+              <div v-if="r.current" class="ride-actions">
+                <button
+                  class="act checkin"
+                  :class="{ on: checkedIn(r.leg) }"
+                  type="button"
+                  :disabled="loadingTrip === r.leg.tripId || (!checkedIn(r.leg) && !isLive(r.leg))"
+                  @click="onCheckin(r.leg, $event)"
+                >
+                  <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
+                  {{ checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn') }}
+                </button>
+                <button class="act map" type="button" :disabled="!isLive(r.leg)" @click="showOnMap(r.leg.tripId)">
+                  <Icon name="map" />
+                  {{ t('nav.map') }}
+                </button>
+                <button
+                  class="act chat"
+                  type="button"
+                  :disabled="!checkedIn(r.leg)"
+                  :title="checkedIn(r.leg) ? t('chat.openTitle') : t('chat.notCheckedIn')"
+                  @click="router.push({ name: 'chat' })"
+                >
+                  <Icon name="chat" />
+                  {{ t('chat.open') }}
+                  <span v-if="checkedIn(r.leg) && chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
+                </button>
               </div>
             </li>
 
@@ -1169,6 +1199,74 @@ h1 {
 
 .ride.current .ride-body {
   position: relative;
+}
+
+/* the ride you are on stands out in a tinted box */
+.ride.current {
+  margin: 4px -10px;
+  padding: 6px 10px 10px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+/* the rail ends at the alighting stop, above the buttons */
+.ride.current::before {
+  left: calc(var(--rail-x) + 15px);
+  bottom: calc(10px + 8px + 44px + 20px);
+}
+
+.ride-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.act {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.act svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.act.checkin.on {
+  border-color: var(--blue-dark);
+  background: var(--blue);
+  color: #fff;
+}
+
+.act:disabled {
+  opacity: 0.5;
+}
+
+.act .unread {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--red);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
 }
 
 /* the dot sits on the rail of the current ride */
