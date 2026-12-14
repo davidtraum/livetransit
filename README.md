@@ -33,7 +33,14 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Zeit und Gleis. Ab 3 min vor der Abfahrt und während der Fahrt fragt es „Sitzt du schon in RB 44?“ mit „Einchecken“
   (Ausstieg der Fahrt markiert), eingecheckt heißt es „Du bist eingecheckt“. Darunter der Verlauf:
   Fahrten mit Gleisen und Live-Zeiten, Umstiege mit Umsteigezeit, Fußwege, „Jetzt“ dort, wo man gerade ist (nächster
-  Halt, Abfahrt in …), Erledigtes blass; ein Kartensymbol öffnet ein fahrendes Fahrzeug live auf der Karte. Probleme
+  Halt, Abfahrt in …), Erledigtes blass; ein Kartensymbol öffnet ein fahrendes Fahrzeug live auf der Karte.
+  **Fahrt auf der Karte:** „Karte“ oben neben dem Ziel zeigt die ganze Fahrt auf der Karte (`#/fahrt/karte`): jede
+  Fahrt entlang der Gleise in der Farbe ihres Verkehrsmittels (Erledigtes grau), Halte unterwegs als kleine Punkte,
+  Start und Ziel gefüllt, Umstiege als Ring mit „Umstieg · 12 min“, Fußwege zwischen zwei Bahnhöfen gepunktet. Die
+  Fahrzeuge der Fahrten, die noch kommen (auch das, in dem man sitzt), tragen in jeder Zoomstufe ihre Linien-Plakette.
+  Darunter die Liste der Bahnhöfe und Umstiege mit Zeiten, Gleisen, Umsteigezeit und Fußwegen, beginnend bei „Jetzt“;
+  ein Tipp zeigt den Bahnhof bzw. die Strecke, „Ganze Fahrt“ wieder alles. Die Strecken kommen aus `/api/trip` (für
+  schon erledigte Fahrten lädt die Karte sie nach), die Logik steht in `app/src/lib/journeyMap.ts`. Probleme
   (`app/src/lib/journey.ts`): Fahrt fällt aus oder hält nicht, Anschluss gefährdet (Umsteigezeit kürzer als der
   Fußweg), Umstieg wird knapp (weniger als 2 min Luft und kürzer als geplant), Gleiswechsel, 5 min und mehr zu spät
   am Ziel, keine Weiterfahrt. Bei einem Problem bekommt der Tab einen roten Punkt, sonst einen grünen.
@@ -91,7 +98,7 @@ berechnete Position.
 | Endpoint | Inhalt | Cache |
 | --- | --- | --- |
 | `GET /api/vehicles/{z}/{x}/{y}` | Fahrzeuge einer Kachel (z = 5, 7 oder 10) für die nächsten 4 Minuten | 60-s-Zeitfenster |
-| `GET /api/trip?id=…` | Eine Fahrt mit allen Halten (inkl. Gleiswechsel) und Streckenabschnitten (Live-Tracking, Tab „Fahrt“) | 15–30 s |
+| `GET /api/trip?id=…` | Eine Fahrt mit allen Halten (inkl. Gleiswechsel) und Streckenabschnitten (Live-Tracking, Tab „Fahrt“ und seine Karte) | 15–30 s |
 | `GET /api/geocode?q=…&lat=…&lon=…` | Haltestellen/Orte, Haltestellen zuerst, Dubletten entfernt | 1 Tag |
 | `GET /api/stops/12/{x}/{y}` | Bahnhöfe/Haltestellen einer z12-Kachel, Steige und Feeds je Station zusammengefasst | 1 Tag |
 | `GET /api/stop?id=…` | Station mit Verkehrsmitteln und Linien | 1 Tag |

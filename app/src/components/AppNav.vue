@@ -36,7 +36,8 @@ const tabs = computed(() => [
     id: 'journey',
     label: t('nav.journey'),
     icon: 'journey' as const,
-    active: route.name === 'journey',
+    // the journey on the map belongs to it; the tab leads back to the list
+    active: route.name === 'journey' || route.name === 'journeyMap',
     here: route.name === 'journey',
     to: '/fahrt',
   },

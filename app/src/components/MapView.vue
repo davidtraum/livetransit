@@ -10,6 +10,15 @@ import { ALL_MODE_GROUPS } from '@shared/modes'
 import type { LonLat } from '@shared/polyline'
 import { checkin } from '@/composables/useCheckin'
 import { userPosition } from '@/composables/useGeolocation'
+import {
+  journeyFocus,
+  journeyMapFeatures,
+  journeyMapOpen,
+  journeyMapShape,
+  journeyMapVehicles,
+  type JourneyFocus,
+} from '@/composables/useJourneyMap'
+import { isDesktop } from '@/composables/useLayout'
 import { mapInstance, overlayInset, searchPin } from '@/composables/useMap'
 import { selectedStopId, stopInfo } from '@/composables/useStation'
 import { getStop, startStopLoading } from '@/composables/useStops'
@@ -64,6 +73,14 @@ let tripSelectedAt = 0
 let stopFocusPending = false
 let stopSelectedAt = 0
 /**
+ * What of the journey ("Fahrt" › "Karte") the camera is to show: all of it, or a part picked in its
+ * list; null once you move the map yourself. Like a selected station, it is aimed at again while the
+ * sheet settles (`REFOCUS_MS`), and the whole journey also when more of it arrives.
+ */
+let journeyTarget: JourneyFocus | 'all' | null = null
+let journeyTargetAt = 0
+let journeyFocusPending = false
+/**
  * A sheet settles its height a moment after opening, and its padding animation cuts off a running
  * camera move. Until then, aim at the selected vehicle or station again whenever the padding changes.
  */
@@ -77,7 +94,7 @@ const ME = '#2577c8'
 /** one live pulse, in ms */
 const LIVE_PERIOD = 2000
 
-const VEHICLE_LAYERS = ['vehicle-dot', 'vehicle-pill', 'selected-pill']
+const VEHICLE_LAYERS = ['vehicle-dot', 'vehicle-pill', 'journey-vehicle', 'selected-pill']
 const STOP_LAYERS = ['stops-rail', 'stops-local', 'stop-labels-rail', 'stop-labels-local', 'selected-stop']
 /** busy stations win label collisions */
 const BY_IMPORTANCE = ['-', 0, ['get', 'importance']] as unknown as ExpressionSpecification
@@ -105,9 +122,10 @@ function liveRadius(scale: number): ExpressionSpecification {
 }
 
 const LIVE_FILTER = ['==', ['get', 'live'], true] as unknown as ExpressionSpecification
+const NO_JOURNEY_VEHICLE = ['==', ['get', 'id'], ''] as unknown as ExpressionSpecification
 
 function addLayers(m: MapLibreMap) {
-  for (const id of ['stops', 'selected-stop', 'route', 'route-stops', 'vehicles', 'search-pin', 'me', 'selected']) {
+  for (const id of ['stops', 'selected-stop', 'route', 'route-stops', 'journey-lines', 'journey-points', 'vehicles', 'search-pin', 'me', 'selected']) {
     m.addSource(id, { type: 'geojson', data: EMPTY })
   }
 
@@ -223,6 +241,118 @@ function addLayers(m: MapLibreMap) {
     },
   })
 
+  // --- the journey you are on ("Fahrt" › "Karte"): rides, walks between stations, stations; below the vehicles ---
+  const JOURNEY_PAST = ['get', 'past'] as unknown as ExpressionSpecification
+  const kindIs = (...kinds: string[]) => ['in', ['get', 'kind'], ['literal', kinds]] as unknown as ExpressionSpecification
+  m.addLayer({
+    id: 'journey-casing',
+    type: 'line',
+    source: 'journey-lines',
+    filter: kindIs('ride'),
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 6, 14, 13] },
+  })
+  m.addLayer({
+    id: 'journey-walk',
+    type: 'line',
+    source: 'journey-lines',
+    filter: kindIs('walk'),
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': ['case', JOURNEY_PAST, '#c4c4c4', INK],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 4],
+      // dots
+      'line-dasharray': [0.1, 2],
+    },
+  })
+  m.addLayer({
+    id: 'journey-line',
+    type: 'line',
+    source: 'journey-lines',
+    filter: kindIs('ride'),
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': ['case', JOURNEY_PAST, '#d4d4d4', ['get', 'color']],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 3, 14, 7],
+    },
+  })
+  m.addLayer({
+    id: 'journey-stops',
+    type: 'circle',
+    source: 'journey-points',
+    filter: kindIs('stop'),
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 5],
+      'circle-color': '#ffffff',
+      'circle-stroke-color': ['case', JOURNEY_PAST, '#c4c4c4', ['get', 'color']],
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 14, 3],
+    },
+  })
+  // start and goal filled, changes as a ring
+  m.addLayer({
+    id: 'journey-stations',
+    type: 'circle',
+    source: 'journey-points',
+    filter: kindIs('start', 'change', 'end'),
+    layout: { 'circle-sort-key': ['-', 0, ['get', 'rank']] },
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 6, 14, 9],
+      'circle-color': ['case', kindIs('change'), '#ffffff', JOURNEY_PAST, '#9aa0a6', INK],
+      'circle-stroke-color': ['case', kindIs('change'), ['case', JOURNEY_PAST, '#b4b4b4', INK], '#ffffff'],
+      'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 3, 14, ['case', kindIs('change'), 4, 3]],
+    },
+  })
+  m.addLayer({
+    id: 'journey-stop-labels',
+    type: 'symbol',
+    source: 'journey-points',
+    minzoom: 12,
+    filter: kindIs('stop'),
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': LABEL_FONT,
+      'text-size': 11.5,
+      'text-anchor': 'left',
+      'text-offset': [0.8, 0],
+      'text-optional': true,
+      'text-max-width': 12,
+    },
+    paint: {
+      'text-color': ['case', JOURNEY_PAST, '#979ea5', '#5f6870'],
+      'text-halo-color': '#ffffff',
+      'text-halo-width': 2,
+    },
+  })
+  m.addLayer({
+    id: 'journey-station-labels',
+    type: 'symbol',
+    source: 'journey-points',
+    filter: kindIs('start', 'change', 'end'),
+    layout: {
+      'text-field': [
+        'format',
+        ['get', 'name'],
+        {},
+        '\n',
+        {},
+        ['get', 'note'],
+        { 'font-scale': 0.85, 'text-color': ['case', JOURNEY_PAST, '#979ea5', '#5f6870'] },
+      ] as unknown as ExpressionSpecification,
+      'text-font': LABEL_FONT,
+      'text-size': 13,
+      'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+      'text-radial-offset': 1.1,
+      'text-justify': 'auto',
+      'text-max-width': 14,
+      'symbol-sort-key': ['get', 'rank'],
+    },
+    paint: {
+      'text-color': ['case', JOURNEY_PAST, '#979ea5', INK],
+      'text-halo-color': '#ffffff',
+      'text-halo-width': 2,
+    },
+  })
+
   // --- selected station: below the vehicles, so trains can be watched pulling in ---
   m.addLayer({
     id: 'selected-stop-halo',
@@ -316,6 +446,20 @@ function addLayers(m: MapLibreMap) {
       'icon-ignore-placement': true,
       'symbol-sort-key': ['get', 'prio'],
       'icon-size': ['interpolate', ['linear'], ['zoom'], PILL_ZOOM, 0.82, 16, 1],
+    },
+  })
+
+  // --- the vehicles of the journey ("Fahrt" › "Karte"): badges at every zoom, so you see where yours is ---
+  m.addLayer({
+    id: 'journey-vehicle',
+    type: 'symbol',
+    source: 'vehicles',
+    filter: NO_JOURNEY_VEHICLE,
+    layout: {
+      'icon-image': ['get', 'icon'],
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.75, PILL_ZOOM, 0.82, 16, 1],
     },
   })
 
@@ -483,6 +627,7 @@ function loop(ts: number) {
   renderSelected(ts)
   renderMe()
   if (stopFocusPending) focusSelectedStop()
+  if (journeyFocusPending) focusJourney()
 }
 
 /** Checked in and the vehicle is drawn right on the own position: the vehicle shows where you are, the dot only covers it. */
@@ -534,6 +679,53 @@ function focusSelectedStop() {
   // nearby: glide; far away (search, deep link): fly
   if (map.getBounds().contains(center)) map.easeTo({ center, zoom, padding: pad, duration: 500 })
   else map.flyTo({ center, zoom, padding: pad, speed: 1.6, essential: true })
+}
+
+function updateJourney() {
+  const data = journeyMapFeatures.value
+  void source('journey-lines')?.setData(data?.lines ?? EMPTY)
+  void source('journey-points')?.setData(data?.points ?? EMPTY)
+}
+
+/**
+ * Room around the journey when it is brought into view: the labels stick out to the right of the
+ * stations (and the map buttons sit there); on wide screens the status pills cover the bottom.
+ */
+const journeyMargin = () =>
+  isDesktop.value ? { top: 48, bottom: 110, left: 60, right: 140 } : { top: 48, bottom: 36, left: 40, right: 110 }
+
+/** Brings the journey (or the part picked in its list) into the part of the map the sheet and search bar leave free. */
+function focusJourney() {
+  const target = journeyTarget
+  if (!map || !target) {
+    journeyFocusPending = false
+    return
+  }
+  // judge where the padding ends up, not where its animation is
+  if (map.isMoving()) return
+  if (target === 'all' || 'bounds' in target) {
+    const bounds = target === 'all' ? journeyMapShape.value?.bounds : target.bounds
+    // the routes may still be loading
+    if (!bounds) return
+    journeyFocusPending = false
+    map.fitBounds(bounds, { padding: journeyMargin(), maxZoom: 15, duration: 600 })
+    return
+  }
+  journeyFocusPending = false
+  map.easeTo({ center: target.center, zoom: Math.max(map.getZoom(), 15), duration: 600 })
+}
+
+/** Which vehicles get a badge of their own: those of the journey's rides still ahead. */
+function updateJourneyVehicles() {
+  if (!map?.getLayer('journey-vehicle')) return
+  const ids = journeyMapVehicles.value
+  map.setFilter('journey-vehicle', ids.length ? (['in', ['get', 'id'], ['literal', ids]] as unknown as ExpressionSpecification) : NO_JOURNEY_VEHICLE)
+}
+
+function aimJourney(target: JourneyFocus | 'all' | null) {
+  journeyTarget = target
+  journeyTargetAt = performance.now()
+  journeyFocusPending = !!target
 }
 
 function updateRoute() {
@@ -669,6 +861,8 @@ onMounted(() => {
     setUserPosition()
     updateRoute()
     updateSelectedStop()
+    updateJourney()
+    updateJourneyVehicles()
     raf = requestAnimationFrame(loop)
   })
 
@@ -681,6 +875,10 @@ onMounted(() => {
     following.value = false
     // whoever pans away from the selected station means it
     stopFocusPending = false
+  })
+  m.on('movestart', (e) => {
+    // moved by hand (dragged, pinched, scrolled): the journey stays where you put it
+    if (e.originalEvent) aimJourney(null)
   })
   m.on('moveend', () => {
     forceVehicleRender = true
@@ -710,9 +908,21 @@ watch(
     const now = performance.now()
     if (selectedId.value && now - tripSelectedAt < REFOCUS_MS) focusPending = true
     if (selectedStopId.value && now - stopSelectedAt < REFOCUS_MS) stopFocusPending = true
+    if (journeyTarget && now - journeyTargetAt < REFOCUS_MS) journeyFocusPending = true
   },
   { deep: true },
 )
+watch(journeyMapOpen, (open) => aimJourney(open ? 'all' : null))
+watch(journeyMapFeatures, updateJourney)
+// more of the journey arrived (routes loaded, another way taken): all of it into view again, unless you moved the map
+watch(
+  () => journeyMapShape.value?.bounds?.flat().join(','),
+  (key, old) => {
+    if (key && key !== old && journeyTarget === 'all') journeyFocusPending = true
+  },
+)
+watch(journeyFocus, (f) => f && aimJourney(f))
+watch(() => journeyMapVehicles.value.join('|'), updateJourneyVehicles)
 watch(selectedId, (id) => {
   forceVehicleRender = true
   focusPending = !!id

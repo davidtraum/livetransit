@@ -393,16 +393,23 @@ async function startCheckin() {
     <div class="inner">
       <template v-if="a && j">
         <header class="head">
-          <h1>{{ t('current.heading', { place: a.toLabel }) }}</h1>
-          <p v-if="arrival" class="sub">
-            <i18n-t keypath="current.arrival" tag="span" scope="global" class="nowrap">
-              <template #time>
-                <b :class="delayClass(arrival.time, arrival.scheduled)">{{ formatTime(arrival.time) }}</b>
-                <s v-if="delayClass(arrival.time, arrival.scheduled) === 'late'" class="was">{{ formatTime(arrival.scheduled) }}</s>
-              </template>
-            </i18n-t>
-            <span v-if="remaining" class="nowrap"> · {{ t('current.remaining', { duration: remaining }) }}</span>
-          </p>
+          <div class="head-text">
+            <h1>{{ t('current.heading', { place: a.toLabel }) }}</h1>
+            <p v-if="arrival" class="sub">
+              <i18n-t keypath="current.arrival" tag="span" scope="global" class="nowrap">
+                <template #time>
+                  <b :class="delayClass(arrival.time, arrival.scheduled)">{{ formatTime(arrival.time) }}</b>
+                  <s v-if="delayClass(arrival.time, arrival.scheduled) === 'late'" class="was">{{ formatTime(arrival.scheduled) }}</s>
+                </template>
+              </i18n-t>
+              <span v-if="remaining" class="nowrap"> · {{ t('current.remaining', { duration: remaining }) }}</span>
+            </p>
+          </div>
+          <!-- the whole journey with its stations and changes on the map -->
+          <button class="map-open" type="button" :title="t('journeyMap.openTitle')" @click="router.push({ name: 'journeyMap' })">
+            <Icon name="map" />
+            {{ t('journeyMap.open') }}
+          </button>
         </header>
 
         <button v-if="otherCheckin" class="checked-other" type="button" @click="showOnMap(otherCheckin.tripId)">
@@ -705,7 +712,40 @@ async function startCheckin() {
 
 /* ---- header ---- */
 .head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
   margin: 6px 4px 12px;
+}
+
+.head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.map-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 40px;
+  margin-top: 2px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.map-open:hover {
+  background: var(--surface-soft);
+}
+
+.map-open svg {
+  width: 18px;
+  height: 18px;
 }
 
 h1 {
