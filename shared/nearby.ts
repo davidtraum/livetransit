@@ -27,3 +27,27 @@ export function nearestStops(
     .sort((a, b) => a.distance - b.distance || b.stop.importance - a.stop.importance)
     .slice(0, limit)
 }
+
+/**
+ * The box a map shows for the stations around a point: the point and every
+ * station, as [[west, south], [east, north]].
+ */
+export function nearbyBounds(
+  from: { lat: number; lon: number },
+  stops: readonly NearbyStop[],
+): [[number, number], [number, number]] {
+  let west = from.lon
+  let east = from.lon
+  let south = from.lat
+  let north = from.lat
+  for (const { stop } of stops) {
+    west = Math.min(west, stop.lon)
+    east = Math.max(east, stop.lon)
+    south = Math.min(south, stop.lat)
+    north = Math.max(north, stop.lat)
+  }
+  return [
+    [west, south],
+    [east, north],
+  ]
+}

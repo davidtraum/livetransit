@@ -232,7 +232,7 @@ const de = {
     rides: 'Deine Fahrten',
     noRides: 'Noch keine Fahrten. Check in einem Fahrzeug ein, dann taucht die Fahrt hier auf.',
     rideActive: 'läuft',
-    ridePoints: '+{n} Punkt | +{n} Punkte',
+    ridePoints: '+{n}',
     language: 'Sprache',
     languageAuto: 'Automatisch (Gerätesprache)',
     languages: {
@@ -330,6 +330,11 @@ const de = {
       loading: 'Suche Haltestellen …',
       none: 'Keine Haltestellen im Umkreis von {km} km.',
       failed: 'Haltestellen konnten nicht geladen werden.',
+      tabs: {
+        list: 'Liste',
+        map: 'Karte',
+      },
+      mapHint: 'Tippe eine Haltestelle an, um sie zu wählen.',
     },
     swap: 'Start und Ziel tauschen',
     reverse: 'Route umkehren',

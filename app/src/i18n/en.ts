@@ -228,7 +228,7 @@ const en: Messages = {
     rides: 'Your rides',
     noRides: 'No rides yet. Check in on a vehicle and the ride will show up here.',
     rideActive: 'ongoing',
-    ridePoints: '+{n} point | +{n} points',
+    ridePoints: '+{n}',
     language: 'Language',
     languageAuto: 'Automatic (device language)',
     languages: {
@@ -326,6 +326,11 @@ const en: Messages = {
       loading: 'Finding stops …',
       none: 'No stops within {km} km.',
       failed: 'Could not load stops.',
+      tabs: {
+        list: 'List',
+        map: 'Map',
+      },
+      mapHint: 'Tap a stop to choose it.',
     },
     swap: 'Swap start and destination',
     reverse: 'Reverse route',

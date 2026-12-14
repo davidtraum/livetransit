@@ -234,7 +234,7 @@ const it: Messages = {
     rides: 'I tuoi viaggi',
     noRides: 'Ancora nessun viaggio. Fai il check-in su un veicolo e il viaggio comparirà qui.',
     rideActive: 'in corso',
-    ridePoints: '+{n} punto | +{n} punti',
+    ridePoints: '+{n}',
     language: 'Lingua',
     languageAuto: 'Automatica (lingua del dispositivo)',
     languages: {
@@ -332,6 +332,11 @@ const it: Messages = {
       loading: 'Cerco fermate …',
       none: 'Nessuna fermata entro {km} km.',
       failed: 'Impossibile caricare le fermate.',
+      tabs: {
+        list: 'Elenco',
+        map: 'Mappa',
+      },
+      mapHint: 'Tocca una fermata per sceglierla.',
     },
     swap: 'Inverti partenza e destinazione',
     reverse: 'Inverti il percorso',
