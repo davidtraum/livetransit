@@ -13,7 +13,9 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 - **Verbindungen (zweiter Tab):** Start und Ziel eingeben wie in der Bahn-App, Verbindungen mit Echtzeit, Gleisen und
   Umstiegen; Züge, die schon unterwegs sind, öffnen mit einem Tipp die Live-Ansicht auf der Karte; bei der Stationswahl gibt es
   neben „Mein Standort“ auch „Haltestellen in der Nähe“ (bis 2 km, nach Entfernung sortiert, aus denselben
-  Stations-Kacheln wie die Karte). Bis zu zwei Zwischenhalte (nur Haltestellen, keine Adressen), je mit
+  Stations-Kacheln wie die Karte), in zwei Tabs: „Liste“ und „Karte“ (eigener Standort und dieselben Haltestellen,
+  Farbe nach dem wichtigsten Verkehrsmittel; eine angetippte Haltestelle erscheint unter der Karte und wird dort
+  gewählt). Der zuletzt gewählte Tab bleibt für die Sitzung. Bis zu zwei Zwischenhalte (nur Haltestellen, keine Adressen), je mit
   Mindestaufenthalt („Ohne Aufenthalt“ = Durchfahren im selben Zug reicht); „Tauschen“ dreht dann die ganze Route um.
   In den Ergebnissen heißt der Umstieg am Zwischenhalt „Aufenthalt in …“, durchfahrene Zwischenhalte sind markiert.
   „Verbindung merken“ legt eine Verbindung oben in den Planer, bis 24 Stunden nach Ankunft. Angemeldet sind die gemerkten

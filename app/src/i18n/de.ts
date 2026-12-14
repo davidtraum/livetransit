@@ -330,6 +330,11 @@ const de = {
       loading: 'Suche Haltestellen …',
       none: 'Keine Haltestellen im Umkreis von {km} km.',
       failed: 'Haltestellen konnten nicht geladen werden.',
+      tabs: {
+        list: 'Liste',
+        map: 'Karte',
+      },
+      mapHint: 'Tippe eine Haltestelle an, um sie zu wählen.',
     },
     swap: 'Start und Ziel tauschen',
     reverse: 'Route umkehren',
