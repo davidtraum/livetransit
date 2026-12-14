@@ -25,6 +25,8 @@ const props = defineProps<{
   open?: boolean
   /** no "Verbindung merken" (e.g. among the alternatives of a journey) */
   hideSave?: boolean
+  /** no "… live" chips below the summary (e.g. among the alternatives of a journey) */
+  hideLiveChips?: boolean
   /** a main action below the details, e.g. "Fahrt starten" */
   pickLabel?: string
 }>()
@@ -197,7 +199,7 @@ const walkText = (w: JourneyWalkLeg) => {
       </div>
     </button>
 
-    <div v-if="liveRides.length && !expanded" class="live-row">
+    <div v-if="liveRides.length && !expanded && !hideLiveChips" class="live-row">
       <button v-for="r in liveRides" :key="r.tripId" class="live-chip" type="button" @click="emit('live', r.tripId)">
         <span class="pulse" />
         {{ t('journey.liveChip', { line: lineLabel(r) }) }}
