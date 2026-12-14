@@ -48,7 +48,8 @@ export async function loadAccount(): Promise<void> {
   session = await loadJson<string | null>(TOKEN_KEY, null)
   if (session) {
     setAuthToken(session)
-    account.value = await loadJson<AccountView | null>(ACCOUNT_KEY, null)
+    const stored = await loadJson<AccountView | null>(ACCOUNT_KEY, null)
+    account.value = stored && fillStoredView(stored)
   }
   accountReady.value = true
   await refreshAccount()
@@ -157,6 +158,12 @@ async function change(request: () => Promise<AccountView>): Promise<ChangeResult
     if (e.status === 429) return 'rate-limited'
     return 'failed'
   }
+}
+
+/** A view stored by an older version of the app lacks what came later (until the next refresh). */
+function fillStoredView(view: AccountView): AccountView {
+  const rides = (view.rides ?? []).map((r) => ({ ...r, depDelay: r.depDelay ?? null, arrDelay: r.arrDelay ?? null, meters: r.meters ?? null }))
+  return { ...view, rides, rideCount: view.rideCount ?? rides.length, seconds: view.seconds ?? 0 }
 }
 
 function keep(view: AccountView) {

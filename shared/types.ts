@@ -335,6 +335,12 @@ export interface RideRecord {
   seconds: number
   /** points this ride brought */
   points: number
+  /** seconds late leaving the boarding stop (realtime data, negative = early); null = unknown */
+  depDelay: number | null
+  /** seconds late at the alighting stop (realtime data, negative = early); null = unknown */
+  arrDelay: number | null
+  /** meters along the route while the position was shared; null = not measured (older rides) */
+  meters: number | null
   /** still going on */
   active: boolean
 }
@@ -343,9 +349,19 @@ export interface RideRecord {
 export interface AccountView {
   profile: AccountProfile
   points: number
+  /** the latest rides, newest first (all of them: GET /api/me/rides) */
+  rides: RideRecord[]
+  /** rides the account keeps, the one going on included */
+  rideCount: number
+  /** seconds on board of all rides ever, also those no longer kept */
+  seconds: number
+  createdAt: number
+}
+
+/** GET /api/me/rides: every ride the account keeps. */
+export interface RideHistory {
   /** newest first */
   rides: RideRecord[]
-  createdAt: number
 }
 
 /** POST /api/auth/google */

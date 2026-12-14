@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHECKIN, checkinDeadline, firstAlightIndex, fixStillHolds, gpsPositionAt, judgeFix, ownDotCovered, placeGps } from '../shared/checkin'
+import { CHECKIN, checkinDeadline, firstAlightIndex, fixStillHolds, gpsPositionAt, judgeFix, metersAlong, ownDotCovered, placeGps, rideDelays } from '../shared/checkin'
 import { distance, prepareSegment } from '../shared/geo'
 import { encodePolyline, type LonLat } from '../shared/polyline'
 import { matchToRoute } from '../shared/route'
@@ -170,6 +170,30 @@ describe('check-in timing', () => {
     expect(firstAlightIndex({ index: 0, atStop: false })).toBe(1)
     expect(firstAlightIndex({ index: 1, atStop: true })).toBe(2)
     expect(firstAlightIndex({ index: 2, atStop: false })).toBe(2)
+  })
+})
+
+describe('what a ride tells the account', () => {
+  it('takes the delays at the boarding and alighting stop from the realtime data', () => {
+    const late = (s: TripStop, by: number): TripStop => ({ ...s, arr: s.arr === null ? null : s.arr + by, dep: s.dep === null ? null : s.dep + by })
+    const running = { ...trip, stops: [stops[0], late(stops[1], 90), late(stops[2], 240), late(stops[3], 300)] }
+    expect(rideDelays(running, 1, 3)).toEqual({ depDelay: 90, arrDelay: 300 })
+    expect(rideDelays(running, null, 2)).toEqual({ depDelay: null, arrDelay: 240 })
+    expect(rideDelays(trip, 0, 3)).toEqual({ depDelay: 0, arrDelay: 0 })
+  })
+
+  it('knows no delay without realtime data, or for a cancelled stop', () => {
+    expect(rideDelays({ ...trip, realtime: false }, 0, 3)).toEqual({ depDelay: null, arrDelay: null })
+    const cancelled = { ...trip, stops: [...stops.slice(0, 3), { ...stops[3], cancelled: true }] }
+    expect(rideDelays(cancelled, 0, 3)).toEqual({ depDelay: 0, arrDelay: null })
+  })
+
+  it('measures the distance along the route', () => {
+    expect(metersAlong(segs, { segment: 0, along: 100 })).toBe(100)
+    expect(metersAlong(segs, { segment: 2, along: 50 })).toBeCloseTo(segs[0].length + segs[1].length + 50, 6)
+    // from a fix: halfway between C and D is two and a half hops from A
+    const match = matchToRoute(segs, east(C, HOP / 2), 1310)!
+    expect(metersAlong(segs, match)).toBeCloseTo(2.5 * HOP, -1)
   })
 })
 

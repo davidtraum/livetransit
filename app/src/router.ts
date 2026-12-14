@@ -5,6 +5,7 @@ import TripSheet from './components/TripSheet.vue'
 import PlannerView from './views/PlannerView.vue'
 import PrivacyView from './views/PrivacyView.vue'
 import ProfileView from './views/ProfileView.vue'
+import StatsView from './views/StatsView.vue'
 
 // /datenschutz is the privacy link on Google's sign-in consent screen; the app routes by hash.
 // This must run before createWebHashHistory, which takes the current path as its base.
@@ -20,6 +21,7 @@ export const router = createRouter({
     { path: '/chat', name: 'chat', component: ChatSheet },
     { path: '/verbindungen', name: 'planner', component: PlannerView },
     { path: '/profil', name: 'profile', component: ProfileView },
+    { path: '/profil/statistik', name: 'stats', component: StatsView },
     { path: '/datenschutz', name: 'privacy', component: PrivacyView },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

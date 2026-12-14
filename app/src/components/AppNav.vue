@@ -22,25 +22,28 @@ watch(
 )
 
 const tabs = computed(() => [
-  { id: 'map', label: t('nav.map'), icon: 'map' as const, active: onMap.value, to: lastMapPath.value },
+  { id: 'map', label: t('nav.map'), icon: 'map' as const, active: onMap.value, here: onMap.value, to: lastMapPath.value },
   {
     id: 'planner',
     label: t('nav.planner'),
     icon: 'route' as const,
     active: route.name === 'planner',
+    here: route.name === 'planner',
     to: '/verbindungen',
   },
   {
     id: 'profile',
     label: t('nav.profile'),
     icon: 'person' as const,
-    active: route.name === 'profile',
+    // the statistics belong to the profile; the tab leads back to it
+    active: route.name === 'profile' || route.name === 'stats',
+    here: route.name === 'profile',
     to: '/profil',
   },
 ])
 
-function go(to: string, active: boolean) {
-  if (!active) void router.push(to)
+function go(to: string, here: boolean) {
+  if (!here) void router.push(to)
 }
 </script>
 
@@ -56,7 +59,7 @@ function go(to: string, active: boolean) {
         type="button"
         role="tab"
         :aria-selected="t.active"
-        @click="go(t.to, t.active)"
+        @click="go(t.to, t.here)"
       >
         <Avatar
           v-if="t.id === 'profile' && account"

@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { cleanName } from '../../shared/chat'
-import type { AccountView, SavedState } from '../../shared/types'
+import type { AccountView, RideHistory, SavedState } from '../../shared/types'
 import { AccountStore, type ChatIdentity, type PictureType, type RideInfo, type StoredPicture } from './account'
 import { RateLimiter } from './chat'
 import type { GoogleIdentity } from './google'
@@ -29,7 +29,12 @@ export class Account extends DurableObject<Env> {
   }
 
   async me(secret: string): Promise<AccountView | null> {
-    return (await this.store.authenticate(secret, now())) ? this.store.view(now()) : null
+    return (await this.store.authenticate(secret, now())) ? await this.store.view() : null
+  }
+
+  /** Every ride the account keeps, newest first. */
+  async rides(secret: string): Promise<RideHistory | null> {
+    return (await this.store.authenticate(secret, now())) ? { rides: await this.store.rides() } : null
   }
 
   /** Changes the display name, unless Jev finds it offensive. */
@@ -42,7 +47,7 @@ export class Account extends DurableObject<Env> {
     const rejected = await moderate(jevAsk(this.env.TYPESAFE_API_KEY), { name })
     if (rejected.length) return { ok: false, reason: 'rejected' }
     await this.store.setName(name)
-    return { ok: true, account: this.store.view(now()) }
+    return { ok: true, account: await this.store.view() }
   }
 
   async setPicture(secret: string, bytes: Uint8Array, type: PictureType): Promise<AccountResult> {
@@ -50,13 +55,13 @@ export class Account extends DurableObject<Env> {
     const retryAfter = this.limiter.take('change', now())
     if (retryAfter > 0) return { ok: false, reason: 'rate-limited', retryAfter }
     await this.store.setPicture(bytes, type)
-    return { ok: true, account: this.store.view(now()) }
+    return { ok: true, account: await this.store.view() }
   }
 
   async usePicture(secret: string, source: 'google' | 'none'): Promise<AccountResult> {
     if (!(await this.store.authenticate(secret, now()))) return UNAUTHORIZED
     if (!(await this.store.usePicture(source))) return { ok: false, reason: 'invalid' }
-    return { ok: true, account: this.store.view(now()) }
+    return { ok: true, account: await this.store.view() }
   }
 
   /** Saved connections: merges the device's with the account's; null for an unknown session. */
