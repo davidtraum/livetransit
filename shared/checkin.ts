@@ -111,6 +111,30 @@ export function checkinDeadline(trip: TripDetails, alightIndex: number, startedA
   return Math.min(hardLimit, Math.max(startedAt, arrival) + CHECKIN.afterArrivalSeconds + Math.max(0, lag))
 }
 
+const delayOf = (actual: number | null, scheduled: number | null) => (actual != null && scheduled != null ? Math.round(actual - scheduled) : null)
+
+/**
+ * Delays of a ride as the realtime data of its trip says right now: leaving the
+ * boarding stop and reaching the alighting stop. Without realtime data the
+ * times are the timetable's, so nothing is known (null), not "on time".
+ */
+export function rideDelays(trip: TripDetails, boardIndex: number | null, alightIndex: number): { depDelay: number | null; arrDelay: number | null } {
+  if (!trip.realtime) return { depDelay: null, arrDelay: null }
+  const board = boardIndex === null ? undefined : trip.stops[boardIndex]
+  const alight = trip.stops[alightIndex]
+  return {
+    depDelay: board && !board.cancelled ? delayOf(board.dep, board.scheduledDep) : null,
+    arrDelay: alight && !alight.cancelled ? delayOf(alight.arr, alight.scheduledArr) : null,
+  }
+}
+
+/** Meters from the start of the route to the point `match` found on it. */
+export function metersAlong(segs: readonly PreparedSegment[], match: Pick<RouteMatch, 'segment' | 'along'>): number {
+  let meters = match.along
+  for (let i = 0; i < match.segment && i < segs.length; i++) meters += segs[i].length
+  return meters
+}
+
 /**
  * First stop that can be picked as alighting stop, given the vehicle's progress
  * (index of the stop it is at or heading to). Never the first stop of the run.

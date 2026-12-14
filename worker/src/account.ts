@@ -8,6 +8,8 @@ import type { GoogleIdentity } from './google'
  * One account per Google account, kept by a Durable Object (see accountObject.ts).
  * This is the logic, independent of the runtime: profile, sessions (signed-in
  * devices), the rides checked in while signed in and the points they brought.
+ * Rides are stored by the (UTC) month they started in, one entry per month,
+ * so a finished ride only rewrites its month and the history can grow for years.
  */
 
 /** The part of a Durable Object's storage the account needs. */
@@ -30,8 +32,10 @@ interface AccountRecord {
   /** seconds on board of all finished rides */
   closedSeconds: number
   createdAt: number
-  /** finished rides, newest first */
-  rides: RideRecord[]
+  /** finished rides kept per month ("2026-12", UTC), see `rideKey` */
+  rideMonths: Record<string, number>
+  /** before the rides moved to entries per month: the newest 200, newest first */
+  rides?: RideRecord[]
 }
 
 interface Session {
@@ -54,6 +58,9 @@ interface OpenRide {
   startedAt: number
   lastSeen: number
   seconds: number
+  depDelay: number | null
+  arrDelay: number | null
+  meters: number | null
 }
 
 /** What a check-in report tells about the ride (no position). */
@@ -65,6 +72,11 @@ export interface RideInfo {
   headsign: string | null
   from: string | null
   to: string | null
+  /** seconds late leaving the boarding stop / at the alighting stop, as the realtime data says right now */
+  depDelay: number | null
+  arrDelay: number | null
+  /** meters along the route since the position was first shared */
+  meters: number | null
 }
 
 /** How a signed-in person shows up in the chat. */
@@ -86,11 +98,31 @@ const KEYS = { account: 'account', sessions: 'sessions', ride: 'ride', picture: 
 /** `used` of a session is written at most this often */
 const TOUCH_SECONDS = 24 * 3600
 
+/** Month a ride is stored under: when it started, in UTC ("2026-12"). */
+export function rideMonth(startedAt: number): string {
+  const d = new Date(startedAt * 1000)
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+const rideKey = (month: string) => `rides:${month}`
+
+/** The month `months` before the one of `now` ("2026-12" minus 12 = "2025-12"). */
+function monthBefore(now: number, months: number): string {
+  const d = new Date(now * 1000)
+  const total = d.getUTCFullYear() * 12 + d.getUTCMonth() - months
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`
+}
+
+/** Rides stored before delays and distances were known have none. */
+const withDefaults = (r: RideRecord): RideRecord => ({ ...r, depDelay: r.depDelay ?? null, arrDelay: r.arrDelay ?? null, meters: r.meters ?? null })
+
 export class AccountStore {
   /** undefined = not read from storage yet, null = no account */
   private account: AccountRecord | null | undefined
   private sessions: Session[] = []
   private ride: OpenRide | null = null
+  /** rides of a month as read from storage, newest first */
+  private months = new Map<string, RideRecord[]>()
 
   constructor(
     private storage: AccountStorage,
@@ -107,12 +139,52 @@ export class AccountStore {
       ])
       // a request that came in at the same time may have been quicker
       if (this.account === undefined) {
-        this.account = account ?? null
+        this.account = account ? { ...account, rideMonths: account.rideMonths ?? {} } : null
         this.sessions = sessions ?? []
-        this.ride = ride ?? null
+        this.ride = ride ? { ...ride, depDelay: ride.depDelay ?? null, arrDelay: ride.arrDelay ?? null, meters: ride.meters ?? null } : null
+        if (this.account?.rides) await this.moveRides()
       }
     }
     return this.account
+  }
+
+  /** Moves the rides of an account from before the entries per month into those. */
+  private async moveRides(): Promise<void> {
+    const a = this.account
+    if (!a?.rides) return
+    const byMonth = new Map<string, RideRecord[]>()
+    for (const r of a.rides) {
+      const month = rideMonth(r.startedAt)
+      byMonth.set(month, [...(byMonth.get(month) ?? []), withDefaults(r)])
+    }
+    const rideMonths = { ...a.rideMonths }
+    for (const [month, rides] of byMonth) {
+      const all = [...rides, ...(await this.monthRides(month))].sort((x, y) => y.startedAt - x.startedAt)
+      this.months.set(month, all)
+      rideMonths[month] = all.length
+      await this.storage.put(rideKey(month), all)
+    }
+    const moved: AccountRecord = { ...a, rideMonths }
+    delete moved.rides
+    this.account = moved
+    await this.storage.put(KEYS.account, moved)
+  }
+
+  /** The finished rides of one month, newest first. */
+  private async monthRides(month: string): Promise<RideRecord[]> {
+    let rides = this.months.get(month)
+    if (!rides) {
+      rides = ((await this.storage.get<RideRecord[]>(rideKey(month))) ?? []).map(withDefaults)
+      // another request may have read (or changed) it meanwhile
+      rides = this.months.get(month) ?? rides
+      this.months.set(month, rides)
+    }
+    return rides
+  }
+
+  /** Months with finished rides, newest first. */
+  private rideMonthList(): string[] {
+    return Object.keys(this.account?.rideMonths ?? {}).sort().reverse()
   }
 
   /** Signs in (creating the account the first time) and opens a new session; returns its secret. */
@@ -130,7 +202,7 @@ export class AccountStore {
         pictureVersion: 0,
         closedSeconds: 0,
         createdAt: Math.round(now),
-        rides: [],
+        rideMonths: {},
       }
     } else {
       account = { ...account, email: google.email, googleName: google.name, googlePicture: google.picture }
@@ -144,7 +216,7 @@ export class AccountStore {
     this.sessions = fresh.slice(0, ACCOUNT.maxSessions)
     await this.storage.put(KEYS.account, account)
     await this.storage.put(KEYS.sessions, this.sessions)
-    return { secret, account: this.view(now) }
+    return { secret, account: await this.view() }
   }
 
   /** Whether `secret` belongs to a live session of this account. */
@@ -177,15 +249,15 @@ export class AccountStore {
     this.account = null
     this.sessions = []
     this.ride = null
+    this.months.clear()
   }
 
-  /** The own view of the account; call only after `authenticate` (which also closes a stale ride). */
-  view(now: number): AccountView {
+  /** The own view of the account with the latest rides; call only after `authenticate` (which also closes a stale ride). */
+  async view(): Promise<AccountView> {
     const a = this.account
     if (!a) throw new Error('no account')
-    const rides = [...a.rides]
-    const open = this.ride
-    if (open) rides.unshift({ ...rideRecord(open, ridePoints(a.closedSeconds, open.seconds)), active: true })
+    const rides = await this.rides(ACCOUNT.recentRides)
+    const kept = Object.values(a.rideMonths).reduce((sum, n) => sum + n, 0)
     return {
       profile: {
         name: a.name,
@@ -196,8 +268,23 @@ export class AccountStore {
       },
       points: this.points(),
       rides,
+      rideCount: kept + (this.ride ? 1 : 0),
+      seconds: Math.round(a.closedSeconds + (this.ride?.seconds ?? 0)),
       createdAt: a.createdAt,
     }
+  }
+
+  /** The rides the account keeps, newest first, the one going on included; at most `limit`. */
+  async rides(limit = Infinity): Promise<RideRecord[]> {
+    const a = this.account
+    if (!a) throw new Error('no account')
+    const open = this.ride
+    const rides: RideRecord[] = open ? [{ ...rideRecord(open, ridePoints(a.closedSeconds, open.seconds)), active: true }] : []
+    for (const month of this.rideMonthList()) {
+      if (rides.length >= limit) break
+      rides.push(...(await this.monthRides(month)))
+    }
+    return rides.slice(0, limit)
   }
 
   /** Name, picture and level for the chat; call only after `authenticate`. */
@@ -259,6 +346,11 @@ export class AccountStore {
         headsign: info.headsign ?? ride.headsign,
         from: info.from ?? ride.from,
         to: info.to ?? ride.to,
+        // the latest realtime data knows best; a report without any keeps what was known
+        depDelay: info.depDelay ?? ride.depDelay,
+        arrDelay: info.arrDelay ?? ride.arrDelay,
+        // a new check-in on the same vehicle counts from zero again
+        meters: info.meters === null ? ride.meters : Math.max(info.meters, ride.meters ?? 0),
         seconds: ride.seconds + gap,
         lastSeen: now,
       }
@@ -283,10 +375,31 @@ export class AccountStore {
     const a = this.account
     if (!ride || !a) return
     this.ride = null
-    const rides = ride.seconds > 0 ? [rideRecord(ride, ridePoints(a.closedSeconds, ride.seconds)), ...a.rides] : a.rides
-    this.account = { ...a, closedSeconds: a.closedSeconds + ride.seconds, rides: rides.slice(0, ACCOUNT.keepRides) }
+    const record = rideRecord(ride, ridePoints(a.closedSeconds, ride.seconds))
+    this.account = { ...a, closedSeconds: a.closedSeconds + ride.seconds }
+    if (ride.seconds > 0) await this.keepRide(record)
     await this.storage.put(KEYS.account, this.account)
     await this.storage.delete(KEYS.ride)
+  }
+
+  /** Adds a finished ride to its month and lets months older than the history keeps go. */
+  private async keepRide(record: RideRecord): Promise<void> {
+    const month = rideMonth(record.startedAt)
+    const rides = [record, ...(await this.monthRides(month))].sort((x, y) => y.startedAt - x.startedAt).slice(0, ACCOUNT.maxRidesPerMonth)
+    this.months.set(month, rides)
+    await this.storage.put(rideKey(month), rides)
+
+    const a = this.account
+    if (!a) return
+    const rideMonths = { ...a.rideMonths, [month]: rides.length }
+    const oldest = monthBefore(record.startedAt, ACCOUNT.keepMonths - 1)
+    for (const m of Object.keys(rideMonths)) {
+      if (m >= oldest) continue
+      delete rideMonths[m]
+      this.months.delete(m)
+      await this.storage.delete(rideKey(m))
+    }
+    this.account = { ...a, rideMonths }
   }
 
   private points(): number {
@@ -323,6 +436,9 @@ function rideRecord(r: OpenRide, points: number): RideRecord {
     endedAt: Math.round(r.lastSeen),
     seconds: Math.round(r.seconds),
     points,
+    depDelay: r.depDelay,
+    arrDelay: r.arrDelay,
+    meters: r.meters,
     active: false,
   }
 }
@@ -364,6 +480,9 @@ const text = (v: unknown, max: number) => {
   return s.length > 0 && s.length <= max ? s : null
 }
 
+/** A whole number within [min, max], else null. */
+const whole = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null)
+
 /** The ride fields of a check-in report; null if the report itself is unusable. */
 export function parseRideInfo(body: unknown): RideInfo | null {
   if (!body || typeof body !== 'object') return null
@@ -373,7 +492,18 @@ export function parseRideInfo(body: unknown): RideInfo | null {
   const mode = ALL_MODE_GROUPS.includes(b.mode as ModeGroup) ? (b.mode as ModeGroup) : null
   if (!trip || !line || !mode) return null
   const color = typeof b.color === 'string' && /^[0-9a-fA-F]{6}$/.test(b.color) ? b.color : null
-  return { trip, line, mode, color, headsign: text(b.headsign, 120), from: text(b.from, 120), to: text(b.to, 120) }
+  return {
+    trip,
+    line,
+    mode,
+    color,
+    headsign: text(b.headsign, 120),
+    from: text(b.from, 120),
+    to: text(b.to, 120),
+    depDelay: whole(b.depDelay, ACCOUNT.minDelaySeconds, ACCOUNT.maxDelaySeconds),
+    arrDelay: whole(b.arrDelay, ACCOUNT.minDelaySeconds, ACCOUNT.maxDelaySeconds),
+    meters: whole(b.meters, 0, ACCOUNT.maxRideMeters),
+  }
 }
 
 /** Image type by its first bytes; only what browsers show everywhere. */

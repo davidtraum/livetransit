@@ -2,7 +2,7 @@ import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_
 import type { StopEventKind, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { ACCOUNT } from '../../shared/account'
-import type { AccountView, AuthConfig, SignInResult } from '../../shared/types'
+import type { AccountView, AuthConfig, RideHistory, SignInResult } from '../../shared/types'
 import { parseRideInfo, parseToken, pictureType } from './account'
 import type { AccountResult } from './accountObject'
 import { authorTag, parseAfter, parseChatPost, parseNameCheck, RateLimiter } from './chat'
@@ -392,6 +392,10 @@ async function handleMe(req: Request, path: string, env: Env): Promise<Response>
   if (path === '/api/me' && method === 'GET') {
     const view: AccountView | null = await account.me(secret)
     return view ? json(JSON.stringify(view)) : error(401, 'unauthorized')
+  }
+  if (path === '/api/me/rides' && method === 'GET') {
+    const history: RideHistory | null = await account.rides(secret)
+    return history ? json(JSON.stringify(history)) : error(401, 'unauthorized')
   }
   if (path === '/api/me' && method === 'DELETE') {
     return (await account.deleteAccount(secret)) ? json(JSON.stringify({ ok: true })) : error(401, 'unauthorized')

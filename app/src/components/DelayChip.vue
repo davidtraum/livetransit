@@ -6,6 +6,8 @@ const props = defineProps<{
   /** seconds, null = no realtime data */
   delay: number | null
   cancelled?: boolean
+  /** a delay from the past (ride history): no blinking live dot */
+  still?: boolean
 }>()
 
 const { t } = useI18n()
@@ -23,7 +25,7 @@ const state = computed(() => {
 
 <template>
   <span class="chip" :class="state.cls">
-    <span v-if="delay !== null && !cancelled" class="dot" />
+    <span v-if="delay !== null && !cancelled && !still" class="dot" />
     {{ state.text }}
   </span>
 </template>

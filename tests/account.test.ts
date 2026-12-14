@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ACCOUNT, levelFor, levelInfo, pointsForLevel } from '../shared/account'
-import type { AccountView, ChatMessage, CheckinReport, SignInResult } from '../shared/types'
+import type { AccountView, ChatMessage, CheckinReport, RideHistory, SignInResult } from '../shared/types'
 import { AccountStore, parseRideInfo, parseToken, pictureType, type AccountStorage, type RideInfo } from '../worker/src/account'
 import { Account } from '../worker/src/accountObject'
 import { ChatRoom } from '../worker/src/chatRoom'
@@ -167,6 +167,9 @@ const ride = (trip: string, over: Partial<RideInfo> = {}): RideInfo => ({
   headsign: 'Essen Hbf',
   from: 'Düsseldorf Hbf',
   to: 'Essen Hbf',
+  depDelay: null,
+  arrDelay: null,
+  meters: null,
   ...over,
 })
 
@@ -179,6 +182,8 @@ describe('AccountStore', () => {
       profile: { name: 'Anna', picture: GOOGLE.picture, pictureSource: 'google', hasGooglePicture: true, email: 'anna@example.com' },
       points: 0,
       rides: [],
+      rideCount: 0,
+      seconds: 0,
       createdAt: 1000,
     })
     expect(await store.authenticate(secret, 1001)).toBe(true)
@@ -213,7 +218,7 @@ describe('AccountStore', () => {
     await store.signIn(GOOGLE, null, 0)
     // on board from 1000 to 1000 + 25 minutes, a report every 5 seconds
     for (let t = 1000; t <= 1000 + 25 * 60; t += 5) await store.recordRide(ride('trip-1'), t)
-    const view = store.view(2600)
+    const view = await store.view()
     expect(view.points).toBe(25)
     expect(view.rides).toHaveLength(1)
     expect(view.rides[0]).toMatchObject({ trip: 'trip-1', line: 'S6', from: 'Düsseldorf Hbf', to: 'Essen Hbf', startedAt: 1000, seconds: 1500, points: 25, active: true })
@@ -224,10 +229,10 @@ describe('AccountStore', () => {
     await store.signIn(GOOGLE, null, 0)
     await store.recordRide(ride('trip-1'), 1000)
     await store.recordRide(ride('trip-1'), 1000 + 20 * 60)
-    expect(store.view(2300).points).toBe(20)
+    expect((await store.view()).points).toBe(20)
     // longer than that: the ride was over, a new one starts
     await store.recordRide(ride('trip-1'), 1000 + 20 * 60 + ACCOUNT.continueSeconds + 1)
-    const view = store.view(5000)
+    const view = await store.view()
     expect(view.rides.map((r) => [r.points, r.active])).toEqual([
       [0, true],
       [20, false],
@@ -240,7 +245,7 @@ describe('AccountStore', () => {
     await store.recordRide(ride('trip-1'), 1000)
     await store.recordRide(ride('trip-1'), 1001)
     await store.recordRide(ride('trip-1'), 1001.5)
-    expect(store.view(1002).rides[0].seconds).toBe(0)
+    expect((await store.view()).rides[0].seconds).toBe(0)
   })
 
   it('starts a new ride for another vehicle and keeps every minute across rides', async () => {
@@ -250,7 +255,7 @@ describe('AccountStore', () => {
     await store.recordRide(ride('trip-1'), 1090) // 1.5 minutes
     await store.recordRide(ride('trip-2', { line: 'U79', mode: 'subway' }), 1200)
     await store.recordRide(ride('trip-2', { line: 'U79', mode: 'subway' }), 1290) // 1.5 minutes
-    const view = store.view(1300)
+    const view = await store.view()
     expect(view.points).toBe(3)
     expect(view.rides.map((r) => [r.line, r.points])).toEqual([
       ['U79', 2],
@@ -265,11 +270,11 @@ describe('AccountStore', () => {
     await store.recordRide(ride('trip-1'), 1000)
     await store.recordRide(ride('trip-1'), 1600)
     await store.endRide('other-trip', 1610)
-    expect(store.view(1610).rides[0].active).toBe(true)
+    expect((await store.view()).rides[0].active).toBe(true)
     await store.endRide('trip-1', 1610)
     const restarted = new AccountStore(storage, ACCOUNT_ID)
     expect(await restarted.authenticate(secret, 1700)).toBe(true)
-    const view = restarted.view(1700)
+    const view = await restarted.view()
     expect(view.points).toBe(10)
     expect(view.rides).toEqual([expect.objectContaining({ trip: 'trip-1', endedAt: 1600, seconds: 600, points: 10, active: false })])
   })
@@ -280,7 +285,102 @@ describe('AccountStore', () => {
     await store.recordRide(ride('trip-1'), 1000)
     await store.endRide('trip-1', 1001)
     expect(await store.authenticate(secret, 1002)).toBe(true)
-    expect(store.view(1002).rides).toEqual([])
+    expect((await store.view()).rides).toEqual([])
+  })
+
+  it('keeps delays and distance of a ride, the latest realtime data wins', async () => {
+    const store = new AccountStore(memoryStorage(), ACCOUNT_ID)
+    const { secret } = await store.signIn(GOOGLE, null, 0)
+    await store.recordRide(ride('trip-1', { depDelay: 120, arrDelay: 180, meters: 0 }), 1000)
+    await store.recordRide(ride('trip-1', { arrDelay: 300, meters: 2500 }), 1300)
+    // no realtime data in this report, and the GPS slipped back a little: what was known stays
+    await store.recordRide(ride('trip-1', { meters: 1800 }), 1600)
+    await store.endRide('trip-1', 1610)
+    expect(await store.authenticate(secret, 1700)).toBe(true)
+    expect((await store.view()).rides[0]).toMatchObject({ depDelay: 120, arrDelay: 300, meters: 2500, active: false })
+  })
+
+  it('stores rides by month and keeps all of them, the view only has the latest', async () => {
+    const storage = memoryStorage()
+    const store = new AccountStore(storage, ACCOUNT_ID)
+    const start = Date.UTC(2026, 0, 1, 8) / 1000
+    const { secret } = await store.signIn(GOOGLE, null, start)
+    const day = 24 * 3600
+    // a ride every 5 days, January to May
+    for (let i = 0; i < 30; i++) {
+      const t = start + i * 5 * day
+      await store.recordRide(ride(`trip-${i}`), t)
+      await store.recordRide(ride(`trip-${i}`), t + 600)
+      await store.endRide(`trip-${i}`, t + 601)
+    }
+    expect(await store.authenticate(secret, start + 150 * day)).toBe(true)
+    const view = await store.view()
+    expect(view.rides.map((r) => r.trip)).toEqual(Array.from({ length: ACCOUNT.recentRides }, (_, i) => `trip-${29 - i}`))
+    expect(view).toMatchObject({ rideCount: 30, seconds: 30 * 600, points: 300 })
+    expect((await store.rides()).map((r) => r.trip)).toEqual(Array.from({ length: 30 }, (_, i) => `trip-${29 - i}`))
+    expect([...storage.data.keys()].filter((k) => k.startsWith('rides:')).sort()).toEqual([
+      'rides:2026-01',
+      'rides:2026-02',
+      'rides:2026-03',
+      'rides:2026-04',
+      'rides:2026-05',
+    ])
+
+    const restarted = new AccountStore(storage, ACCOUNT_ID)
+    expect(await restarted.authenticate(secret, start + 150 * day)).toBe(true)
+    expect(await restarted.rides()).toHaveLength(30)
+  })
+
+  it('lets rides older than five years go, the points stay', async () => {
+    const storage = memoryStorage()
+    const store = new AccountStore(storage, ACCOUNT_ID)
+    const old = Date.UTC(2020, 0, 15) / 1000
+    const recent = Date.UTC(2025, 0, 15) / 1000
+    await store.signIn(GOOGLE, null, old)
+    for (const [trip, t] of [['trip-old', old], ['trip-new', recent]] as const) {
+      await store.recordRide(ride(trip), t)
+      await store.recordRide(ride(trip), t + 600)
+      await store.endRide(trip, t + 601)
+    }
+    expect((await store.rides()).map((r) => r.trip)).toEqual(['trip-new'])
+    expect(storage.data.has('rides:2020-01')).toBe(false)
+    expect(await store.view()).toMatchObject({ points: 20, rideCount: 1, seconds: 1200 })
+  })
+
+  it('moves the rides of an older account into months', async () => {
+    const storage = memoryStorage()
+    const now = Date.UTC(2026, 11, 1) / 1000
+    const { secret } = await new AccountStore(storage, ACCOUNT_ID).signIn(GOOGLE, null, now)
+    // as older versions kept them: the newest 200 in the account itself, without delays and distance
+    const legacy = (id: string, startedAt: number) => ({
+      id,
+      trip: id,
+      line: 'S6',
+      mode: 'suburban',
+      color: null,
+      headsign: null,
+      from: 'Düsseldorf Hbf',
+      to: 'Essen Hbf',
+      startedAt,
+      endedAt: startedAt + 600,
+      seconds: 600,
+      points: 10,
+      active: false,
+    })
+    const stored = storage.data.get('account') as Record<string, unknown>
+    delete stored.rideMonths
+    storage.data.set('account', { ...stored, closedSeconds: 1200, rides: [legacy('r2', Date.UTC(2026, 10, 3) / 1000), legacy('r1', Date.UTC(2026, 9, 30) / 1000)] })
+
+    const store = new AccountStore(storage, ACCOUNT_ID)
+    expect(await store.authenticate(secret, now + 60)).toBe(true)
+    expect(await store.rides()).toEqual([
+      { ...legacy('r2', Date.UTC(2026, 10, 3) / 1000), depDelay: null, arrDelay: null, meters: null },
+      { ...legacy('r1', Date.UTC(2026, 9, 30) / 1000), depDelay: null, arrDelay: null, meters: null },
+    ])
+    expect(await store.view()).toMatchObject({ points: 20, rideCount: 2, seconds: 1200 })
+    expect(storage.data.get('account')).not.toHaveProperty('rides')
+    expect(storage.data.get('rides:2026-10')).toHaveLength(1)
+    expect(storage.data.get('rides:2026-11')).toHaveLength(1)
   })
 
   it('writes little while riding', async () => {
@@ -300,17 +400,17 @@ describe('AccountStore', () => {
     await store.signIn(GOOGLE, null, 0)
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8])
     await store.setPicture(jpeg, 'image/jpeg')
-    expect(store.view(1).profile).toMatchObject({ picture: `/api/picture/${ACCOUNT_ID}?v=1`, pictureSource: 'upload' })
+    expect((await store.view()).profile).toMatchObject({ picture: `/api/picture/${ACCOUNT_ID}?v=1`, pictureSource: 'upload' })
     expect(await store.picture()).toEqual({ bytes: jpeg, type: 'image/jpeg', version: 1 })
     await store.setPicture(jpeg, 'image/jpeg')
     expect(store.identity().picture).toBe(`/api/picture/${ACCOUNT_ID}?v=2`)
 
     expect(await store.usePicture('none')).toBe(true)
-    expect(store.view(1).profile.picture).toBeNull()
+    expect((await store.view()).profile.picture).toBeNull()
     expect(await store.picture()).toBeNull()
     expect(storage.data.has('picture')).toBe(false)
     expect(await store.usePicture('google')).toBe(true)
-    expect(store.view(1).profile.picture).toBe(GOOGLE.picture)
+    expect((await store.view()).profile.picture).toBe(GOOGLE.picture)
   })
 
   it('cannot use a Google picture the Google account does not have', async () => {
@@ -351,7 +451,21 @@ describe('account request parsing', () => {
 
   it('takes the ride, not the position, from a check-in report', () => {
     const report = { trip: 't', device: 'device-0001', line: 'S6', mode: 'suburban', color: 'ff0000', lat: 50, lon: 8, acc: 5, headsign: ' Essen  Hbf ', from: 'Düsseldorf Hbf', to: 'x'.repeat(200) }
-    expect(parseRideInfo(report)).toEqual({ trip: 't', line: 'S6', mode: 'suburban', color: 'ff0000', headsign: 'Essen Hbf', from: 'Düsseldorf Hbf', to: null })
+    expect(parseRideInfo(report)).toEqual({
+      trip: 't',
+      line: 'S6',
+      mode: 'suburban',
+      color: 'ff0000',
+      headsign: 'Essen Hbf',
+      from: 'Düsseldorf Hbf',
+      to: null,
+      depDelay: null,
+      arrDelay: null,
+      meters: null,
+    })
+    expect(parseRideInfo({ ...report, depDelay: -30, arrDelay: 245.4, meters: 12345.6 })).toMatchObject({ depDelay: -30, arrDelay: 245, meters: 12346 })
+    // nonsense is dropped, the report still counts
+    expect(parseRideInfo({ ...report, depDelay: 'late', arrDelay: 3 * 24 * 3600, meters: -5 })).toMatchObject({ depDelay: null, arrDelay: null, meters: null })
     expect(parseRideInfo({ ...report, mode: 'rocket' })).toBeNull()
     expect(parseRideInfo(null)).toBeNull()
   })
@@ -573,6 +687,26 @@ describe('account API', () => {
     ])
     // the account keeps no position
     expect(JSON.stringify(me)).not.toContain('51.2')
+  })
+
+  it('lists every ride with its delays and distance', async () => {
+    const { token } = await signIn({ sub: 'user-history' })
+    const report = { trip: 'trip-history', device: 'device-history', line: 'ICE 23', mode: 'longdistance', color: null, lat: 50.1, lon: 8.6, acc: 8, age: 0, headsign: 'Köln Hbf', from: 'Frankfurt Hbf', to: 'Köln Hbf', depDelay: 60, arrDelay: 420 }
+    for (let minute = 0; minute <= 5; minute++) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 13, 9, minute)))
+      expect((await post('/api/checkin', { ...report, meters: minute * 2000 }, token)).status).toBe(200)
+      await settle()
+    }
+    await post('/api/checkin/end', { trip: 'trip-history', device: 'device-history' }, token)
+    await settle()
+
+    const res = await call('/api/me/rides', {}, token)
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as RideHistory).rides).toEqual([
+      expect.objectContaining({ trip: 'trip-history', from: 'Frankfurt Hbf', depDelay: 60, arrDelay: 420, meters: 10000, seconds: 300, active: false }),
+    ])
+    expect(await (await call('/api/me', {}, token)).json()).toMatchObject({ rideCount: 1, seconds: 300 })
+    expect((await call('/api/me/rides')).status).toBe(401)
   })
 
   it('shows name, picture and level in the chat for signed-in senders', async () => {

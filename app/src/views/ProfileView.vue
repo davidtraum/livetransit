@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import ActionSheet from '@/components/ActionSheet.vue'
 import Avatar from '@/components/Avatar.vue'
 import Icon from '@/components/Icon.vue'
-import LineBadge from '@/components/LineBadge.vue'
+import RideRow from '@/components/RideRow.vue'
 import {
   account,
   accountLevel,
@@ -24,9 +24,9 @@ import {
   type ChangeResult,
 } from '@/composables/useAccount'
 import { chatName } from '@/composables/useChat'
-import { currentLocale, languageChoice, setLanguage, type LanguageChoice } from '@/i18n'
+import { currentLocale, formatNumber, languageChoice, setLanguage, type LanguageChoice } from '@/i18n'
 import { LOCALES } from '@/i18n/detect'
-import { formatDay, formatDuration, formatTime } from '@/lib/clock'
+import { formatDay, formatDuration } from '@/lib/clock'
 import { isCancelled, isNativeApp, nativeGoogleSignIn, renderGoogleButton } from '@/lib/google'
 
 /** Third tab: sign-in with Google, profile (name, picture), level, rides, language and the account itself. */
@@ -172,10 +172,14 @@ const progress = computed(() => {
   return `${Math.round((100 * l.current) / Math.max(1, l.span))}%`
 })
 
-/** Counted like the points: only whole minutes. */
-const wholeMinutes = (seconds: number) => Math.floor(seconds / 60) * 60
+/** "42 Fahrten · 18 h an Bord" */
+const statsSummary = computed(() => {
+  const a = account.value
+  if (!a) return ''
+  return t('stats.summary', { rides: t('stats.rides', { n: formatNumber(a.rideCount) }, a.rideCount), time: formatDuration(a.seconds) })
+})
 
-/** Rides grouped by the day they started, newest first. */
+/** The latest rides, grouped by the day they started, newest first. */
 const rideDays = computed(() => {
   const days: { day: string; rides: RideRecord[] }[] = []
   for (const ride of account.value?.rides ?? []) {
@@ -317,28 +321,31 @@ async function confirmDelete() {
           <p class="rule">{{ t('profile.pointsRule') }}</p>
         </div>
 
-        <!-- rides -->
+        <!-- rides: statistics and the latest ones -->
         <h2 class="section">{{ t('profile.rides') }}</h2>
         <p v-if="!rideDays.length" class="card empty">{{ t('profile.noRides') }}</p>
-        <template v-for="d in rideDays" :key="d.day">
-          <h3 class="day">{{ d.day }}</h3>
-          <ul class="card list rides">
-            <li v-for="r in d.rides" :key="r.id" class="ride">
-              <LineBadge :mode="r.mode" :line="r.line" size="sm" />
-              <div class="ride-text">
-                <span class="ride-title">
-                  <template v-if="r.from && r.to">{{ r.from }} → {{ r.to }}</template>
-                  <template v-else-if="r.headsign">→ {{ r.headsign }}</template>
-                  <template v-else>{{ r.line }}</template>
-                </span>
-                <span class="ride-meta">
-                  {{ formatTime(r.startedAt) }}–{{ formatTime(r.endedAt) }} · {{ formatDuration(wholeMinutes(r.seconds)) }}
-                  <span v-if="r.active" class="live">{{ t('profile.rideActive') }}</span>
-                </span>
-              </div>
-              <span class="ride-points">{{ t('profile.ridePoints', r.points) }}</span>
-            </li>
-          </ul>
+        <template v-else>
+          <RouterLink class="card stats-link" to="/profil/statistik" :aria-label="t('stats.open')">
+            <span class="stats-icon"><Icon name="chart" /></span>
+            <span class="stats-text">
+              <b>{{ t('stats.title') }}</b>
+              <span>{{ statsSummary }}</span>
+            </span>
+            <Icon name="chevron" class="stats-chevron" />
+          </RouterLink>
+          <template v-for="d in rideDays" :key="d.day">
+            <h3 class="day">{{ d.day }}</h3>
+            <ul class="card list rides">
+              <RideRow v-for="r in d.rides" :key="r.id" :ride="r" />
+            </ul>
+          </template>
+          <RouterLink
+            v-if="account.rideCount > account.rides.length"
+            class="btn all-rides"
+            :to="{ path: '/profil/statistik', query: { show: 'rides' } }"
+          >
+            {{ t('profile.allRides', { n: formatNumber(account.rideCount) }) }}
+          </RouterLink>
         </template>
       </template>
 
@@ -843,65 +850,65 @@ h1 {
   color: var(--ink-soft);
 }
 
-.ride {
+.stats-link {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
 }
 
-.ride + .ride {
-  border-top: 2px solid var(--line);
+.stats-link:hover,
+.stats-link:focus-visible {
+  background: var(--surface-soft);
+  outline: none;
 }
 
-.ride-text {
+.stats-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+.stats-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.stats-text {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
 }
 
-.ride-title {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow-wrap: anywhere;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.3;
+.stats-text b {
+  font-size: 17px;
+  font-weight: 900;
 }
 
-.ride-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.stats-text span {
   font-size: 13px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
 }
 
-.live {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--green-soft);
-  color: var(--green-dark);
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
+.stats-chevron {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--ink-mute);
 }
 
-.ride-points {
-  flex-shrink: 0;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--yellow) 22%, transparent);
-  color: var(--yellow-dark);
-  font-size: 13px;
-  font-weight: 900;
-  white-space: nowrap;
+.all-rides {
+  width: 100%;
+  margin-top: 12px;
+  text-decoration: none;
 }
 
 .option {

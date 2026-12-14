@@ -9,6 +9,7 @@ import type {
   GpsFeed,
   JourneyPlan,
   PlaceMatch,
+  RideHistory,
   SignInResult,
   StopBoard,
   StopEventKind,
@@ -161,6 +162,11 @@ export interface RideFields {
   from: string | null
   /** alighting stop */
   to: string | null
+  /** seconds late leaving the boarding stop / at the alighting stop (realtime data), null = unknown */
+  depDelay: number | null
+  arrDelay: number | null
+  /** meters along the route since the position was first shared */
+  meters: number | null
 }
 
 export function sendCheckin(report: CheckinReport & Partial<RideFields>): Promise<void> {
@@ -219,6 +225,11 @@ export function endSession(): Promise<{ ok: true }> {
 
 export function fetchAccount(): Promise<AccountView> {
   return getJson('/api/me', undefined, true)
+}
+
+/** Every ride the account keeps, newest first (the account view only has the latest). */
+export function fetchRides(signal?: AbortSignal): Promise<RideHistory> {
+  return getJson('/api/me/rides', signal, true)
 }
 
 /** Rejects with ApiError 422 when Jev finds the name offensive. */

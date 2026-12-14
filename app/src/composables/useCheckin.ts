@@ -1,9 +1,9 @@
-import { CHECKIN, checkinDeadline, fixStillHolds, judgeFix, type CheckinEndReason } from '@shared/checkin'
+import { CHECKIN, checkinDeadline, fixStillHolds, judgeFix, metersAlong, rideDelays, type CheckinEndReason } from '@shared/checkin'
 import { prepareSegment, type PreparedSegment } from '@shared/geo'
 import type { ModeGroup, TripDetails } from '@shared/types'
 import { ref, shallowRef } from 'vue'
 import { t } from '@/i18n'
-import { fetchTrip, sendCheckin, sendCheckout } from '@/lib/api'
+import { fetchTrip, sendCheckin, sendCheckout, type RideFields } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { deviceId } from '@/lib/device'
 import { LocationDenied, watchLocation, type Fix, type LocationWatch } from '@/lib/location'
@@ -32,6 +32,10 @@ export interface ActiveCheckin {
   alightName: string
   /** stop the vehicle was at (or had last left) at check-in, for the ride history */
   boardName?: string | null
+  /** its index in the trip's stops: the departure delay of the ride is taken there */
+  boardIndex?: number | null
+  /** meters along the route where the position was first shared: the ride's distance counts from there */
+  routeStart?: number | null
   startedAt: number
   /** ends on its own at this time (server clock) */
   deadline: number
@@ -74,6 +78,8 @@ let lastFix: Fix | null = null
 let measuredAt = 0
 let lastSentAt = 0
 let lastLag = 0
+/** meters along the route of the last shared fix */
+let lastAlong: number | null = null
 /** the location permission was refused: no new attempts during this check-in */
 let locationDenied = false
 /** when the location watch was last started (server clock) */
@@ -106,6 +112,8 @@ export async function startCheckin(details: TripDetails, alightIndex: number, bo
     alightIndex,
     alightName: alight.name,
     boardName: boardIndex === null ? null : (details.stops[boardIndex]?.name ?? null),
+    boardIndex,
+    routeStart: null,
     startedAt: now,
     deadline: checkinDeadline(details, alightIndex, now),
   }
@@ -154,6 +162,7 @@ async function run() {
   offRouteSince = null
   lastFix = null
   lastSentAt = 0
+  lastAlong = null
   locationDenied = false
   noGpsHinted = false
   refreshTimer = setInterval(() => void refreshTrip(), TRIP_REFRESH_MS)
@@ -244,7 +253,7 @@ function onLocationError(e: Error) {
 }
 
 function evaluate(fix: Fix) {
-  const c = checkin.value
+  let c = checkin.value
   if (!c) return
   if (!trip) {
     checkinState.value = 'no-route'
@@ -265,6 +274,12 @@ function evaluate(fix: Fix) {
   }
   checkinState.value = 'sharing'
   lastLag = v.match.lag
+  lastAlong = metersAlong(segs, v.match)
+  if (c.routeStart == null) {
+    c = { ...c, routeStart: lastAlong }
+    checkin.value = c
+    save(c)
+  }
   setOwnFix({ trip: c.tripId, line: c.line, mode: c.mode, color: c.color }, { lat: fix.lat, lon: fix.lon, acc: fix.accuracy, time: t })
   if (serverNow() - lastSentAt >= CHECKIN.reportEverySeconds) void report(c, fix)
 }
@@ -285,11 +300,18 @@ async function report(c: ActiveCheckin, fix: Fix) {
       acc: fix.accuracy,
       age: Math.round(age * 10) / 10,
       // the ride history of a signed-in account; anonymous reports carry only what the map needs
-      ...(signedIn.value ? { headsign: c.headsign, from: c.boardName ?? null, to: c.alightName } : {}),
+      ...(signedIn.value ? rideFields(c) : {}),
     })
   } catch {
     // offline for a moment (tunnel): the next fix tries again
   }
+}
+
+/** What a signed-in report tells the account about the ride (never the position). */
+function rideFields(c: ActiveCheckin): RideFields {
+  const delays = trip ? rideDelays(trip, c.boardIndex ?? null, c.alightIndex) : { depDelay: null, arrDelay: null }
+  const meters = c.routeStart != null && lastAlong !== null ? Math.max(0, Math.round(lastAlong - c.routeStart)) : null
+  return { headsign: c.headsign, from: c.boardName ?? null, to: c.alightName, ...delays, meters }
 }
 
 function tick() {

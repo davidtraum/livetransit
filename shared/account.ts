@@ -12,8 +12,17 @@ export const ACCOUNT = {
   continueSeconds: 30 * 60,
   /** reports closer together than this add nothing */
   minReportGapSeconds: 2,
-  /** rides an account keeps; older ones fall off the history (the points stay) */
-  keepRides: 200,
+  /** rides are kept for this many months; older ones fall off the history (the points stay) */
+  keepMonths: 60,
+  /** at most this many rides per month are kept (the oldest of the month go) */
+  maxRidesPerMonth: 1000,
+  /** rides that come with the account view (the profile); the rest via GET /api/me/rides */
+  recentRides: 10,
+  /** delays (seconds) a report can carry: early by up to an hour, late by up to a day */
+  minDelaySeconds: -3600,
+  maxDelaySeconds: 24 * 3600,
+  /** longest distance (meters) a ride can count */
+  maxRideMeters: 3_000_000,
   /** sessions (signed-in devices) per account; the oldest one goes */
   maxSessions: 10,
   /** a session nobody used for this long is gone */

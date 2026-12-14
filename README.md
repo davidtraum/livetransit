@@ -19,8 +19,11 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
 - **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
-  im Fahrzeug), Historie der eingecheckten Fahrten, Sprache wählen, Account löschen. Angemeldet zeigt der Chat an Bord
-  Bild, Name und Level
+  im Fahrzeug), die letzten eingecheckten Fahrten, Statistik, Sprache wählen, Account löschen. Angemeldet zeigt der Chat
+  an Bord Bild, Name und Level
+- **Statistik (im Profil):** Fahrten, Zeit an Bord, Strecke, Ø Verspätung bei Ankunft, Pünktlichkeit und Punkte für die
+  letzten 12 Monate oder ein Kalenderjahr; Diagramme pro Monat (Fahrten, Zeit, Strecke, Verspätung) und pro Wochentag,
+  Verkehrsmittel, häufigste Linien und Strecken, Rekorde und die Liste aller Fahrten
 - **Einführung beim ersten Start:** animiertes Tutorial mit Mini-Demos zum Ausprobieren – Karte (Fahrzeug antippen) und
   Check-in, nachgebaut wie in der App („Jetzt einchecken“ → Fahrzeug in der Nähe → „Einchecken“ → Ausstieg wählen →
   GPS-Plakette, Auschecken, Check-in-Karte mit Chat). Wischen, Fortschrittsbalken oder Buttons; Überspringen zählt als
@@ -67,7 +70,8 @@ berechnete Position.
 | `GET /api/auth/config` | Google-Client-IDs für die Anmeldung (`null` = nicht eingerichtet) | 5 min |
 | `POST /api/auth/google` | Google-ID-Token (`credential`) gegen eine eigene Session tauschen → `token` + Account | – |
 | `POST /api/auth/logout` | Session dieses Geräts beenden | – |
-| `GET /api/me` / `DELETE /api/me` | Eigener Account (Profil, Punkte, Fahrten) / Account mit allem löschen | – |
+| `GET /api/me` / `DELETE /api/me` | Eigener Account (Profil, Punkte, die letzten 10 Fahrten, Summen) / Account mit allem löschen | – |
+| `GET /api/me/rides` | Alle Fahrten, die der Account hält (für die Statistik) | – |
 | `POST /api/me/name` | Namen ändern; 422, wenn Jev ihn anstößig findet | – |
 | `PUT /api/me/picture` / `POST /api/me/picture` | Eigenes Bild hochladen (JPEG/PNG/WebP, max. 100 KB) / `{"source":"google"\|"none"}` | – |
 | `GET /api/picture/{id}?v=…` | Hochgeladenes Profilbild, wie es der Chat zeigt | 1 Jahr (Version in der URL) |
@@ -134,12 +138,19 @@ Der dritte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
 - **Level:** 1 Punkt pro Minute im Fahrzeug. Level 2 braucht 30 Punkte, jedes weitere Level 30 mehr als das davor
   (Level 3: 90, Level 4: 180, Level 5: 300 …, `shared/account.ts`).
 - **Wie gezählt wird:** Angemeldet schickt die App mit jeder Check-in-Position ihr Token mit (dazu Linie, Ziel, Ein-
-  und Ausstieg; der Account bekommt nie die Position). Gezählt wird die Zeit zwischen zwei angenommenen Meldungen vom
+  und Ausstieg, die Verspätung an Ein- und Ausstieg laut Echtzeitdaten und die Meter entlang der Strecke seit der ersten
+  geteilten Position; der Account bekommt nie die Position). Gezählt wird die Zeit zwischen zwei angenommenen Meldungen vom
   selben Fahrzeug, also nur, solange die App GPS teilt (Status „Du teilst deine Position“). Lag die App im
   Hintergrund und meldet sich innerhalb von 30 Minuten wieder vom selben Fahrzeug, zählt die Lücke mit. Auschecken
   beendet die Fahrt, sonst endet sie 30 Minuten nach der letzten Meldung.
-- **Historie:** Die letzten 200 Fahrten mit Linie, Ein- und Ausstieg, Zeit und Punkten (die Punkte bleiben auch, wenn
-  alte Fahrten herausfallen).
+- **Historie:** Alle Fahrten der letzten fünf Jahre (höchstens 1000 pro Monat) mit Linie, Ein- und Ausstieg, Zeit,
+  Punkten, Verspätung und Strecke, gespeichert je Monat (`rides:2026-12`, UTC), damit eine beendete Fahrt nur ihren
+  Monat neu schreibt. Die Punkte bleiben auch, wenn alte Fahrten herausfallen. Fahrten aus der Zeit vor den Monaten (die
+  letzten 200 im Account selbst) zieht der Account beim ersten Laden um. `GET /api/me` liefert nur die letzten 10,
+  die Statistik holt alle über `GET /api/me/rides` und rechnet in der App (`app/src/lib/rideStats.ts`).
+- **Verspätung:** Die der letzten Meldung mit Echtzeitdaten; ohne Echtzeitdaten unbekannt (nicht „pünktlich“). Für
+  Durchschnitt und Pünktlichkeit zählt die Ankunft am Ausstieg, zu früh als 0 min; pünktlich heißt weniger als
+  6 Minuten zu spät. Fahrten von vor dieser Version haben weder Verspätung noch Strecke.
 - **Account löschen:** löscht Profil, Bild, Sessions und Fahrten sofort; schon gesendete Chat-Nachrichten behalten Name
   und Level, bis der Chat nach einem Tag ohne Nachricht verschwindet.
 - **Grenzen:** Hochgeladene Bilder prüft niemand (Jev prüft nur Text). Ob jemand wirklich an Bord ist, kann der

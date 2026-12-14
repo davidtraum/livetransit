@@ -60,7 +60,8 @@ onMounted(async () => {
   await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
   await CapApp.addListener('backButton', () => {
     if (handleBack()) return
-    if (route.name !== 'home') void router.push({ name: 'home' })
+    if (route.name === 'stats') void router.push({ name: 'profile' })
+    else if (route.name !== 'home') void router.push({ name: 'home' })
     else void CapApp.exitApp()
   })
   await CapApp.addListener('resume', resync)
