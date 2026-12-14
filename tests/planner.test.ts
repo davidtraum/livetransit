@@ -23,7 +23,7 @@ vi.mock('../app/src/composables/useGeolocation', () => ({
 
 const planner = await import('../app/src/composables/usePlanner')
 const { addVia, canAddVia, fromPlace, page, planError, recentSearches, removeVia, repeatSearch, resultPlaces } = planner
-const { search, setViaStay, swapPlaces, toPlace, viaStops } = planner
+const { search, searchedAt, searching, setViaStay, swapPlaces, toPlace, viaStops } = planner
 
 const stop = (id: string) => ({ id, name: `Halt ${id}`, type: 'STOP' as const, lat: 50, lon: 8, area: null })
 
@@ -103,5 +103,55 @@ describe('via stops in the connection search', () => {
     expect(viaStops.value).toEqual([{ place: stop('v'), stay: 20 }])
     await vi.waitFor(() => expect(queries).toHaveLength(3))
     expect(queries[2].via).toEqual([{ id: 'v', stay: 20 }])
+  })
+})
+
+describe('emptying start or destination', () => {
+  beforeEach(() => {
+    queries.length = 0
+    fromPlace.value = stop('a')
+    toPlace.value = stop('b')
+    viaStops.value = []
+    planError.value = null
+  })
+
+  it.each([
+    ['start', () => (fromPlace.value = null)],
+    ['destination', () => (toPlace.value = null)],
+  ])('drops the results when the %s is cleared', async (_, clear) => {
+    await search()
+    expect(searchedAt.value).not.toBeNull()
+    expect(resultPlaces.value).not.toBeNull()
+
+    clear()
+    expect(searchedAt.value).toBeNull()
+    expect(resultPlaces.value).toBeNull()
+
+    // nothing left to page through
+    await page('later')
+    expect(queries).toHaveLength(1)
+  })
+
+  it('drops a search that is still running', async () => {
+    const running = search()
+    toPlace.value = null
+    expect(searching.value).toBe(false)
+    await running
+    expect(searchedAt.value).toBeNull()
+    expect(resultPlaces.value).toBeNull()
+  })
+
+  it('drops an error of the search', async () => {
+    toPlace.value = stop('a')
+    await search()
+    expect(planError.value).toBeTruthy()
+    fromPlace.value = null
+    expect(planError.value).toBeNull()
+  })
+
+  it('keeps the results while both are set', async () => {
+    await search()
+    fromPlace.value = stop('c')
+    expect(resultPlaces.value).not.toBeNull()
   })
 })

@@ -273,6 +273,30 @@ export async function search() {
   }
 }
 
+/** Forgets the shown results (and a search or paging still running), so the recent searches show again. */
+function clearResults() {
+  controller?.abort()
+  controller = null
+  lastQuery = null
+  searching.value = false
+  paging.value = null
+  planError.value = null
+  journeys.value = []
+  cursors.value = { earlier: null, later: null }
+  resultPlaces.value = null
+  searchedAt.value = null
+  searchedSignature.value = null
+}
+
+// without a start or a destination the results no longer belong to the form
+watch(
+  [fromPlace, toPlace],
+  ([from, to]) => {
+    if (!from || !to) clearResults()
+  },
+  { flush: 'sync' },
+)
+
 export async function page(dir: 'earlier' | 'later') {
   const cursor = cursors.value[dir]
   if (!cursor || !lastQuery || paging.value || searching.value) return
