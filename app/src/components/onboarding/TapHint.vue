@@ -34,8 +34,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 3px solid var(--blue);
-  background: color-mix(in srgb, var(--blue) 25%, transparent);
+  border: 2px solid var(--blue);
+  background: color-mix(in srgb, var(--blue) 18%, transparent);
   opacity: 0;
   animation: ring 1.8s ease-out infinite;
 }

@@ -116,7 +116,7 @@ onBeforeUnmount(() => clearInterval(nowTimer))
       <header>
         <span
           class="stop-icon"
-          :style="{ background: MODE_STYLE[topMode].color, borderBottomColor: MODE_STYLE[topMode].dark }"
+          :style="{ background: MODE_STYLE[topMode].color }"
           aria-hidden="true"
         >
           <Icon name="stop" />
@@ -249,8 +249,7 @@ header {
   width: 50px;
   height: 50px;
   flex-shrink: 0;
-  border-radius: 15px;
-  border-bottom: 4px solid;
+  border-radius: 12px;
   color: #fff;
 }
 
@@ -272,7 +271,7 @@ header {
   overflow: hidden;
   margin: 0;
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -283,7 +282,7 @@ header {
   margin-top: 3px;
   min-width: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -336,7 +335,7 @@ header {
   background: var(--surface-soft);
   color: var(--ink-soft);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 /* ---- departures / arrivals switch ---- */
@@ -347,30 +346,28 @@ header {
   padding: 4px;
   border-radius: var(--radius);
   background: var(--surface-soft);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
 }
 
 .tab {
   flex: 1;
   min-height: 36px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 9px;
   background: transparent;
   color: var(--ink-soft);
   font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 .tab.active {
   background: var(--surface);
-  color: var(--blue-dark);
-  box-shadow: 0 2px 0 var(--line);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(16, 24, 32, 0.12);
 }
 
 .tab:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
 }
 
 /* ---- the board ---- */
@@ -424,7 +421,7 @@ header {
   width: 44px;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
   line-height: 1.2;
 }
@@ -474,12 +471,12 @@ header {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .track {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -490,7 +487,7 @@ header {
 .in {
   flex-shrink: 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -511,7 +508,7 @@ header {
 
 .note {
   margin: 18px 4px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 

@@ -7,7 +7,7 @@ defineProps<{ text: string | null; success?: boolean }>()
 
 <template>
   <div class="slot" aria-live="polite">
-    <!-- the bubble bobs forever: only its transition says when it is gone -->
+    <!-- the dot blinks forever: only the bubble's transition says when it is gone -->
     <Transition name="bubble" mode="out-in" type="transition">
       <div v-if="text" :key="text" class="bubble" :class="{ success }">
         <Icon v-if="success" name="check" class="check" />
@@ -37,21 +37,16 @@ defineProps<{ text: string | null; success?: boolean }>()
   max-width: 100%;
   padding: 7px 14px 7px 12px;
   border-radius: 999px;
-  border-bottom: 3px solid var(--blue-dark);
-  background: var(--blue);
+  background: var(--ink);
   color: #fff;
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 500;
   line-height: 1.2;
-  box-shadow: 0 6px 16px rgba(28, 176, 246, 0.35);
-  animation: bob 2.4s ease-in-out infinite;
+  box-shadow: var(--shadow-float);
 }
 
 .bubble.success {
-  border-bottom-color: var(--green-dark);
   background: var(--green);
-  box-shadow: 0 6px 16px rgba(88, 204, 2, 0.35);
-  animation: none;
 }
 
 .dot {
@@ -64,15 +59,15 @@ defineProps<{ text: string | null; success?: boolean }>()
 }
 
 .check {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
-  stroke-width: 3.4;
+  stroke-width: 2.8;
 }
 
 .bubble-enter-active {
   transition:
-    transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 200ms ease;
 }
 
@@ -83,23 +78,12 @@ defineProps<{ text: string | null; success?: boolean }>()
 }
 
 .bubble-enter-from {
-  transform: translateY(-8px) scale(0.7);
+  transform: translateY(-6px);
   opacity: 0;
 }
 
 .bubble-leave-to {
-  transform: scale(0.9);
   opacity: 0;
-}
-
-@keyframes bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
 }
 
 @keyframes blink {

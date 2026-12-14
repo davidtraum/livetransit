@@ -430,7 +430,7 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
 h1 {
   margin: 6px 4px 12px;
   font-size: 26px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -441,8 +441,7 @@ h1 {
   margin-bottom: 12px;
   padding: 4px;
   border-radius: var(--radius);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -460,9 +459,7 @@ h1 {
   background: transparent;
   color: var(--ink-soft);
   font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -484,8 +481,8 @@ h1 {
 }
 
 .tab.active {
-  background: var(--blue-soft);
-  color: var(--blue-dark);
+  background: var(--surface-soft);
+  color: var(--ink);
 }
 
 /* a filled bookmark, like on a saved connection */
@@ -494,7 +491,7 @@ h1 {
 }
 
 .tab:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: 1px;
 }
 
@@ -513,7 +510,7 @@ h1 {
 }
 
 .tab.active .tab-count {
-  background: var(--blue);
+  background: var(--ink);
   color: #fff;
 }
 
@@ -526,8 +523,7 @@ h1 {
   gap: 12px;
   padding: 4px 14px 14px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -563,7 +559,7 @@ h1 {
 }
 
 .station-row + .station-row .row-main {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .marker {
@@ -626,7 +622,7 @@ h1 {
   background: var(--surface-soft);
   color: var(--ink-soft);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -685,7 +681,7 @@ h1 {
   border-radius: 10px;
   background: none;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--blue-dark);
 }
 
@@ -694,7 +690,7 @@ h1 {
 }
 
 .add-via:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: 0;
   background: var(--blue-soft);
 }
@@ -726,7 +722,7 @@ h1 {
   padding: 3px;
   border-radius: 14px;
   background: var(--surface-soft);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
 }
 
 .segmented button {
@@ -736,14 +732,14 @@ h1 {
   border-radius: 10px;
   background: none;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
 .segmented button.on {
   background: var(--surface);
-  color: var(--blue-dark);
-  box-shadow: 0 1px 0 2px var(--line);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(16, 24, 32, 0.12);
 }
 
 .time-field {
@@ -755,7 +751,7 @@ h1 {
   min-height: 46px;
   padding: 0 10px;
   border-radius: 14px;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -777,18 +773,17 @@ h1 {
   outline: 0;
   background: transparent;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .now {
   min-height: 46px;
   padding: 0 14px;
   border-radius: 14px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -827,7 +822,7 @@ h1 {
   margin: 6px 4px 0;
   min-width: 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -841,7 +836,7 @@ h1 {
 .saved-day {
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-mute);
 }
 
@@ -896,13 +891,13 @@ h1 {
 
 .route-main {
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
 .route-via {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-mute);
 }
 
@@ -916,7 +911,7 @@ h1 {
   border-radius: 8px;
   background: none;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--blue-dark);
 }
 
@@ -932,7 +927,7 @@ h1 {
 .day {
   margin: 10px 4px 0;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
@@ -957,7 +952,7 @@ h1 {
   padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--red-soft);
-  font-weight: 700;
+  font-weight: 500;
   color: var(--red-dark);
 }
 
@@ -967,7 +962,7 @@ h1 {
 
 .empty {
   margin: 8px 4px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -977,7 +972,7 @@ h1 {
   gap: 14px;
   padding: 8px 6px;
   color: var(--ink-soft);
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
 }
 
@@ -1010,8 +1005,7 @@ h1 {
   padding: 0;
   list-style: none;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   overflow: hidden;
 }
@@ -1022,7 +1016,7 @@ h1 {
 }
 
 .recent li + li {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .recent-main {
@@ -1070,7 +1064,7 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .recent-via {
@@ -1078,7 +1072,7 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-mute);
 }
 

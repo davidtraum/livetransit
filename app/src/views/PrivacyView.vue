@@ -69,7 +69,7 @@ function back() {
   background: none;
   color: var(--ink-soft);
   font: inherit;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -82,20 +82,20 @@ function back() {
 h1 {
   margin: 6px 4px 4px;
   font-size: 26px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .updated {
   margin: 0 4px 12px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-mute);
 }
 
 .lead {
   margin: 0 4px 14px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.5;
 }
 
@@ -103,8 +103,7 @@ h1 {
   margin: 0;
   padding: 14px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -115,19 +114,19 @@ h1 {
 h2 {
   margin: 0 0 6px;
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .card p {
   margin: 0;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1.5;
   color: var(--ink-soft);
 }
 
 a {
   color: inherit;
-  font-weight: 800;
+  font-weight: 600;
 }
 </style>

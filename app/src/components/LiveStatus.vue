@@ -59,12 +59,11 @@ function zoomToMore() {
   gap: 8px;
   padding: 7px 14px;
   border-radius: 999px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -78,21 +77,17 @@ function zoomToMore() {
   pointer-events: auto;
   padding: 7px 14px;
   border-radius: 999px;
-  border: 2px solid var(--blue-dark);
-  border-bottom-width: 4px;
+  border: 1px solid var(--blue);
   background: var(--blue);
   color: #fff;
   box-shadow: var(--shadow-float);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
-  transition:
-    transform 80ms ease,
-    border-bottom-width 80ms ease;
+  transition: filter 120ms ease;
 }
 
 .more:active {
-  transform: translateY(2px);
-  border-bottom-width: 2px;
+  filter: brightness(0.95);
 }
 </style>

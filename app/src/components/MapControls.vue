@@ -85,7 +85,7 @@ function toggleMode(m: ModeGroup) {
         type="button"
         class="mode"
         :class="{ off: hiddenModes.has(m) }"
-        :style="{ '--c': MODE_STYLE[m].color, '--d': MODE_STYLE[m].dark }"
+        :style="{ '--c': MODE_STYLE[m].color }"
         @click="toggleMode(m)"
       >
         <span class="swatch" />
@@ -120,7 +120,7 @@ function toggleMode(m: ModeGroup) {
   background: var(--red);
   color: #fff;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 18px;
   text-align: center;
   pointer-events: none;
@@ -140,7 +140,7 @@ function toggleMode(m: ModeGroup) {
   width: 210px;
   padding: 12px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   animation: pop-in 140ms ease-out;
@@ -148,7 +148,7 @@ function toggleMode(m: ModeGroup) {
 
 .filter-title {
   margin: 2px 4px 6px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .mode {
@@ -156,26 +156,23 @@ function toggleMode(m: ModeGroup) {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 12px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
   background: var(--surface);
-  font-weight: 800;
+  font-weight: 500;
   text-align: left;
   transition: opacity 120ms ease;
 }
 
 .mode:active {
-  transform: translateY(2px);
-  border-bottom-width: 2px;
+  filter: brightness(0.95);
 }
 
 .swatch {
-  width: 16px;
-  height: 16px;
-  border-radius: 6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
   background: var(--c);
-  box-shadow: inset 0 -3px 0 var(--d);
 }
 
 .mode.off {
@@ -183,7 +180,6 @@ function toggleMode(m: ModeGroup) {
 }
 
 .mode.off .swatch {
-  background: var(--line);
-  box-shadow: inset 0 -3px 0 var(--line-dark);
+  background: var(--line-dark);
 }
 </style>

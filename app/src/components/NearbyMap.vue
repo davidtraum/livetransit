@@ -26,8 +26,8 @@ const { t } = useI18n()
 
 setWorkerUrl(workerUrl)
 
-const INK = '#4b4b4b'
-const ME = '#1cb0f6'
+const INK = '#23272b'
+const ME = '#2577c8'
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 /** room around the stations, so markers and their names are not cut off at the edge */
 const PADDING = { top: 44, bottom: 44, left: 64, right: 64 }
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
 .nearby-map {
   position: absolute;
   inset: 0;
-  background: #f8f8f6;
+  background: #f6f6f4;
 }
 
 .canvas {
@@ -295,7 +295,7 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 24px;
   text-align: center;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 </style>

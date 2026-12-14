@@ -317,7 +317,7 @@ const openRecord = ref<string | null>(null)
   background: none;
   color: var(--ink-soft);
   font: inherit;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -330,7 +330,7 @@ const openRecord = ref<string | null>(null)
 h1 {
   margin: 6px 4px 12px;
   font-size: 26px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -338,22 +338,21 @@ h1 {
   margin: 0;
   padding: 14px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
 .section {
   margin: 22px 4px 10px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
 }
 
 .muted {
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--ink-soft);
 }
@@ -376,7 +375,7 @@ h1 {
   border-color: color-mix(in srgb, var(--red) 30%, transparent);
   color: var(--red-dark);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -385,7 +384,7 @@ h1 {
   border: 0;
   background: none;
   color: inherit;
-  font-weight: 900;
+  font-weight: 700;
   text-decoration: underline;
 }
 
@@ -408,23 +407,22 @@ h1 {
   min-height: 40px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 2px solid var(--line);
-  border-bottom-width: 3px;
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .period.on {
-  border-color: var(--blue-dark);
-  background: var(--blue);
+  border-color: var(--ink);
+  background: var(--ink);
   color: #fff;
 }
 
 .period:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: 2px;
 }
 
@@ -442,27 +440,26 @@ h1 {
   min-width: 0;
   padding: 12px 14px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
 .tile-label {
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
 .tile-value {
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .tile-sub {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--ink-soft);
 }
@@ -488,7 +485,7 @@ h1 {
 
 .mode + .mode,
 .row + .row {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .mode-head {
@@ -500,12 +497,12 @@ h1 {
 
 .mode-name {
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .mode-value {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -534,27 +531,27 @@ h1 {
   flex: 1;
   min-width: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .row-text.route {
   overflow-wrap: anywhere;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .count {
   flex-shrink: 0;
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 /* ---- records ---- */
 .record + .record {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .record-head {
@@ -568,13 +565,13 @@ h1 {
 }
 
 .record-head:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: -3px;
 }
 
 .record-head .row-text {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .record-chevron {

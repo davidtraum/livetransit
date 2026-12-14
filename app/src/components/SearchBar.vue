@@ -214,8 +214,7 @@ onBeforeUnmount(() => {
   height: 54px;
   padding: 0 8px 0 16px;
   border-radius: var(--radius);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   transition: border-color 120ms ease;
@@ -246,7 +245,7 @@ input {
   outline: 0;
   background: transparent;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 input::placeholder {
@@ -282,7 +281,7 @@ input::-webkit-search-cancel-button {
   overflow-y: auto;
   padding: 8px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   animation: pop-in 140ms ease-out;
@@ -291,7 +290,7 @@ input::-webkit-search-cancel-button {
 h3 {
   margin: 8px 10px 4px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
@@ -323,7 +322,7 @@ h3 {
 }
 
 .row-title {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -339,7 +338,7 @@ h3 {
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 
@@ -378,7 +377,7 @@ h3 {
 
 .empty {
   margin: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 </style>

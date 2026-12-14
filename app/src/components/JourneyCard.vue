@@ -175,7 +175,6 @@ const walkText = (w: JourneyWalkLeg) => {
             :style="{
               flexGrow: p.grow,
               background: MODE_STYLE[p.ride.mode].color,
-              borderBottomColor: MODE_STYLE[p.ride.mode].dark,
               color: MODE_STYLE[p.ride.mode].text,
             }"
           >
@@ -209,7 +208,7 @@ const walkText = (w: JourneyWalkLeg) => {
 
     <ol v-if="expanded" class="details">
       <template v-for="(s, si) in steps" :key="s.key">
-        <li v-if="s.kind === 'ride'" class="ride" :style="{ '--accent': MODE_STYLE[s.leg.mode].color, '--accent-dark': MODE_STYLE[s.leg.mode].dark }">
+        <li v-if="s.kind === 'ride'" class="ride" :style="{ '--accent': MODE_STYLE[s.leg.mode].color }">
           <div class="stop-row">
             <div class="t">
               <span class="sched" :class="{ strike: s.leg.from.cancelled }">{{ formatTime(s.leg.from.scheduled) }}</span>
@@ -305,8 +304,7 @@ const walkText = (w: JourneyWalkLeg) => {
 <style scoped>
 .card {
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   overflow: hidden;
 }
@@ -323,7 +321,7 @@ const walkText = (w: JourneyWalkLeg) => {
 }
 
 .summary:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: -3px;
 }
 
@@ -341,20 +339,20 @@ const walkText = (w: JourneyWalkLeg) => {
 
 .time {
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.1;
 }
 
 .dash {
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.1;
   color: var(--ink-mute);
 }
 
 .rt {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .rt.ontime {
@@ -379,12 +377,12 @@ const walkText = (w: JourneyWalkLeg) => {
 
 .duration {
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .transfers {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -414,10 +412,9 @@ const walkText = (w: JourneyWalkLeg) => {
   height: 24px;
   padding: 0 6px;
   border-radius: 8px;
-  border-bottom: 3px solid;
   overflow: hidden;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 22px;
   text-align: center;
   white-space: nowrap;
@@ -454,7 +451,7 @@ const walkText = (w: JourneyWalkLeg) => {
   gap: 8px;
   min-width: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -472,12 +469,12 @@ const walkText = (w: JourneyWalkLeg) => {
   background: var(--red-soft);
   color: var(--red-dark);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .changed {
   color: var(--red);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .card.cancelled .time {
@@ -500,11 +497,11 @@ const walkText = (w: JourneyWalkLeg) => {
   min-height: 34px;
   padding: 0 8px 0 12px;
   border-radius: 999px;
-  border: 2px solid color-mix(in srgb, var(--green) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
   background: var(--green-soft);
   color: var(--green-dark);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.02em;
 }
 
@@ -532,7 +529,7 @@ const walkText = (w: JourneyWalkLeg) => {
   list-style: none;
   margin: 0;
   padding: 4px 16px 16px;
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .ride {
@@ -568,7 +565,7 @@ const walkText = (w: JourneyWalkLeg) => {
   width: var(--time-w);
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 16px;
   line-height: 1.15;
 }
@@ -579,7 +576,7 @@ const walkText = (w: JourneyWalkLeg) => {
 
 .t.small {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -602,7 +599,7 @@ const walkText = (w: JourneyWalkLeg) => {
 .stop-name {
   flex: 1;
   min-width: 0;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -615,7 +612,7 @@ const walkText = (w: JourneyWalkLeg) => {
   border-radius: 8px;
   background: var(--surface-soft);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -646,20 +643,20 @@ const walkText = (w: JourneyWalkLeg) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
 }
 
 .ride-sub {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .warn-line {
   margin: 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--red-dark);
 }
 
@@ -671,7 +668,7 @@ const walkText = (w: JourneyWalkLeg) => {
   height: 36px;
   flex-shrink: 0;
   border-radius: 12px;
-  border: 2px solid color-mix(in srgb, var(--green) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
   background: var(--green-soft);
   color: var(--green-dark);
 }
@@ -690,7 +687,7 @@ const walkText = (w: JourneyWalkLeg) => {
   border-radius: 8px;
   background: none;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -745,12 +742,12 @@ const walkText = (w: JourneyWalkLeg) => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 /* a via stop the connection passes through without changing */
 .intermediate li.via .mid-name {
-  font-weight: 900;
+  font-weight: 700;
   color: var(--blue-dark);
 }
 
@@ -767,12 +764,12 @@ const walkText = (w: JourneyWalkLeg) => {
   border-radius: 14px;
   background: var(--surface-soft);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 
 .gap-step b {
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -792,7 +789,7 @@ const walkText = (w: JourneyWalkLeg) => {
 }
 
 .walk-to {
-  font-weight: 600;
+  font-weight: 400;
 }
 
 /* ---- remember the connection ---- */
@@ -815,7 +812,7 @@ const walkText = (w: JourneyWalkLeg) => {
   gap: 6px 12px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .save-btn {
@@ -825,11 +822,10 @@ const walkText = (w: JourneyWalkLeg) => {
   min-height: 42px;
   padding: 0 14px;
   border-radius: 14px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--blue-dark);
 }
 
@@ -860,7 +856,7 @@ const walkText = (w: JourneyWalkLeg) => {
 
 .save-hint {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-mute);
 }
 </style>

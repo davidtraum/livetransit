@@ -158,23 +158,19 @@ const searching = computed(() => hits.value.length === 0 && (warmingUp.value || 
   gap: 8px;
   padding: 9px 16px 9px 12px;
   border-radius: 999px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
   pointer-events: auto;
-  transition:
-    transform 80ms ease,
-    border-bottom-width 80ms ease;
+  transition: filter 120ms ease;
 }
 
 .badge:active {
-  transform: translateY(2px);
-  border-bottom-width: 2px;
+  filter: brightness(0.95);
 }
 
 .badge svg {
@@ -216,7 +212,7 @@ header {
 h2 {
   margin: 0;
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -226,7 +222,7 @@ h2 {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
 }
@@ -239,7 +235,7 @@ h2 {
 .hint {
   margin: 0 0 10px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -249,7 +245,7 @@ h2 {
   gap: 8px;
   margin: 12px 0 8px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -267,7 +263,7 @@ h2 {
 }
 
 .list li + li {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .row {
@@ -302,7 +298,7 @@ h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -317,7 +313,7 @@ h2 {
 .dist {
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
 }

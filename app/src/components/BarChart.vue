@@ -129,8 +129,7 @@ function enter(e: PointerEvent, i: number) {
   margin: 0;
   padding: 14px 14px 10px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -144,14 +143,14 @@ function enter(e: PointerEvent, i: number) {
 h3 {
   margin: 0;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
 .readout {
   min-height: 1.3em;
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.3;
 }
 
@@ -184,7 +183,7 @@ h3 {
   padding-left: 6px;
   background: var(--surface);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-mute);
   white-space: nowrap;
@@ -252,7 +251,7 @@ h3 {
   overflow: hidden;
   text-align: center;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-mute);
   white-space: nowrap;
 }
@@ -272,7 +271,7 @@ h3 {
   min-width: 0;
   white-space: nowrap;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
   color: var(--ink-mute);
 }

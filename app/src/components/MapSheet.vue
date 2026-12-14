@@ -139,12 +139,12 @@ onBeforeUnmount(() => {
   flex-direction: column;
   max-height: var(--peek);
   padding: 0 16px calc(16px + var(--safe-bottom));
-  border-radius: 26px 26px 0 0;
-  border: 2px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  border: 1px solid var(--line);
   border-bottom: 0;
   background: var(--surface);
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.1);
-  animation: sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  animation: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   transition:
     max-height 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
     transform 200ms ease,
@@ -168,10 +168,10 @@ onBeforeUnmount(() => {
   content: '';
   position: absolute;
   top: 100%;
-  left: -2px;
-  right: -2px;
+  left: -1px;
+  right: -1px;
   height: 80px;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   border-top: 0;
   border-bottom: 0;
   background: var(--surface);
@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
     max-height: none;
     padding-bottom: 16px;
     border-radius: var(--radius-lg);
-    border-bottom: 2px solid var(--line);
+    border-bottom: 1px solid var(--line);
     box-shadow: var(--shadow-float);
     animation: pop-in 180ms ease-out;
   }

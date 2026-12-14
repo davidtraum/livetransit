@@ -85,7 +85,7 @@ h2 {
   min-width: 0;
   margin: 0;
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -96,7 +96,7 @@ h2 {
   height: 36px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
 }

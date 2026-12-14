@@ -127,7 +127,7 @@ function grouped(i: number): boolean {
   return !!prev && prev.author === m.author && prev.name === m.name && m.time - prev.time < 300
 }
 
-const NAME_COLORS = ['#2b70c9', '#ea2b2b', '#58a700', '#e08300', '#a568cc', '#1899d6', '#d6338a', '#0f9488']
+const NAME_COLORS = ['#2f5fb0', '#b3313a', '#2f7d3f', '#b8620f', '#6c4aa6', '#2a72aa', '#a8467a', '#12776b']
 
 /** a steady colour per sender, so names are easy to tell apart (the same as behind their initial) */
 function nameColor(author: string): string {
@@ -349,14 +349,14 @@ header {
 
 .headline {
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
 }
 
 .sub {
   margin-top: 2px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -382,7 +382,7 @@ header {
   gap: 12px;
   padding: 12px 8px 4px;
   text-align: center;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -408,13 +408,13 @@ header {
 .name-form h3 {
   margin: 0;
   font-size: 17px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .hint {
   margin: 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--ink-soft);
 }
@@ -425,11 +425,11 @@ header {
   height: 48px;
   padding: 0 14px;
   border-radius: var(--radius);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface-soft);
   /* 16px keeps iOS from zooming in on focus */
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 500;
   outline: none;
 }
 
@@ -446,7 +446,7 @@ header {
   background: var(--red-soft);
   color: var(--red-dark);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.35;
 }
 
@@ -491,7 +491,7 @@ header {
   border-radius: 12px;
   background: var(--surface-soft);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
   text-align: center;
   color: var(--ink-soft);
@@ -501,7 +501,7 @@ header {
   margin: auto 0;
   padding: 16px 0;
   text-align: center;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-mute);
 }
 
@@ -557,7 +557,7 @@ header {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .lvl {
@@ -567,7 +567,7 @@ header {
   background: color-mix(in srgb, var(--yellow) 25%, transparent);
   color: var(--yellow-dark);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -579,18 +579,17 @@ header {
   column-gap: 8px;
   max-width: 100%;
   padding: 7px 12px 6px;
-  border-radius: 18px 18px 18px 6px;
-  border: 2px solid var(--line);
-  border-bottom-width: 3px;
+  border-radius: 16px 16px 16px 4px;
+  border: 1px solid var(--line);
   background: var(--surface-soft);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.35;
 }
 
 .mine .bubble {
-  border-radius: 18px 18px 6px 18px;
-  border-color: var(--green-dark);
+  border-radius: 16px 16px 4px 16px;
+  border-color: var(--green);
   background: var(--green);
   color: #fff;
 }
@@ -605,7 +604,7 @@ header {
 .time {
   margin-left: auto;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-mute);
 }
@@ -638,7 +637,7 @@ header {
   top: 50%;
   transform: translateY(-50%);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink-mute);
 }
@@ -655,19 +654,16 @@ header {
   flex-shrink: 0;
   padding: 0;
   border-radius: var(--radius);
-  border: 2px solid var(--green-dark);
-  border-bottom-width: 4px;
+  border: 1px solid var(--green);
   background: var(--green);
   color: #fff;
   transition:
-    transform 80ms ease,
-    border-bottom-width 80ms ease,
+    filter 120ms ease,
     opacity 120ms ease;
 }
 
 .send:active:not(:disabled) {
-  transform: translateY(2px);
-  border-bottom-width: 2px;
+  filter: brightness(0.95);
 }
 
 .send:disabled {
@@ -686,7 +682,7 @@ header {
   gap: 8px;
   margin: 8px 2px 0;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
   flex-shrink: 0;
   min-width: 0;
@@ -701,7 +697,7 @@ header {
 
 .as b {
   color: var(--ink);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .link {
@@ -711,7 +707,7 @@ header {
   background: none;
   color: var(--blue-dark);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .as + .as {
@@ -725,7 +721,7 @@ header {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink-soft);
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: underline;
 }
 </style>

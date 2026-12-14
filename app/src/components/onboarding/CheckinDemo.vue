@@ -225,9 +225,9 @@ onBeforeUnmount(() => observer?.disconnect())
     <div class="screen" :style="screenStyle">
       <!-- the map: streets and water, then routes, you and the vehicles -->
       <svg class="map" viewBox="0 0 360 460" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-        <rect x="-300" y="-300" width="960" height="1060" fill="#f6f5f1" />
-        <path d="M-200 -200 H96 C116 10 90 44 52 48 S-60 58 -200 40 Z" fill="#dff0d4" />
-        <path d="M250 260 C240 200 300 190 560 196 V560 H250 Z" fill="#dff0d4" />
+        <rect x="-300" y="-300" width="960" height="1060" fill="#f6f6f4" />
+        <path d="M-200 -200 H96 C116 10 90 44 52 48 S-60 58 -200 40 Z" fill="#e5eedf" />
+        <path d="M250 260 C240 200 300 190 560 196 V560 H250 Z" fill="#e5eedf" />
         <path class="river" d="M262 -200 C246 -10 232 50 258 100 S326 190 292 260 S230 380 246 700" />
         <g class="streets">
           <path d="M-200 64 L560 34" />
@@ -335,7 +335,7 @@ onBeforeUnmount(() => observer?.disconnect())
           </Transition>
 
           <!-- the stop list starts at the next stop, like the peeking sheet in the app -->
-          <ol class="stops" :style="{ '--accent': MODE_STYLE[chosen.mode].color, '--accent-dark': MODE_STYLE[chosen.mode].dark }">
+          <ol class="stops" :style="{ '--accent': MODE_STYLE[chosen.mode].color }">
             <li v-for="(s, k) in chosen.stops.slice(1)" :key="s.place" class="stop" :class="{ current: k === 0 }">
               <span class="node" />
               <span class="stop-link">
@@ -443,7 +443,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 .river {
   fill: none;
-  stroke: #cfe7f6;
+  stroke: #d5e4ee;
   stroke-width: 16;
   stroke-linecap: round;
 }
@@ -480,8 +480,8 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 .accuracy {
-  fill: rgb(28 176 246 / 0.12);
-  stroke: rgb(28 176 246 / 0.35);
+  fill: rgb(37 119 200 / 0.12);
+  stroke: rgb(37 119 200 / 0.35);
   stroke-width: 1;
 }
 
@@ -502,7 +502,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 .vehicle {
   transition:
-    transform 900ms cubic-bezier(0.34, 1.3, 0.64, 1),
+    transform 900ms cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 250ms ease;
 }
 
@@ -534,12 +534,11 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: 8px;
   padding: 9px 16px 9px 12px;
   border-radius: 999px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -591,7 +590,7 @@ h3 {
   min-width: 0;
   margin: 0;
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -603,7 +602,7 @@ h3 {
   flex-shrink: 0;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
 }
@@ -616,7 +615,7 @@ h3 {
 .hint {
   margin: 0 0 10px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--ink-soft);
 }
@@ -629,14 +628,14 @@ h3 {
 }
 
 .list li + li {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .alight-list {
   margin: 0 -16px;
   padding: 0 16px;
-  border-top: 2px solid var(--line);
-  border-bottom: 2px solid var(--line);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .row {
@@ -677,7 +676,7 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -689,7 +688,7 @@ h3 {
 .time {
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
 }
@@ -735,8 +734,8 @@ h3 {
   max-height: calc(100% - 112px);
   padding: 0 16px 16px;
   overflow: hidden;
-  border-radius: 26px 26px 0 0;
-  border: 2px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  border: 1px solid var(--line);
   border-bottom: 0;
   background: var(--surface);
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.1);
@@ -769,14 +768,14 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
 }
 
 .sub {
   margin-top: 2px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -792,12 +791,12 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 9px 2px 6px;
-  border: 2px dashed var(--line);
+  padding: 3px 9px 3px 6px;
+  border: 1px dashed var(--line-dark);
   border-radius: 999px;
   color: var(--ink-soft);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
   transition:
     background 300ms ease,
@@ -815,9 +814,9 @@ h3 {
   border-color: transparent;
   background: var(--green-soft);
   color: var(--green-dark);
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.04em;
-  animation: bump 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: bump 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .next {
@@ -827,13 +826,13 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .next b {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .actions {
@@ -875,7 +874,7 @@ h3 {
   border-radius: 999px;
   background: rgb(255 255 255 / 0.25);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -949,13 +948,13 @@ h3 {
   flex-direction: column;
   min-width: 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .checkin-text b {
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -1033,9 +1032,7 @@ h3 {
   margin-top: -14px;
   border: 0;
   background: var(--accent);
-  box-shadow:
-    inset 0 -4px 0 var(--accent-dark),
-    0 0 0 4px #fff;
+  box-shadow: 0 0 0 4px #fff;
 }
 
 .stop.current .node::after {
@@ -1043,7 +1040,7 @@ h3 {
   position: absolute;
   inset: -8px;
   border-radius: 50%;
-  border: 3px solid var(--accent);
+  border: 2px solid var(--accent);
   opacity: 0.5;
   animation: ripple 1.8s ease-out infinite;
 }
@@ -1069,17 +1066,17 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .stop.current .stop-name {
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .track {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -1090,7 +1087,7 @@ h3 {
   border-radius: 6px;
   background: var(--green);
   color: #fff;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .stop-time {
@@ -1098,7 +1095,7 @@ h3 {
   flex-direction: column;
   align-items: flex-end;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1128,7 +1125,7 @@ h3 {
 }
 
 .up-enter-active {
-  transition: transform 320ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .up-leave-active {
@@ -1143,7 +1140,7 @@ h3 {
 .card-enter-active {
   transition:
     opacity 300ms ease,
-    transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .card-enter-from {
@@ -1187,14 +1184,9 @@ h3 {
 }
 
 @keyframes bump {
-  0% {
-    transform: scale(0.85);
-  }
-  60% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: none;
+  from {
+    transform: scale(0.94);
+    opacity: 0.6;
   }
 }
 

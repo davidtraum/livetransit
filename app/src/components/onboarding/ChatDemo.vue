@@ -24,9 +24,9 @@ type Person = 'a' | 'b' | 'c'
 type Text = 'stuck' | 'reason' | 'connection' | 'mine' | 'reply'
 
 const PEOPLE: Record<Person, { color: string; level: number | null }> = {
-  a: { color: '#e08300', level: 7 },
-  b: { color: '#2b70c9', level: 3 },
-  c: { color: '#d6338a', level: null },
+  a: { color: '#b8620f', level: 7 },
+  b: { color: '#2f5fb0', level: 3 },
+  c: { color: '#a8467a', level: null },
 }
 
 /** what the others write before it is your turn, then the answer to yours */
@@ -173,8 +173,8 @@ onBeforeUnmount(() => clearTimeout(timer))
     <CoachBubble :text="bubble" :success="stage === 'sent'" />
 
     <svg class="map" viewBox="0 0 300 120" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-      <rect x="-300" y="-300" width="900" height="700" fill="#f6f5f1" />
-      <path d="M-200 -100 H70 C90 10 70 36 34 40 S-60 50 -200 30 Z" fill="#dff0d4" />
+      <rect x="-300" y="-300" width="900" height="700" fill="#f6f6f4" />
+      <path d="M-200 -100 H70 C90 10 70 36 34 40 S-60 50 -200 30 Z" fill="#e5eedf" />
       <path class="river" d="M226 -200 C214 -40 200 40 222 80 S286 150 262 196" />
       <g class="streets">
         <path d="M-200 60 L500 32" />
@@ -248,7 +248,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 .river {
   fill: none;
-  stroke: #cfe7f6;
+  stroke: #d5e4ee;
   stroke-width: 16;
   stroke-linecap: round;
 }
@@ -270,8 +270,8 @@ onBeforeUnmount(() => clearTimeout(timer))
   display: flex;
   flex-direction: column;
   padding: 0 12px 12px;
-  border-radius: 22px 22px 0 0;
-  border: 2px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  border: 1px solid var(--line);
   border-bottom: 0;
   background: var(--surface);
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.1);
@@ -302,7 +302,7 @@ header {
 
 .headline {
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -311,7 +311,7 @@ header {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -356,7 +356,7 @@ header {
   border-radius: 50%;
   color: #fff;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .typing .avatar {
@@ -388,7 +388,7 @@ header {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .lvl {
@@ -398,7 +398,7 @@ header {
   background: color-mix(in srgb, var(--yellow) 25%, transparent);
   color: var(--yellow-dark);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -411,11 +411,10 @@ header {
   max-width: 100%;
   padding: 5px 10px 4px;
   border-radius: 16px 16px 16px 6px;
-  border: 2px solid var(--line);
-  border-bottom-width: 3px;
+  border: 1px solid var(--line);
   background: var(--surface-soft);
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.3;
 }
 
@@ -435,7 +434,7 @@ header {
 .time {
   margin-left: auto;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-mute);
 }
@@ -469,7 +468,7 @@ header {
 .msg-enter-active {
   transition:
     opacity 220ms ease,
-    transform 360ms cubic-bezier(0.34, 1.4, 0.64, 1);
+    transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .msg-enter-from {
@@ -507,11 +506,11 @@ header {
   min-height: 44px;
   padding: 6px 12px;
   border-radius: 14px;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface-soft);
   color: var(--ink);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.3;
   text-align: left;
   transition:
@@ -561,19 +560,16 @@ header {
   flex-shrink: 0;
   padding: 0;
   border-radius: 14px;
-  border: 2px solid var(--green-dark);
-  border-bottom-width: 4px;
+  border: 1px solid var(--green);
   background: var(--green);
   color: #fff;
   transition:
-    transform 80ms ease,
-    border-bottom-width 80ms ease,
+    filter 120ms ease,
     opacity 120ms ease;
 }
 
 .send:active:not(:disabled) {
-  transform: translateY(2px);
-  border-bottom-width: 2px;
+  filter: brightness(0.95);
 }
 
 .send:disabled {

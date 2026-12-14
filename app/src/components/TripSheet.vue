@@ -71,7 +71,7 @@ watch([selectedId, trip], () => {
 const live = computed(() => (selectedId.value ? getVehicle(selectedId.value) : undefined))
 const mode = computed(() => trip.value?.mode ?? live.value?.mode ?? 'regional')
 const line = computed(() => trip.value?.line ?? live.value?.line ?? '…')
-const accent = computed(() => ({ bg: MODE_STYLE[mode.value].color, edge: MODE_STYLE[mode.value].dark }))
+const accent = computed(() => MODE_STYLE[mode.value].color)
 
 const trainNumber = computed(() => splitLineName(line.value).number)
 /** Left out when it only repeats the vehicle class (the Wuppertal Schwebebahn is run by "Schwebebahn"). */
@@ -357,7 +357,7 @@ onBeforeUnmount(() => {
 
     <p v-if="tripError && !trip" class="error">{{ tripError }}</p>
 
-    <ol v-if="trip" ref="list" class="stops" :style="{ '--accent': accent.bg, '--accent-dark': accent.edge }">
+    <ol v-if="trip" ref="list" class="stops" :style="{ '--accent': accent }">
       <li
         v-for="(s, i) in trip.stops"
         :key="`${i}-${s.id}`"
@@ -428,14 +428,14 @@ header {
   line-clamp: 2;
   overflow: hidden;
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
 }
 
 .sub {
   margin-top: 2px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -468,7 +468,7 @@ header {
   border-radius: 999px;
   background: var(--surface-soft);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -481,13 +481,13 @@ header {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .next b {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .actions {
@@ -500,7 +500,6 @@ header {
 .actions .btn {
   padding: 0 10px;
   font-size: 14px;
-  letter-spacing: 0.02em;
   gap: 6px;
   white-space: nowrap;
 }
@@ -508,7 +507,6 @@ header {
 @media (max-width: 374px) {
   .actions .btn {
     font-size: 13px;
-    letter-spacing: 0;
   }
 
   /* too narrow for two labels: following keeps its icon, check-in its text */
@@ -547,7 +545,7 @@ header {
   border-radius: 999px;
   background: rgb(255 255 255 / 0.25);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -569,7 +567,6 @@ header {
 
 .actions .follow {
   font-size: 13px;
-  letter-spacing: 0;
 }
 
 .follow.on {
@@ -589,15 +586,15 @@ header {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  /* the border replaces 2px of padding: as tall as the delay chip next to it */
-  padding: 2px 9px 2px 6px;
+  /* the border replaces 1px of padding: as tall as the delay chip next to it */
+  padding: 3px 9px 3px 6px;
   /* an estimate: only an outline */
-  border: 2px dashed var(--line);
+  border: 1px dashed var(--line-dark);
   border-radius: 999px;
   background: none;
   color: var(--ink-soft);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
   cursor: help;
 }
@@ -612,7 +609,7 @@ header {
   border-color: transparent;
   background: var(--green-soft);
   color: var(--green-dark);
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.04em;
 }
 
@@ -650,7 +647,7 @@ header {
   position: absolute;
   inset: -5px;
   border-radius: 50%;
-  border: 3px solid var(--green);
+  border: 2px solid var(--green);
   animation: ripple 1.8s ease-out infinite;
 }
 
@@ -665,13 +662,13 @@ header {
   flex-direction: column;
   min-width: 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .checkin-text b {
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -691,7 +688,6 @@ header {
   min-height: 42px;
   padding: 0 12px;
   font-size: 13px;
-  letter-spacing: 0.02em;
   gap: 6px;
 }
 
@@ -712,7 +708,7 @@ header {
   background: var(--red);
   color: #fff;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 16px;
   letter-spacing: 0;
   text-align: center;
@@ -725,11 +721,11 @@ header {
   border-radius: 6px;
   background: var(--green);
   color: #fff;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .error {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--red-dark);
 }
 
@@ -807,9 +803,7 @@ header {
   margin-top: -14px;
   border: 0;
   background: var(--accent);
-  box-shadow:
-    inset 0 -4px 0 var(--accent-dark),
-    0 0 0 4px #fff;
+  box-shadow: 0 0 0 4px #fff;
 }
 
 .stop.current .node::after {
@@ -817,7 +811,7 @@ header {
   position: absolute;
   inset: -8px;
   border-radius: 50%;
-  border: 3px solid var(--accent);
+  border: 2px solid var(--accent);
   opacity: 0.5;
   animation: ripple 1.8s ease-out infinite;
 }
@@ -863,7 +857,7 @@ button.stop-link:focus-visible {
 }
 
 .stop-name {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -872,12 +866,12 @@ button.stop-link:focus-visible {
 
 .stop.past .stop-name {
   color: var(--ink-mute);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .stop.current .stop-name {
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .stop.cancelled .stop-name {
@@ -887,7 +881,7 @@ button.stop-link:focus-visible {
 
 .track {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -896,7 +890,7 @@ button.stop-link:focus-visible {
   flex-direction: column;
   align-items: flex-end;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
 }
 

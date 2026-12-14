@@ -38,7 +38,7 @@ defineProps<{
 </script>
 
 <template>
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <template v-if="name === 'search'">
       <circle cx="10.5" cy="10.5" r="6.5" />
       <path d="m20 20-4.6-4.6" />

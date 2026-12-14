@@ -274,10 +274,8 @@ onBeforeUnmount(() => observer?.disconnect())
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background:
-    radial-gradient(120% 70% at 85% 110%, rgb(137 226 25 / 0.75), transparent 60%),
-    radial-gradient(90% 60% at 0% 0%, rgb(28 176 246 / 0.9), transparent 70%),
-    linear-gradient(170deg, #1f5aa6, #2b70c9 55%, #1899d6);
+  /* a quiet lock screen wallpaper */
+  background: linear-gradient(170deg, #2b3642, #3e4d5c 55%, #55667a);
 }
 
 .screen {
@@ -296,7 +294,7 @@ onBeforeUnmount(() => observer?.disconnect())
   color: #fff;
   transition: font-size 350ms cubic-bezier(0.22, 1, 0.36, 1);
   font-size: 58px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -309,7 +307,7 @@ onBeforeUnmount(() => observer?.disconnect())
   overflow: hidden;
   color: rgb(255 255 255 / 0.9);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   transition:
     max-height 350ms ease,
     margin 350ms ease,
@@ -333,7 +331,7 @@ onBeforeUnmount(() => observer?.disconnect())
   width: 100%;
   margin-top: 20px;
   padding: 10px 14px 12px;
-  border-radius: 24px;
+  border-radius: 20px;
   background: rgb(255 255 255 / 0.96);
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.22);
   color: var(--ink);
@@ -358,7 +356,7 @@ onBeforeUnmount(() => observer?.disconnect())
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -402,7 +400,7 @@ onBeforeUnmount(() => observer?.disconnect())
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.25;
 }
 
@@ -413,7 +411,7 @@ onBeforeUnmount(() => observer?.disconnect())
   min-height: 20px;
   margin-top: 4px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -467,14 +465,14 @@ onBeforeUnmount(() => observer?.disconnect())
 
 .sched {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-mute);
   text-decoration: line-through;
 }
 
 .rt {
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--green-dark);
 }
 
@@ -568,7 +566,7 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: 8px;
   margin-top: 4px;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-mute);
 }
 
@@ -603,7 +601,7 @@ onBeforeUnmount(() => observer?.disconnect())
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .stop {
@@ -611,7 +609,7 @@ onBeforeUnmount(() => observer?.disconnect())
   align-items: center;
   gap: 10px;
   min-height: 46px;
-  border-bottom: 2px solid var(--line);
+  border-bottom: 1px solid var(--line);
   transition: opacity 300ms ease;
 }
 
@@ -631,18 +629,18 @@ onBeforeUnmount(() => observer?.disconnect())
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .stop-track {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .changed {
   color: var(--red-dark);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .alight-tag {
@@ -652,7 +650,7 @@ onBeforeUnmount(() => observer?.disconnect())
   border-radius: 6px;
   background: var(--green);
   color: #fff;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .stop-time {
@@ -671,10 +669,8 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: 18px;
   padding: 10px 4px 0;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 600;
   color: var(--blue-dark);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .hint-card {

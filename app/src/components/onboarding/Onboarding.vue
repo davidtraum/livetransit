@@ -20,18 +20,16 @@ const { t } = useI18n()
 const route = useRoute()
 
 const SLIDES = [
-  { id: 'welcome', demo: WelcomeDemo, accent: 'var(--green)', tryIt: false },
-  { id: 'find', demo: MapDemo, accent: 'var(--blue)', tryIt: true },
-  { id: 'checkin', demo: CheckinDemo, accent: 'var(--purple-dark)', tryIt: true },
-  { id: 'chat', demo: ChatDemo, accent: 'var(--orange)', tryIt: true },
-  { id: 'live', demo: LiveDemo, accent: 'var(--navy)', tryIt: true },
+  { id: 'welcome', demo: WelcomeDemo, tryIt: false },
+  { id: 'find', demo: MapDemo, tryIt: true },
+  { id: 'checkin', demo: CheckinDemo, tryIt: true },
+  { id: 'chat', demo: ChatDemo, tryIt: true },
+  { id: 'live', demo: LiveDemo, tryIt: true },
 ] as const
 
 // the privacy page is linked from Google's sign-in consent screen: no tutorial in front of it
 const open = computed(() => onboardingOpen.value && route.name !== 'privacy')
 const step = ref(0)
-/** the demo of a slide was tried out: its "next" button invites to go on */
-const tried = ref<boolean[]>(SLIDES.map((s) => !s.tryIt))
 const last = computed(() => step.value === SLIDES.length - 1)
 /** features are counted without the welcome: "step 1 of 4" is finding your train */
 const features = SLIDES.length - 1
@@ -137,7 +135,7 @@ function onClickCapture(e: MouseEvent) {
 <template>
   <Teleport to="body">
     <Transition name="onboarding">
-      <div v-if="open" class="onboarding" :style="{ '--accent': SLIDES[step].accent }">
+      <div v-if="open" class="onboarding">
         <section
           ref="dialog"
           class="dialog"
@@ -147,12 +145,6 @@ function onClickCapture(e: MouseEvent) {
           tabindex="-1"
           @keydown="onKey"
         >
-          <div class="bg" aria-hidden="true">
-            <span class="blob one" />
-            <span class="blob two" />
-            <span class="blob three" />
-          </div>
-
           <header class="top">
             <div class="progress">
               <button
@@ -196,7 +188,7 @@ function onClickCapture(e: MouseEvent) {
                 :aria-hidden="i !== step"
               >
                 <div class="stage" :class="{ bare: !s.tryIt }" :role="s.tryIt ? 'group' : undefined" :aria-label="s.tryIt ? t('onboarding.demo') : undefined">
-                  <component :is="s.demo" :active="open && i === step" @done="tried[i] = true" />
+                  <component :is="s.demo" :active="open && i === step" />
                 </div>
                 <div class="copy">
                   <p v-if="i > 0" class="count">{{ t('onboarding.step', { n: i, total: features }) }}</p>
@@ -218,7 +210,7 @@ function onClickCapture(e: MouseEvent) {
             >
               <Icon name="chevron" />
             </button>
-            <button class="btn btn-primary next" :class="{ ready: tried[step] }" type="button" @click="next">
+            <button class="btn btn-primary next" type="button" @click="next">
               <Transition name="label" mode="out-in">
                 <span :key="String(last)" class="next-label">
                   {{ last ? t('onboarding.start') : t('onboarding.next') }}
@@ -240,6 +232,7 @@ function onClickCapture(e: MouseEvent) {
   z-index: 200;
   display: flex;
   background: var(--surface);
+  --accent: var(--green);
 }
 
 .dialog {
@@ -254,51 +247,6 @@ function onClickCapture(e: MouseEvent) {
   background: var(--surface);
   outline: none;
   transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* ---- soft color blobs that follow the slide's accent ---- */
-.bg {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.blob {
-  position: absolute;
-  border-radius: 50%;
-  background-color: var(--accent);
-  filter: blur(48px);
-  opacity: 0.22;
-  transition: background-color 700ms ease;
-  animation: drift 14s ease-in-out infinite alternate;
-}
-
-.blob.one {
-  width: 300px;
-  height: 300px;
-  left: -110px;
-  top: -90px;
-}
-
-.blob.two {
-  width: 240px;
-  height: 240px;
-  right: -100px;
-  top: 30%;
-  opacity: 0.14;
-  animation-duration: 18s;
-  animation-delay: -6s;
-}
-
-.blob.three {
-  width: 260px;
-  height: 260px;
-  left: 20%;
-  bottom: -160px;
-  opacity: 0.16;
-  animation-duration: 16s;
-  animation-delay: -3s;
 }
 
 /* ---- top: progress and skip ---- */
@@ -326,7 +274,7 @@ function onClickCapture(e: MouseEvent) {
 .seg::before {
   content: '';
   display: block;
-  height: 7px;
+  height: 4px;
   border-radius: 999px;
   background: var(--line);
 }
@@ -339,15 +287,13 @@ function onClickCapture(e: MouseEvent) {
   position: absolute;
   left: 0;
   top: 10px;
-  height: 7px;
+  height: 4px;
   width: 100%;
   border-radius: 999px;
   background: var(--accent);
   transform: scaleX(0);
   transform-origin: left center;
-  transition:
-    transform 450ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 700ms ease;
+  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .seg.on .fill {
@@ -360,11 +306,9 @@ function onClickCapture(e: MouseEvent) {
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--ink-mute);
-  font-size: 14px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 500;
   transition: opacity 200ms ease;
 }
 
@@ -416,25 +360,21 @@ function onClickCapture(e: MouseEvent) {
   flex: 1 1 auto;
   min-height: 250px;
   max-height: 420px;
-  border-radius: 26px;
-  border: 2px solid var(--line);
-  border-bottom-width: 5px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
   background: var(--surface-soft);
   overflow: hidden;
   isolation: isolate;
-  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--accent) 60%, transparent);
-  transform: scale(0.94);
+  transform: scale(0.97);
   opacity: 0.5;
   transition:
     transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 400ms ease,
-    box-shadow 700ms ease;
+    opacity 400ms ease;
 }
 
 .stage.bare {
   border: 0;
   background: none;
-  box-shadow: none;
   overflow: visible;
 }
 
@@ -477,25 +417,23 @@ function onClickCapture(e: MouseEvent) {
 
 .count {
   margin: 0 0 4px;
-  color: var(--accent);
+  color: var(--ink-mute);
   font-size: 13px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 h2 {
   margin: 0;
   color: var(--ink);
-  font-size: 26px;
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .welcome h2 {
-  font-size: 29px;
+  font-size: 27px;
   text-align: center;
 }
 
@@ -503,8 +441,8 @@ h2 {
   margin: 8px 0 0;
   color: var(--ink-soft);
   font-size: 16px;
-  font-weight: 700;
-  line-height: 1.45;
+  font-weight: 400;
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
@@ -537,17 +475,9 @@ h2 {
 }
 
 .next-label svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 3.2;
-}
-
-.next.ready {
-  animation: glow 1.8s ease-in-out infinite;
-}
-
-.next.ready .next-label svg {
-  animation: nudge 1.8s ease-in-out infinite;
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
 }
 
 .label-enter-active,
@@ -579,40 +509,7 @@ h2 {
 }
 
 .onboarding-enter-from .dialog {
-  transform: translateY(28px) scale(0.97);
-}
-
-.onboarding-leave-to .dialog {
-  transform: scale(1.05);
-}
-
-@keyframes drift {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(40px, 30px) scale(1.15);
-  }
-}
-
-@keyframes glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 45%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 7px color-mix(in srgb, var(--green) 0%, transparent);
-  }
-}
-
-@keyframes nudge {
-  0%,
-  100% {
-    transform: none;
-  }
-  50% {
-    transform: translateX(4px);
-  }
+  transform: translateY(16px);
 }
 
 /* ---- tablets & desktop: a card in front of the dimmed app ---- */
@@ -621,7 +518,7 @@ h2 {
     align-items: center;
     justify-content: center;
     padding: 24px;
-    background: rgba(40, 40, 40, 0.38);
+    background: rgba(20, 24, 28, 0.4);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
   }
@@ -631,8 +528,8 @@ h2 {
     width: 460px;
     height: min(800px, 100%);
     padding: 16px 22px 20px;
-    border-radius: 30px;
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.25);
+    border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
   }
 
   .viewport {
@@ -664,7 +561,7 @@ h2 {
   }
 
   .welcome h2 {
-    font-size: 25px;
+    font-size: 24px;
   }
 
   .text {

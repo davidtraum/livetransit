@@ -95,7 +95,7 @@ function go(to: string, here: boolean) {
   z-index: 50;
   flex: none;
   background: var(--surface);
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
   padding: 5px calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 5px)
     calc(var(--safe-left) + 8px);
 }
@@ -120,14 +120,12 @@ function go(to: string, here: boolean) {
   gap: 2px;
   min-height: 48px;
   padding: 4px 2px;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: var(--radius);
   background: none;
   color: var(--ink-mute);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 11.5px;
+  font-weight: 500;
   transition:
     color 120ms ease,
     background 120ms ease;
@@ -171,13 +169,12 @@ function go(to: string, here: boolean) {
 }
 
 .tab.active {
-  color: var(--blue);
-  background: var(--blue-soft);
-  border-color: color-mix(in srgb, var(--blue) 35%, transparent);
+  color: var(--ink);
+  background: var(--surface-soft);
 }
 
 .tab:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: 2px;
 }
 
@@ -191,15 +188,15 @@ function go(to: string, here: boolean) {
     height: calc(var(--safe-top) + 64px);
     padding: var(--safe-top) calc(var(--safe-right) + 16px) 0 calc(var(--safe-left) + 20px);
     border-top: 0;
-    border-bottom: 2px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
 
   .brand {
     display: block;
-    color: var(--green);
-    font-size: 22px;
-    font-weight: 900;
-    letter-spacing: -0.01em;
+    color: var(--ink);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
   .tab {

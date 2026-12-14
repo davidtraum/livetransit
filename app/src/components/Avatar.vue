@@ -16,7 +16,7 @@ const props = withDefaults(
   { picture: null, name: null, seed: null, size: 40, label: '' },
 )
 
-const COLORS = ['#2b70c9', '#ea2b2b', '#58a700', '#e08300', '#a568cc', '#1899d6', '#d6338a', '#0f9488']
+const COLORS = ['#2f5fb0', '#b3313a', '#2f7d3f', '#b8620f', '#6c4aa6', '#2a72aa', '#a8467a', '#12776b']
 
 const failed = ref(false)
 watch(
@@ -59,7 +59,7 @@ const color = computed(() => {
   border-radius: 50%;
   background: var(--surface-soft);
   color: #fff;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
   user-select: none;
 }

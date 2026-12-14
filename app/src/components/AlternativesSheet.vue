@@ -169,7 +169,7 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
 .from {
   margin: -4px 0 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -179,7 +179,7 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
   gap: 8px;
   margin: 8px 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -197,7 +197,7 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
   padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--red-soft);
-  font-weight: 700;
+  font-weight: 500;
   color: var(--red-dark);
 }
 
@@ -207,7 +207,7 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
   border-radius: 8px;
   background: none;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--red-dark);
 }
 
@@ -238,7 +238,7 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
   border-radius: 999px;
   border: 3px solid var(--surface);
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

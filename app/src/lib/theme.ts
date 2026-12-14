@@ -7,16 +7,16 @@ export interface ModeStyle {
   text: string
 }
 
-/** One bright color per vehicle class, each with a darker "edge" shade. */
+/** One calm, clearly distinct color per vehicle class, each with a darker shade for outlines. */
 export const MODE_STYLE: Record<ModeGroup, ModeStyle> = {
-  longdistance: { color: '#ff4b4b', dark: '#ea2b2b', text: '#ffffff' },
-  regional: { color: '#1cb0f6', dark: '#1899d6', text: '#ffffff' },
-  suburban: { color: '#58cc02', dark: '#58a700', text: '#ffffff' },
-  subway: { color: '#2b70c9', dark: '#1f5aa6', text: '#ffffff' },
-  monorail: { color: '#00c2a8', dark: '#00a08b', text: '#ffffff' },
-  tram: { color: '#ff9600', dark: '#e08300', text: '#ffffff' },
-  bus: { color: '#ce82ff', dark: '#a568cc', text: '#ffffff' },
-  coach: { color: '#ffc800', dark: '#e0a800', text: '#4b4b4b' },
+  longdistance: { color: '#d9414a', dark: '#b3313a', text: '#ffffff' },
+  regional: { color: '#3a8fd0', dark: '#2a72aa', text: '#ffffff' },
+  suburban: { color: '#2f9e44', dark: '#237a35', text: '#ffffff' },
+  subway: { color: '#2f5fb0', dark: '#244b8c', text: '#ffffff' },
+  monorail: { color: '#1a9688', dark: '#12776b', text: '#ffffff' },
+  tram: { color: '#e07b1f', dark: '#b8620f', text: '#ffffff' },
+  bus: { color: '#8a63c7', dark: '#6c4aa6', text: '#ffffff' },
+  coach: { color: '#e3b12b', dark: '#b58a12', text: '#23272b' },
 }
 
 /**

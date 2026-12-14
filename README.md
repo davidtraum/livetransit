@@ -314,8 +314,8 @@ der Store-Version klappt, braucht der App-Signaturschlüssel von Google einen ei
 
 ## Design
 
-Hell, rund, kräftige Farben, Buttons mit „3D“-Unterkante, Schrift Nunito. Jedes Verkehrsmittel hat eine feste Farbe –
-auf der Karte, im Badge und in der Halteliste gleich:
+Ruhig und sachlich: gedeckte Farben auf neutralem Grau, flache Flächen mit dünnen Rahmen, Schrift Inter. Jedes
+Verkehrsmittel hat eine feste Farbe – auf der Karte, im Badge und in der Halteliste gleich:
 
 | Fernverkehr | Regio | S-Bahn | U-Bahn | Schwebebahn | Tram | Bus | Fernbus |
 | --- | --- | --- | --- | --- | --- | --- | --- |

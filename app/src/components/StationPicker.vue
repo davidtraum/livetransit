@@ -402,7 +402,7 @@ header {
 h2 {
   margin: 0;
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -435,8 +435,7 @@ h2 {
   margin: 8px calc(var(--safe-right) + 12px) 12px calc(var(--safe-left) + 12px);
   padding: 0 10px 0 16px;
   border-radius: 999px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -460,12 +459,12 @@ input {
   outline: 0;
   background: transparent;
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 input::placeholder {
   color: var(--ink-mute);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 input::-webkit-search-cancel-button {
@@ -503,7 +502,7 @@ input::-webkit-search-cancel-button {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 0 calc(var(--safe-bottom) + 16px);
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -514,13 +513,13 @@ input::-webkit-search-cancel-button {
   min-height: 48px;
   padding: 0 calc(var(--safe-right) + 8px) 0 calc(var(--safe-left) + 18px);
   background: var(--surface-soft);
-  border-bottom: 2px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 h3 {
   margin: 0;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
@@ -554,7 +553,7 @@ h3 {
   min-height: 64px;
   padding: 8px calc(var(--safe-right) + 16px) 8px calc(var(--safe-left) + 14px);
   border: 0;
-  border-bottom: 2px solid var(--line);
+  border-bottom: 1px solid var(--line);
   background: transparent;
   text-align: left;
 }
@@ -573,7 +572,7 @@ h3 {
 }
 
 .row-title {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -585,7 +584,7 @@ h3 {
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 
@@ -620,7 +619,7 @@ h3 {
 
 .empty {
   margin: 16px 18px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -646,7 +645,7 @@ h3 {
 .row-distance {
   flex-shrink: 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -656,7 +655,7 @@ h3 {
   align-items: center;
   gap: 10px;
   margin: 18px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -672,7 +671,7 @@ h3 {
   align-items: flex-start;
   gap: 12px;
   margin: 18px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -688,8 +687,7 @@ h3 {
   margin: 8px calc(var(--safe-right) + 12px) 12px calc(var(--safe-left) + 12px);
   padding: 4px;
   border-radius: var(--radius);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -707,9 +705,7 @@ h3 {
   background: transparent;
   color: var(--ink-soft);
   font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -730,12 +726,12 @@ h3 {
 }
 
 .tab.active {
-  background: var(--blue-soft);
-  color: var(--blue-dark);
+  background: var(--surface-soft);
+  color: var(--ink);
 }
 
 .tab:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: 1px;
 }
 
@@ -744,7 +740,7 @@ h3 {
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -760,7 +756,7 @@ h3 {
   flex-shrink: 0;
   min-height: 66px;
   padding-bottom: var(--safe-bottom);
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -774,7 +770,7 @@ h3 {
   min-height: 64px;
   margin: 0;
   padding: 0 calc(var(--safe-right) + 18px) 0 calc(var(--safe-left) + 18px);
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -804,7 +800,7 @@ h3 {
     max-height: min(680px, 84vh);
     overflow: hidden;
     border-radius: var(--radius-lg);
-    border: 2px solid var(--line);
+    border: 1px solid var(--line);
     box-shadow: var(--shadow-float);
     animation: pop-in 140ms ease-out;
   }

@@ -13,10 +13,9 @@ import { toastMessage } from '@/composables/useToast'
   max-width: min(92vw, 420px);
   padding: 12px 18px;
   border-radius: var(--radius);
-  border-bottom: 4px solid #2f2f2f;
   background: var(--ink);
   color: #fff;
-  font-weight: 800;
+  font-weight: 500;
   text-align: center;
   box-shadow: var(--shadow-float);
 }

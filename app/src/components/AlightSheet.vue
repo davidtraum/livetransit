@@ -118,7 +118,7 @@ h2 {
   min-width: 0;
   margin: 0;
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -129,7 +129,7 @@ h2 {
   height: 36px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
 }
@@ -142,7 +142,7 @@ h2 {
 .hint {
   margin: 0 0 10px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--ink-soft);
 }
@@ -154,13 +154,13 @@ h2 {
   background: var(--red-soft);
   color: var(--red-dark);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .info {
   margin: 12px 0 8px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -172,12 +172,12 @@ h2 {
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-top: 2px solid var(--line);
-  border-bottom: 2px solid var(--line);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .list li + li {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .row {
@@ -211,12 +211,12 @@ h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .track {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -226,13 +226,13 @@ h2 {
   border-radius: 999px;
   background: var(--blue-soft);
   color: var(--blue-dark);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .time {
   flex-shrink: 0;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 

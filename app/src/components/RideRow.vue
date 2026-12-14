@@ -67,7 +67,7 @@ const dateText = computed(() =>
 }
 
 .ride + .ride {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .text {
@@ -85,7 +85,7 @@ const dateText = computed(() =>
   line-clamp: 2;
   overflow-wrap: anywhere;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.3;
 }
 
@@ -95,7 +95,7 @@ const dateText = computed(() =>
   align-items: center;
   gap: 2px 5px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
 }
@@ -110,7 +110,7 @@ const dateText = computed(() =>
   background: var(--green-soft);
   color: var(--green-dark);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -135,7 +135,7 @@ const dateText = computed(() =>
   background: color-mix(in srgb, var(--yellow) 22%, transparent);
   color: var(--yellow-dark);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   white-space: nowrap;
 }
 </style>

@@ -669,7 +669,7 @@ async function startCheckin() {
 h1 {
   margin: 0;
   font-size: 26px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.01em;
 }
@@ -695,12 +695,12 @@ h1 {
 .sub {
   margin: 4px 0 0;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .sub b {
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -732,7 +732,7 @@ h1 {
   border: 0;
   border-radius: var(--radius);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   text-align: left;
 }
 
@@ -765,7 +765,7 @@ h1 {
   padding-left: 10px;
   border-left: 2px solid color-mix(in srgb, currentColor 20%, transparent);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .status-action svg {
@@ -803,8 +803,7 @@ button.status:active {
   margin: 0;
   padding: 8px 16px 12px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -850,7 +849,7 @@ button.status:active {
   width: 50px;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 16px;
   line-height: 1.15;
 }
@@ -861,7 +860,7 @@ button.status:active {
 
 .t.small {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -884,7 +883,7 @@ button.status:active {
 .stop-name {
   flex: 1;
   min-width: 0;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -897,7 +896,7 @@ button.status:active {
   border-radius: 8px;
   background: var(--surface-soft);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -928,7 +927,7 @@ button.status:active {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
 }
 
@@ -939,7 +938,7 @@ button.status:active {
   height: 36px;
   flex-shrink: 0;
   border-radius: 12px;
-  border: 2px solid color-mix(in srgb, var(--green) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
   background: var(--green-soft);
   color: var(--green-dark);
 }
@@ -957,7 +956,7 @@ button.status:active {
   height: 36px;
   flex-shrink: 0;
   border-radius: 12px;
-  border: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--blue) 45%, transparent);
   background: var(--blue-soft);
   color: var(--blue-dark);
 }
@@ -988,7 +987,7 @@ button.status:active {
   background: var(--blue-soft);
   color: var(--blue-dark);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .checked-in svg {
@@ -1005,12 +1004,12 @@ button.status:active {
   width: 100%;
   margin: 0 0 12px;
   padding: 10px 12px;
-  border: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--blue) 45%, transparent);
   border-radius: var(--radius);
   background: var(--blue-soft);
   color: var(--blue-dark);
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
   text-align: left;
 }
 
@@ -1031,7 +1030,7 @@ button.status:active {
   gap: 6px;
   margin: 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--red-dark);
 }
 
@@ -1048,12 +1047,12 @@ button.status:active {
   gap: 8px;
   margin: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--green-dark);
 }
 
 .now-line b {
-  font-weight: 900;
+  font-weight: 700;
 }
 
 /* what to do now, on top of the course */
@@ -1063,7 +1062,7 @@ button.status:active {
   gap: 6px;
   margin: 4px 0 8px;
   padding: 4px 2px 14px;
-  border-bottom: 2px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .guide p {
@@ -1075,7 +1074,7 @@ button.status:active {
   align-items: center;
   gap: 10px;
   font-size: 19px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.25;
   color: var(--ink);
 }
@@ -1083,7 +1082,7 @@ button.status:active {
 .guide-text {
   padding-left: 20px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--ink-soft);
 }
@@ -1095,7 +1094,7 @@ button.status:active {
   min-width: 0;
   padding-left: 20px;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .guide-then {
@@ -1113,7 +1112,7 @@ button.status:active {
 
 .guide-time {
   flex-shrink: 0;
-  font-weight: 900;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1128,7 +1127,7 @@ button.status:active {
 
 .guide-ask {
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--blue-dark);
 }
 
@@ -1183,7 +1182,7 @@ button.status:active {
   border-radius: 8px;
   background: none;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -1238,7 +1237,7 @@ button.status:active {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 /* changes and walks between the rides */
@@ -1251,7 +1250,7 @@ button.status:active {
   border-radius: 14px;
   background: var(--surface-soft);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 
@@ -1262,7 +1261,7 @@ button.status:active {
 }
 
 .step b {
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -1304,7 +1303,7 @@ button.status:active {
   border-radius: 8px;
   background: none;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   color: inherit;
   text-decoration: underline;
 }
@@ -1337,7 +1336,7 @@ button.status:active {
   border-radius: 12px;
   background: none;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -1352,7 +1351,7 @@ button.status:active {
   gap: 14px;
   padding: 0 6px 12px;
   color: var(--ink-soft);
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
 }
 
@@ -1379,7 +1378,7 @@ button.status:active {
 .section {
   margin: 14px 4px 8px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
@@ -1402,8 +1401,7 @@ button.status:active {
   margin-bottom: 8px;
   padding: 12px 14px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   text-align: left;
 }
@@ -1423,7 +1421,7 @@ button.status:active {
   flex: 1;
   min-width: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -1435,7 +1433,7 @@ button.status:active {
 
 .pick-text b {
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -1446,7 +1444,7 @@ button.status:active {
 .pick-day {
   margin-left: 6px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-mute);
 }
 
@@ -1462,7 +1460,7 @@ button.status:active {
   gap: 6px;
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--green-dark);
 }
 

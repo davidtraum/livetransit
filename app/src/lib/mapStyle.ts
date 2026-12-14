@@ -7,8 +7,8 @@ export const BASE_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 export const LABEL_FONT = ['Noto Sans Bold']
 
 /**
- * Turns the grey Positron style into a lighter, friendlier base:
- * fresh water and park colors, quieter roads, visible rail lines.
+ * Tunes the grey Positron style into a quiet base for the colored vehicles:
+ * muted water and park colors, quieter roads, visible rail lines.
  */
 export function brightenBaseStyle(map: MapLibreMap) {
   const paint = <K extends keyof AllPaintProperties>(layer: string, prop: K, value: AllPaintProperties[K]) => {
@@ -20,23 +20,23 @@ export function brightenBaseStyle(map: MapLibreMap) {
     }
   }
 
-  paint('background', 'background-color', '#f8f8f6')
-  paint('water', 'fill-color', '#c9ecff')
-  paint('waterway', 'line-color', '#c9ecff')
-  paint('park', 'fill-color', '#e4f7d4')
-  paint('landcover_wood', 'fill-color', '#e4f5d6')
-  paint('landuse_residential', 'fill-color', '#f1f1ee')
-  paint('building', 'fill-color', '#ececea')
-  paint('building', 'fill-outline-color', '#e2e2df')
+  paint('background', 'background-color', '#f6f6f4')
+  paint('water', 'fill-color', '#d5e4ee')
+  paint('waterway', 'line-color', '#d5e4ee')
+  paint('park', 'fill-color', '#e5eedf')
+  paint('landcover_wood', 'fill-color', '#e3ecdd')
+  paint('landuse_residential', 'fill-color', '#efefec')
+  paint('building', 'fill-color', '#e9e9e6')
+  paint('building', 'fill-outline-color', '#dfdfdb')
 
   for (const id of ['railway', 'railway_transit', 'railway_service']) paint(id, 'line-color', '#d3d3d3')
   for (const id of ['railway_dashline', 'railway_transit_dashline', 'railway_service_dashline']) {
-    paint(id, 'line-color', '#f8f8f6')
+    paint(id, 'line-color', '#f6f6f4')
   }
 
   for (const l of map.getStyle().layers ?? []) {
     if (l.type === 'symbol' && l.id.startsWith('label_')) {
-      paint(l.id, 'text-color', '#777777')
+      paint(l.id, 'text-color', '#6f757b')
       paint(l.id, 'text-halo-color', '#ffffff')
       paint(l.id, 'text-halo-width', 1.5)
     }

@@ -1,7 +1,7 @@
-import '@fontsource/nunito/600.css'
-import '@fontsource/nunito/700.css'
-import '@fontsource/nunito/800.css'
-import '@fontsource/nunito/900.css'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/inter/700.css'
 import './styles/main.css'
 import { Capacitor } from '@capacitor/core'
 import { createApp } from 'vue'
@@ -12,7 +12,7 @@ import { router } from './router'
 async function boot() {
   // vehicle badges are drawn into a canvas with the app font, so wait for it (briefly)
   await Promise.race([
-    document.fonts.load('800 13px Nunito'),
+    document.fonts.load('700 13px Inter'),
     new Promise((resolve) => setTimeout(resolve, 1500)),
   ]).catch(() => undefined)
   createApp(App).use(i18n).use(router).mount('#app')

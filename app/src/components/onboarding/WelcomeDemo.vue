@@ -2,7 +2,7 @@
 import type { ModeGroup } from '@shared/types'
 import LineBadge from '../LineBadge.vue'
 
-/** First slide: the app icon with a live "signal" and line badges floating around it. */
+/** First slide: the app icon with a live "signal" and line badges around it. */
 defineProps<{ active: boolean }>()
 
 interface Floater {
@@ -57,9 +57,7 @@ function curve(f: Floater): string {
         class="floater"
         :style="{ left: `${f.x}%`, top: `${f.y}%`, animationDelay: `${0.45 + i * 0.09}s` }"
       >
-        <span class="bob" :style="{ animationDuration: `${2.6 + (i % 3) * 0.5}s`, animationDelay: `${-i * 0.7}s` }">
-          <LineBadge :mode="f.mode" :line="f.line" size="lg" />
-        </span>
+        <LineBadge :mode="f.mode" :line="f.line" size="lg" />
       </span>
     </div>
   </div>
@@ -126,8 +124,8 @@ function curve(f: Floater): string {
   width: 120px;
   height: 120px;
   border-radius: 50%;
-  border: 3px solid color-mix(in srgb, var(--green) 55%, transparent);
-  background: color-mix(in srgb, var(--green) 10%, transparent);
+  border: 2px solid color-mix(in srgb, var(--green) 35%, transparent);
+  background: color-mix(in srgb, var(--green) 5%, transparent);
   opacity: 0;
 }
 
@@ -142,57 +140,32 @@ function curve(f: Floater): string {
   width: 104px;
   height: 104px;
   margin: -52px 0 0 -52px;
-  filter: drop-shadow(0 10px 18px rgba(88, 167, 0, 0.35));
+  filter: drop-shadow(0 6px 14px rgba(16, 24, 32, 0.12));
 }
 
 .play .logo {
-  animation: logo-in 800ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: logo-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .play .floater {
-  animation: pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: pop 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.bob {
-  display: block;
-  animation: bob 3s ease-in-out infinite;
-}
-
-.bob :deep(.badge) {
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+.floater :deep(.badge) {
+  box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12);
 }
 
 @keyframes logo-in {
-  0% {
-    transform: scale(0.2) rotate(-18deg);
+  from {
+    transform: scale(0.9);
     opacity: 0;
-  }
-  60% {
-    opacity: 1;
-  }
-  100% {
-    transform: none;
   }
 }
 
 @keyframes pop {
   from {
-    transform: scale(0);
+    transform: translateY(6px);
     opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-
-@keyframes bob {
-  0%,
-  100% {
-    transform: translateY(-5px) rotate(-3deg);
-  }
-  50% {
-    transform: translateY(5px) rotate(3deg);
   }
 }
 

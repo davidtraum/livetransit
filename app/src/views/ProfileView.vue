@@ -426,7 +426,7 @@ async function confirmDelete() {
 h1 {
   margin: 6px 4px 12px;
   font-size: 26px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -434,8 +434,7 @@ h1 {
   margin: 0;
   padding: 14px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -446,7 +445,7 @@ h1 {
 .section {
   margin: 22px 4px 10px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
@@ -459,14 +458,14 @@ h1 {
   background: var(--red-soft);
   color: var(--red-dark);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.35;
 }
 
 .muted {
   margin: 0;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -488,7 +487,7 @@ h1 {
 .sheet-hint {
   margin: 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--ink-soft);
 }
@@ -498,7 +497,7 @@ h1 {
   border: 0;
   background: none;
   color: inherit;
-  font-weight: 900;
+  font-weight: 700;
   text-decoration: underline;
 }
 
@@ -556,13 +555,13 @@ h1 {
 .signin h2 {
   margin: 0;
   font-size: 21px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .lead {
   margin: 0;
   max-width: 440px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--ink-soft);
 }
@@ -572,7 +571,7 @@ h1 {
   place-items: center;
   width: 64px;
   height: 64px;
-  border-radius: 22px;
+  border-radius: 16px;
   background: var(--blue-soft);
   color: var(--blue-dark);
 }
@@ -621,7 +620,7 @@ h1 {
 }
 
 .picture-btn:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: 3px;
 }
 
@@ -634,8 +633,7 @@ h1 {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 2px solid var(--line);
-  border-bottom-width: 3px;
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
 }
@@ -671,7 +669,7 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .name.empty {
@@ -706,7 +704,7 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -722,11 +720,11 @@ h1 {
   height: 46px;
   padding: 0 12px;
   border-radius: var(--radius);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface-soft);
   /* 16px keeps iOS from zooming in on focus */
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 600;
   outline: none;
 }
 
@@ -745,17 +743,15 @@ h1 {
 .level-num {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 3px solid var(--yellow-dark);
-  border-bottom-width: 5px;
-  background: var(--yellow);
-  color: #fff;
-  font-size: 24px;
-  font-weight: 900;
-  text-shadow: 0 1px 0 var(--yellow-dark);
+  border: 1px solid color-mix(in srgb, var(--yellow) 50%, transparent);
+  background: color-mix(in srgb, var(--yellow) 16%, var(--surface));
+  color: var(--yellow-dark);
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .level-text {
@@ -766,21 +762,20 @@ h1 {
 
 .level-text b {
   font-size: 20px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .level-text span {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
 .bar {
-  height: 14px;
+  height: 8px;
   margin-top: 14px;
   border-radius: 999px;
-  background: var(--surface-soft);
-  border: 2px solid var(--line);
+  background: var(--line);
   overflow: hidden;
 }
 
@@ -796,13 +791,13 @@ h1 {
 .next {
   margin: 8px 0 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .rule {
   margin: 4px 0 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--ink-soft);
 }
@@ -815,7 +810,7 @@ h1 {
 }
 
 .empty {
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--ink-soft);
 }
@@ -859,12 +854,12 @@ h1 {
 
 .nav-text b {
   font-size: 17px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .nav-text span {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -888,7 +883,7 @@ h1 {
 }
 
 .option + .option {
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .option:hover,
@@ -901,7 +896,7 @@ h1 {
   flex: 1;
   min-width: 0;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .radio {
@@ -911,19 +906,19 @@ h1 {
   height: 26px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 2px solid var(--line-dark);
+  border: 1px solid var(--line-dark);
   color: #fff;
 }
 
 .radio.on {
-  border-color: var(--blue-dark);
+  border-color: var(--blue);
   background: var(--blue);
 }
 
 .radio svg {
   width: 15px;
   height: 15px;
-  stroke-width: 3.4;
+  stroke-width: 3;
 }
 
 .account {
@@ -935,7 +930,7 @@ h1 {
 .privacy {
   margin: 0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--ink-soft);
 }
@@ -943,7 +938,7 @@ h1 {
 .privacy-link {
   margin: 14px 4px 0;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .privacy-link a {
@@ -958,7 +953,7 @@ h1 {
 .sheet-options {
   display: flex;
   flex-direction: column;
-  border-top: 2px solid var(--line);
+  border-top: 1px solid var(--line);
   margin: 0 -16px;
 }
 
@@ -969,10 +964,10 @@ h1 {
   min-height: 54px;
   padding: 8px 18px;
   border: 0;
-  border-bottom: 2px solid var(--line);
+  border-bottom: 1px solid var(--line);
   background: none;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 600;
   text-align: left;
 }
 

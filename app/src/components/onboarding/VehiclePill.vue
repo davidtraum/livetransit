@@ -27,6 +27,6 @@ const width = computed(() => Math.max(26, props.line.length * 7.4 + 12))
 text {
   font-family: inherit;
   font-size: 11.5px;
-  font-weight: 900;
+  font-weight: 700;
 }
 </style>

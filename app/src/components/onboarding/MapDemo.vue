@@ -205,9 +205,9 @@ onBeforeUnmount(() => {
 
     <svg class="map" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet" @click="closeSearch">
       <!-- land, parks, river, streets -->
-      <rect x="-300" y="-300" width="900" height="900" fill="#f6f5f1" />
-      <path d="M-200 -200 H70 C90 0 70 36 34 40 S-60 50 -200 30 Z" fill="#dff0d4" />
-      <path d="M200 500 C190 290 240 258 300 262 S420 250 500 260 V500 Z" fill="#dff0d4" />
+      <rect x="-300" y="-300" width="900" height="900" fill="#f6f6f4" />
+      <path d="M-200 -200 H70 C90 0 70 36 34 40 S-60 50 -200 30 Z" fill="#e5eedf" />
+      <path d="M200 500 C190 290 240 258 300 262 S420 250 500 260 V500 Z" fill="#e5eedf" />
       <path class="river" d="M226 -200 C214 -40 200 40 222 80 S286 150 262 196 S186 260 204 500" />
       <g class="streets">
         <path d="M-200 60 L500 32" />
@@ -324,7 +324,7 @@ onBeforeUnmount(() => {
 
 .river {
   fill: none;
-  stroke: #cfe7f6;
+  stroke: #d5e4ee;
   stroke-width: 16;
   stroke-linecap: round;
 }
@@ -359,10 +359,10 @@ onBeforeUnmount(() => {
 
 .station text {
   font-size: 9.5px;
-  font-weight: 800;
+  font-weight: 600;
   fill: var(--ink-soft);
   paint-order: stroke;
-  stroke: #f6f5f1;
+  stroke: #f6f6f4;
   stroke-width: 3px;
   stroke-linejoin: round;
 }
@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
 .pill {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .vehicle.sel .pill {
@@ -429,13 +429,12 @@ onBeforeUnmount(() => {
   height: 46px;
   padding: 0 12px;
   border-radius: 14px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   color: var(--ink);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   text-align: left;
   transition: border-color 120ms ease;
 }
@@ -481,7 +480,7 @@ onBeforeUnmount(() => {
   margin-top: 6px;
   padding: 6px;
   border-radius: 18px;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
 }
@@ -489,7 +488,7 @@ onBeforeUnmount(() => {
 .results h3 {
   margin: 4px 8px 2px;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
@@ -527,7 +526,7 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .row-sub {
@@ -535,7 +534,7 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -553,7 +552,7 @@ onBeforeUnmount(() => {
 
 .drop-enter-active {
   transition:
-    transform 220ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 160ms ease;
 }
 
@@ -582,8 +581,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 12px 12px 12px 14px;
   border-radius: var(--radius);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
 }
@@ -604,7 +602,7 @@ onBeforeUnmount(() => {
 
 .to .mode {
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-mute);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -615,7 +613,7 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .x {
@@ -626,7 +624,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
 }
@@ -651,7 +649,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   color: var(--ink-soft);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -669,16 +667,16 @@ onBeforeUnmount(() => {
 
 .next-stop span {
   color: var(--ink-mute);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .next-stop strong {
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .sheet-enter-active {
   transition:
-    transform 380ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 200ms ease;
 }
 

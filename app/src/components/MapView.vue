@@ -70,8 +70,10 @@ let stopSelectedAt = 0
 const REFOCUS_MS = 3000
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-const INK = '#4b4b4b'
-const LIVE = '#58cc02'
+const INK = '#23272b'
+const LIVE = '#2f9e44'
+/** own position, the app's blue */
+const ME = '#2577c8'
 /** one live pulse, in ms */
 const LIVE_PERIOD = 2000
 
@@ -215,7 +217,7 @@ function addLayers(m: MapLibreMap) {
       'text-max-width': 12,
     },
     paint: {
-      'text-color': ['case', ['get', 'past'], '#afafaf', '#4b4b4b'],
+      'text-color': ['case', ['get', 'past'], '#979ea5', INK],
       'text-halo-color': '#ffffff',
       'text-halo-width': 2,
     },
@@ -277,7 +279,7 @@ function addLayers(m: MapLibreMap) {
     },
   })
 
-  // --- vehicles: chunky dots when zoomed out ---
+  // --- vehicles: dots with a thin darker ring when zoomed out ---
   m.addLayer({
     id: 'vehicle-edge',
     type: 'circle',
@@ -300,7 +302,6 @@ function addLayers(m: MapLibreMap) {
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2.6, 9, 4.1, 12.5, 6.3],
       'circle-color': byMode((s) => s.color),
-      'circle-translate': [0, -1],
     },
   })
   // --- vehicles: line badges when zoomed in ---
@@ -325,7 +326,7 @@ function addLayers(m: MapLibreMap) {
     source: 'search-pin',
     paint: {
       'circle-radius': 9,
-      'circle-color': '#4b4b4b',
+      'circle-color': INK,
       'circle-stroke-color': '#ffffff',
       'circle-stroke-width': 3,
     },
@@ -342,7 +343,7 @@ function addLayers(m: MapLibreMap) {
       'text-offset': [0, 1.1],
       'text-max-width': 14,
     },
-    paint: { 'text-color': '#4b4b4b', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+    paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
   })
 
   // --- own position ---
@@ -352,9 +353,9 @@ function addLayers(m: MapLibreMap) {
     source: 'me',
     paint: {
       'circle-radius': 0,
-      'circle-color': '#1cb0f6',
+      'circle-color': ME,
       'circle-opacity': 0.12,
-      'circle-stroke-color': '#1cb0f6',
+      'circle-stroke-color': ME,
       'circle-stroke-opacity': 0.35,
       'circle-stroke-width': 1,
       'circle-pitch-alignment': 'map',
@@ -366,7 +367,7 @@ function addLayers(m: MapLibreMap) {
     source: 'me',
     paint: {
       'circle-radius': 8,
-      'circle-color': '#1cb0f6',
+      'circle-color': ME,
       'circle-stroke-color': '#ffffff',
       'circle-stroke-width': 3,
     },

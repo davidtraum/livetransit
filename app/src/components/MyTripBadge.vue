@@ -100,8 +100,7 @@ const chatLabel = computed(() =>
   align-items: stretch;
   max-width: 100%;
   border-radius: 999px;
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   pointer-events: auto;
@@ -125,13 +124,13 @@ const chatLabel = computed(() =>
   min-width: 0;
   line-height: 1.2;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
 .text b {
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -156,9 +155,9 @@ const chatLabel = computed(() =>
   padding: 4px 9px;
   border-radius: 999px;
   background: var(--surface-soft);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -214,7 +213,7 @@ const chatLabel = computed(() =>
   width: 44px;
   flex-shrink: 0;
   border: 0;
-  border-left: 2px solid var(--line);
+  border-left: 1px solid var(--line);
   background: none;
   color: var(--blue-dark);
 }
@@ -236,7 +235,7 @@ const chatLabel = computed(() =>
   background: var(--red);
   color: #fff;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 14px;
   text-align: center;
 }
@@ -247,7 +246,7 @@ const chatLabel = computed(() =>
   width: 42px;
   flex-shrink: 0;
   border: 0;
-  border-left: 2px solid var(--line);
+  border-left: 1px solid var(--line);
   border-radius: 0 999px 999px 0;
   background: none;
   color: var(--ink-soft);

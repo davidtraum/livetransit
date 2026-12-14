@@ -75,7 +75,7 @@ function close() {
   background: transparent;
   text-align: left;
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .field:focus-visible {
@@ -98,7 +98,7 @@ function close() {
 
 .placeholder {
   color: var(--ink-mute);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .clear {

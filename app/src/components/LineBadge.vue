@@ -12,7 +12,7 @@ const props = defineProps<{
 // mode colors everywhere, so a badge always matches the vehicle on the map
 const colors = computed(() => {
   const s = MODE_STYLE[props.mode]
-  return { bg: s.color, edge: s.dark, text: s.text }
+  return { bg: s.color, text: s.text }
 })
 const label = computed(() => splitLineName(props.line).line)
 </script>
@@ -21,7 +21,7 @@ const label = computed(() => splitLineName(props.line).line)
   <span
     class="badge"
     :class="size ?? 'md'"
-    :style="{ background: colors.bg, color: colors.text, borderBottomColor: colors.edge }"
+    :style="{ background: colors.bg, color: colors.text }"
   >
     {{ label }}
   </span>
@@ -34,28 +34,25 @@ const label = computed(() => splitLineName(props.line).line)
   justify-content: center;
   flex-shrink: 0;
   min-width: 40px;
-  padding: 3px 10px 2px;
-  border-radius: 11px;
-  border-bottom: 3px solid;
+  padding: 3px 9px;
+  border-radius: 6px;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
 }
 
 .sm {
   min-width: 34px;
-  padding: 2px 7px 1px;
-  border-radius: 8px;
-  border-bottom-width: 3px;
+  padding: 2px 7px;
+  border-radius: 5px;
   font-size: 13px;
 }
 
 .lg {
   min-width: 58px;
-  padding: 6px 13px 4px;
-  border-radius: 15px;
-  border-bottom-width: 4px;
+  padding: 5px 12px;
+  border-radius: 8px;
   font-size: 21px;
 }
 </style>

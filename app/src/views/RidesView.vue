@@ -208,7 +208,7 @@ const ridesText = (n: number) => t('stats.rides', { n: formatNumber(n) }, n)
   background: none;
   color: var(--ink-soft);
   font: inherit;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -221,7 +221,7 @@ const ridesText = (n: number) => t('stats.rides', { n: formatNumber(n) }, n)
 h1 {
   margin: 6px 4px 12px;
   font-size: 26px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -229,13 +229,12 @@ h1 {
   margin: 0;
   padding: 14px;
   border-radius: var(--radius-lg);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
 }
 
 .muted {
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--ink-soft);
 }
@@ -258,7 +257,7 @@ h1 {
   border-color: color-mix(in srgb, var(--red) 30%, transparent);
   color: var(--red-dark);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -268,7 +267,7 @@ h1 {
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 900;
+  font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -287,8 +286,7 @@ h1 {
   height: 50px;
   padding: 0 7px 0 14px;
   border-radius: var(--radius);
-  border: 2px solid var(--line);
-  border-bottom-width: 4px;
+  border: 1px solid var(--line);
   background: var(--surface);
   transition: border-color 120ms ease;
 }
@@ -314,7 +312,7 @@ h1 {
   color: var(--ink);
   /* 16px keeps iOS from zooming in on focus */
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .field input::placeholder {
@@ -369,34 +367,28 @@ h1 {
   min-height: 40px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 2px solid var(--line);
-  border-bottom-width: 3px;
+  border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-soft);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .chip.on {
-  border-color: var(--blue-dark);
-  background: var(--blue);
+  border-color: var(--ink);
+  background: var(--ink);
   color: #fff;
-}
-
-.chip.toggle.on {
-  border-color: var(--red-dark);
-  background: var(--red);
 }
 
 .chip svg {
   width: 16px;
   height: 16px;
-  stroke-width: 3.2;
+  stroke-width: 2.6;
 }
 
 .chip:focus-visible {
-  outline: 3px solid var(--blue-soft);
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: 2px;
 }
 
@@ -416,7 +408,7 @@ h1 {
   gap: 4px 12px;
   margin: 14px 4px 10px;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -428,7 +420,7 @@ h1 {
   gap: 8px;
   margin: 18px 4px 6px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
@@ -437,7 +429,7 @@ h1 {
 }
 
 .month-value {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-mute);
   white-space: nowrap;
 }

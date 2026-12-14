@@ -38,7 +38,7 @@ const state = computed(() => {
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 
