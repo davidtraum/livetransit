@@ -508,7 +508,7 @@ async function startCheckin() {
                 </div>
                 <p v-if="checkin && checkedIn(r.leg)" class="checked-in">
                   <Icon name="checkin" />
-                  {{ t('current.checkedIn', { stop: checkin.alightName }) }}
+                  {{ t('current.checkedInLeg') }}
                 </p>
                 <p v-if="r.issue && r.issue.kind !== 'track'" class="warn-line">
                   <Icon name="alert" />

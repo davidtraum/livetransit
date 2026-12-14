@@ -417,6 +417,7 @@ const it: Messages = {
     title: 'Viaggio',
     intro: 'Scegli un collegamento e tieni d’occhio il tuo viaggio: cambi, dove ti trovi adesso e cosa va storto.',
     checkedIn: 'Check-in fatto · discesa a {stop}',
+    checkedInLeg: 'Check-in fatto',
     followCheckin: 'Segui come viaggio',
     followFailed: 'Non è stato possibile caricare il viaggio. Sei online?',
     saved: 'Collegamenti salvati',

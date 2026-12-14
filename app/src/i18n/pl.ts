@@ -421,6 +421,7 @@ const pl: Messages = {
     title: 'Podróż',
     intro: 'Wybierz połączenie i miej podróż na oku: przesiadki, gdzie właśnie jesteś i co idzie nie tak.',
     checkedIn: 'Zameldowano · wysiadka: {stop}',
+    checkedInLeg: 'Zameldowano',
     followCheckin: 'Śledź jako podróż',
     followFailed: 'Nie udało się wczytać podróży. Czy masz internet?',
     saved: 'Zapamiętane połączenia',

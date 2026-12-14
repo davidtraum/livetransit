@@ -415,6 +415,7 @@ const de = {
     title: 'Fahrt',
     intro: 'Wähl eine Verbindung und behalte deine Fahrt im Blick: Umstiege, wo du gerade bist und was schiefgeht.',
     checkedIn: 'Eingecheckt · Ausstieg {stop}',
+    checkedInLeg: 'Eingecheckt',
     followCheckin: 'Als Fahrt verfolgen',
     followFailed: 'Die Fahrt konnte nicht geladen werden. Bist du online?',
     saved: 'Gemerkte Verbindungen',

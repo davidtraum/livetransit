@@ -411,6 +411,7 @@ const en: Messages = {
     title: 'Trip',
     intro: 'Pick a connection and keep an eye on your trip: changes, where you are right now and what goes wrong.',
     checkedIn: 'Checked in · getting off at {stop}',
+    checkedInLeg: 'Checked in',
     followCheckin: 'Follow as trip',
     followFailed: 'The trip could not be loaded. Are you online?',
     saved: 'Saved connections',
