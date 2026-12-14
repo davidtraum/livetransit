@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { CHAT, cleanName } from '@shared/chat'
-import type { RideRecord } from '@shared/types'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionSheet from '@/components/ActionSheet.vue'
 import Avatar from '@/components/Avatar.vue'
 import Icon from '@/components/Icon.vue'
-import RideRow from '@/components/RideRow.vue'
 import {
   account,
   accountLevel,
@@ -26,10 +24,10 @@ import {
 import { chatName } from '@/composables/useChat'
 import { currentLocale, formatNumber, languageChoice, setLanguage, type LanguageChoice } from '@/i18n'
 import { LOCALES } from '@/i18n/detect'
-import { formatDay, formatDuration } from '@/lib/clock'
+import { formatDuration } from '@/lib/clock'
 import { isCancelled, isNativeApp, nativeGoogleSignIn, renderGoogleButton } from '@/lib/google'
 
-/** Fourth tab: sign-in with Google, profile (name, picture), level, rides, language and the account itself. */
+/** Fourth tab: sign-in with Google, profile (name, picture), level, statistics and rides, language and the account itself. */
 const { t } = useI18n()
 
 onMounted(() => {
@@ -179,18 +177,6 @@ const statsSummary = computed(() => {
   return t('stats.summary', { rides: t('stats.rides', { n: formatNumber(a.rideCount) }, a.rideCount), time: formatDuration(a.seconds) })
 })
 
-/** The latest rides, grouped by the day they started, newest first. */
-const rideDays = computed(() => {
-  const days: { day: string; rides: RideRecord[] }[] = []
-  for (const ride of account.value?.rides ?? []) {
-    const day = formatDay(ride.startedAt)
-    const last = days.at(-1)
-    if (last?.day === day) last.rides.push(ride)
-    else days.push({ day, rides: [ride] })
-  }
-  return days
-})
-
 /* ---- language ---- */
 
 const languages = computed(() => [
@@ -321,30 +307,25 @@ async function confirmDelete() {
           <p class="rule">{{ t('profile.pointsRule') }}</p>
         </div>
 
-        <!-- rides: statistics and the latest ones -->
+        <!-- rides: statistics and the list of all of them, each on a page of its own -->
         <h2 class="section">{{ t('profile.rides') }}</h2>
-        <p v-if="!rideDays.length" class="card empty">{{ t('profile.noRides') }}</p>
+        <p v-if="!account.rideCount" class="card empty">{{ t('profile.noRides') }}</p>
         <template v-else>
-          <RouterLink class="card stats-link" to="/profil/statistik" :aria-label="t('stats.open')">
-            <span class="stats-icon"><Icon name="chart" /></span>
-            <span class="stats-text">
+          <RouterLink class="card nav-card" to="/profil/statistik" :aria-label="t('stats.open')">
+            <span class="nav-icon"><Icon name="chart" /></span>
+            <span class="nav-text">
               <b>{{ t('stats.title') }}</b>
               <span>{{ statsSummary }}</span>
             </span>
-            <Icon name="chevron" class="stats-chevron" />
+            <Icon name="chevron" class="nav-chevron" />
           </RouterLink>
-          <template v-for="d in rideDays" :key="d.day">
-            <h3 class="day">{{ d.day }}</h3>
-            <ul class="card list rides">
-              <RideRow v-for="r in d.rides" :key="r.id" :ride="r" />
-            </ul>
-          </template>
-          <RouterLink
-            v-if="account.rideCount > account.rides.length"
-            class="btn all-rides"
-            :to="{ path: '/profil/statistik', query: { show: 'rides' } }"
-          >
-            {{ t('profile.allRides', { n: formatNumber(account.rideCount) }) }}
+          <RouterLink class="card nav-card" to="/profil/fahrten" :aria-label="t('rides.open')">
+            <span class="nav-icon"><Icon name="history" /></span>
+            <span class="nav-text">
+              <b>{{ t('rides.title') }}</b>
+              <span>{{ t('rides.sub') }}</span>
+            </span>
+            <Icon name="chevron" class="nav-chevron" />
           </RouterLink>
         </template>
       </template>
@@ -469,17 +450,6 @@ h1 {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-mute);
-}
-
-.day {
-  margin: 14px 4px 6px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--ink-soft);
-}
-
-.section + .day {
-  margin-top: 0;
 }
 
 .error {
@@ -837,7 +807,7 @@ h1 {
   color: var(--ink-soft);
 }
 
-/* ---- lists (rides, languages) ---- */
+/* ---- lists (languages) ---- */
 .list {
   padding: 0;
   list-style: none;
@@ -850,7 +820,7 @@ h1 {
   color: var(--ink-soft);
 }
 
-.stats-link {
+.nav-card {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -858,13 +828,13 @@ h1 {
   text-decoration: none;
 }
 
-.stats-link:hover,
-.stats-link:focus-visible {
+.nav-card:hover,
+.nav-card:focus-visible {
   background: var(--surface-soft);
   outline: none;
 }
 
-.stats-icon {
+.nav-icon {
   display: grid;
   place-items: center;
   width: 46px;
@@ -875,40 +845,34 @@ h1 {
   color: var(--blue-dark);
 }
 
-.stats-icon svg {
+.nav-icon svg {
   width: 26px;
   height: 26px;
 }
 
-.stats-text {
+.nav-text {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
 }
 
-.stats-text b {
+.nav-text b {
   font-size: 17px;
   font-weight: 900;
 }
 
-.stats-text span {
+.nav-text span {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-soft);
 }
 
-.stats-chevron {
+.nav-chevron {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
   color: var(--ink-mute);
-}
-
-.all-rides {
-  width: 100%;
-  margin-top: 12px;
-  text-decoration: none;
 }
 
 .option {
