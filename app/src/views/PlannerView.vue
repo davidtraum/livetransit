@@ -20,6 +20,7 @@ import {
   page,
   paging,
   planError,
+  plannerTab,
   recentSearches,
   removeVia,
   repeatSearch,
@@ -36,6 +37,7 @@ import {
   viaStops,
   when,
   type PlannerPlace,
+  type PlannerTab,
   type PlannerVia,
 } from '@/composables/usePlanner'
 import { followJourney } from '@/composables/useJourney'
@@ -43,7 +45,7 @@ import { dropExpiredSaved, isSaved, refreshSaved, savedJourneys, syncSaved, togg
 import { following } from '@/composables/useTrip'
 import { formatDay, formatDuration, sameDay, serverNow } from '@/lib/clock'
 
-/** Second tab: connection search from A to B, like a railway app. */
+/** Second tab: connection search from A to B, like a railway app, and the connections the user saved. */
 const { t } = useI18n()
 const router = useRouter()
 const now = ref(serverNow())
@@ -148,6 +150,15 @@ function startResult(j: Journey) {
   if (labels) start(j, labels)
 }
 
+/* ---- tabs: search | saved ---- */
+
+function selectTab(tab: PlannerTab) {
+  if (tab === plannerTab.value) return
+  plannerTab.value = tab
+  // what was saved on another device shows up right away
+  if (tab === 'saved') void syncSaved()
+}
+
 const savedRows = computed(() =>
   savedJourneys.value.map((s) => ({ ...s, day: sameDay(s.journey.dep, now.value) ? null : formatDay(s.journey.dep, now.value) })),
 )
@@ -160,92 +171,208 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
     <div class="inner">
       <h1>{{ t('planner.title') }}</h1>
 
-      <form class="form" @submit.prevent="submit">
-        <div class="places">
-          <div class="stations">
-            <div class="station-row">
-              <span class="marker" aria-hidden="true"><span class="m-start" /></span>
-              <div class="row-main">
-                <StationInput v-model="fromPlace" :label="t('planner.from')" :title="t('planner.pickFrom')" allow-mine />
+      <div class="tabs" role="tablist" :aria-label="t('planner.title')">
+        <button
+          id="planner-tab-search"
+          class="tab"
+          :class="{ active: plannerTab === 'search' }"
+          type="button"
+          role="tab"
+          :aria-selected="plannerTab === 'search'"
+          aria-controls="planner-panel-search"
+          @click="selectTab('search')"
+        >
+          <Icon name="search" />
+          <span class="tab-label">{{ t('planner.tabs.search') }}</span>
+        </button>
+        <button
+          id="planner-tab-saved"
+          class="tab"
+          :class="{ active: plannerTab === 'saved' }"
+          type="button"
+          role="tab"
+          :aria-selected="plannerTab === 'saved'"
+          aria-controls="planner-panel-saved"
+          @click="selectTab('saved')"
+        >
+          <Icon name="bookmark" class="bookmark" />
+          <span class="tab-label">{{ t('planner.tabs.saved') }}</span>
+          <span v-if="savedJourneys.length" class="tab-count">{{ savedJourneys.length }}</span>
+        </button>
+      </div>
+
+      <div v-if="plannerTab === 'search'" id="planner-panel-search" role="tabpanel" aria-labelledby="planner-tab-search">
+        <form class="form" @submit.prevent="submit">
+          <div class="places">
+            <div class="stations">
+              <div class="station-row">
+                <span class="marker" aria-hidden="true"><span class="m-start" /></span>
+                <div class="row-main">
+                  <StationInput v-model="fromPlace" :label="t('planner.from')" :title="t('planner.pickFrom')" allow-mine />
+                </div>
+              </div>
+              <div v-for="(v, i) in viaStops" :key="`${i}-${v.place.id}`" class="station-row">
+                <span class="marker" aria-hidden="true"><span class="m-via" /></span>
+                <div class="row-main">
+                  <StationInput
+                    :model-value="v.place"
+                    :label="t('planner.via.label')"
+                    :title="t('planner.via.pick')"
+                    stops-only
+                    hide-clear
+                    @update:model-value="(p) => p && replaceVia(i, p)"
+                  />
+                  <label class="stay" :class="{ set: v.stay > 0 }" :title="stayText(v.stay)">
+                    <Icon name="clock" />
+                    <span v-if="v.stay > 0">{{ formatDuration(v.stay * 60) }}</span>
+                    <select
+                      :value="v.stay"
+                      :aria-label="t('planner.via.stayLabel', { place: v.place.name })"
+                      @change="setViaStay(i, Number(($event.target as HTMLSelectElement).value))"
+                    >
+                      <option v-for="m in VIA_STAYS" :key="m" :value="m">{{ stayText(m) }}</option>
+                    </select>
+                  </label>
+                  <button class="remove-via" type="button" :aria-label="t('planner.via.remove', { place: v.place.name })" @click="removeVia(i)">
+                    <Icon name="close" />
+                  </button>
+                </div>
+              </div>
+              <div class="station-row">
+                <span class="marker" aria-hidden="true"><span class="m-end"><Icon name="pin" /></span></span>
+                <div class="row-main">
+                  <StationInput v-model="toPlace" :label="t('planner.to')" :title="t('planner.pickTo')" />
+                </div>
               </div>
             </div>
-            <div v-for="(v, i) in viaStops" :key="`${i}-${v.place.id}`" class="station-row">
-              <span class="marker" aria-hidden="true"><span class="m-via" /></span>
-              <div class="row-main">
-                <StationInput
-                  :model-value="v.place"
-                  :label="t('planner.via.label')"
-                  :title="t('planner.via.pick')"
-                  stops-only
-                  hide-clear
-                  @update:model-value="(p) => p && replaceVia(i, p)"
+            <button
+              class="icon-btn swap"
+              type="button"
+              :aria-label="viaStops.length ? t('planner.reverse') : t('planner.swap')"
+              @click="swapPlaces"
+            >
+              <Icon name="swap" />
+            </button>
+          </div>
+
+          <button v-if="canAddVia" ref="addViaButton" class="add-via" type="button" @click="pickingVia = true">
+            <Icon name="plus" />
+            {{ t('planner.via.add') }}
+          </button>
+          <Teleport to="body">
+            <StationPicker v-if="pickingVia" :title="t('planner.via.pick')" :current="null" stops-only @pick="pickVia" @close="closeViaPicker" />
+          </Teleport>
+
+          <div class="when">
+            <div class="segmented" role="radiogroup" :aria-label="t('planner.timeMode')">
+              <button type="button" role="radio" :aria-checked="!arriveBy" :class="{ on: !arriveBy }" @click="arriveBy = false">
+                {{ t('planner.departure') }}
+              </button>
+              <button type="button" role="radio" :aria-checked="arriveBy" :class="{ on: arriveBy }" @click="arriveBy = true">
+                {{ t('planner.arrival') }}
+              </button>
+            </div>
+            <label class="time-field">
+              <Icon name="clock" />
+              <input v-model="whenInput" type="datetime-local" :aria-label="t('planner.dateTime')" />
+            </label>
+            <button class="now" type="button" :class="{ on: when === null }" @click="when = null">{{ t('planner.now') }}</button>
+          </div>
+
+          <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
+            <Icon v-if="searching" name="spinner" />
+            <Icon v-else :name="formMatchesResult ? 'history' : 'search'" />
+            {{ formMatchesResult ? t('planner.refresh') : t('planner.search') }}
+          </button>
+        </form>
+
+        <div class="results" aria-live="polite">
+          <p v-if="planError" class="error">
+            {{ planError }}
+            <button type="button" class="link" @click="submit">{{ t('planner.retry') }}</button>
+          </p>
+
+          <div v-if="showSkeleton" class="skeleton">
+            <span v-for="n in 3" :key="n" />
+          </div>
+
+          <template v-else-if="searchedAt !== null && resultPlaces">
+            <div class="result-head">
+              <span class="route-name">
+                <span class="route-main">{{ resultPlaces.from.name }} → {{ resultPlaces.to.name }}</span>
+                <span v-if="resultPlaces.via.length" class="route-via">
+                  {{ t('planner.via.list', { places: viaNames(resultPlaces.via) }) }}
+                </span>
+              </span>
+            </div>
+
+            <p v-if="journeys.length === 0 && !planError" class="empty">{{ t('planner.empty') }}</p>
+
+            <template v-else>
+              <button v-if="canPageEarlier" class="btn page-btn" type="button" :disabled="!!paging" @click="page('earlier')">
+                <Icon v-if="paging === 'earlier'" name="spinner" />
+                {{ t('common.earlier') }}
+              </button>
+
+              <template v-for="r in rows" :key="`${r.journey.dep}-${r.journey.arr}-${r.journey.legs.length}`">
+                <h2 v-if="r.day" class="day">{{ r.day }}</h2>
+                <JourneyCard
+                  :journey="r.journey"
+                  :now="now"
+                  :from-label="resultPlaces.from.name"
+                  :to-label="resultPlaces.to.name"
+                  :via="resultPlaces.via.map((v) => v.place.name)"
+                  :saved="isSaved(r.journey)"
+                  :pick-label="startable(r.journey) ? t('journey.start') : undefined"
+                  @live="openLive"
+                  @save="toggleResult(r.journey)"
+                  @pick="startResult(r.journey)"
                 />
-                <label class="stay" :class="{ set: v.stay > 0 }" :title="stayText(v.stay)">
-                  <Icon name="clock" />
-                  <span v-if="v.stay > 0">{{ formatDuration(v.stay * 60) }}</span>
-                  <select
-                    :value="v.stay"
-                    :aria-label="t('planner.via.stayLabel', { place: v.place.name })"
-                    @change="setViaStay(i, Number(($event.target as HTMLSelectElement).value))"
-                  >
-                    <option v-for="m in VIA_STAYS" :key="m" :value="m">{{ stayText(m) }}</option>
-                  </select>
-                </label>
-                <button class="remove-via" type="button" :aria-label="t('planner.via.remove', { place: v.place.name })" @click="removeVia(i)">
+              </template>
+
+              <button v-if="canPageLater" class="btn page-btn" type="button" :disabled="!!paging" @click="page('later')">
+                <Icon v-if="paging === 'later'" name="spinner" />
+                {{ t('common.later') }}
+              </button>
+            </template>
+          </template>
+
+          <template v-else-if="!searching && !planError && recentSearches.length">
+            <h2 class="day">{{ t('planner.recentSearches') }}</h2>
+            <ul class="recent">
+              <li v-for="s in recentSearches" :key="searchKey(s)">
+                <button type="button" class="recent-main" @click="repeatSearch(s)">
+                  <span class="recent-icon"><Icon name="history" /></span>
+                  <span class="recent-text">
+                    <span class="recent-place" :class="{ mine: s.from.mine }">{{ s.from.name }}</span>
+                    <span v-if="s.via?.length" class="recent-via">{{ t('planner.via.list', { places: viaNames(s.via) }) }}</span>
+                    <span class="recent-place to">{{ s.to.name }}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="recent-remove"
+                  :aria-label="t('planner.removeSearch', { from: s.from.name, to: s.to.name })"
+                  @click="forgetSearch(s)"
+                >
                   <Icon name="close" />
                 </button>
-              </div>
-            </div>
-            <div class="station-row">
-              <span class="marker" aria-hidden="true"><span class="m-end"><Icon name="pin" /></span></span>
-              <div class="row-main">
-                <StationInput v-model="toPlace" :label="t('planner.to')" :title="t('planner.pickTo')" />
-              </div>
-            </div>
+              </li>
+            </ul>
+          </template>
+
+          <div v-else-if="!searching && !planError" class="intro">
+            <span class="intro-icon"><Icon name="route" /></span>
+            <i18n-t keypath="planner.intro" tag="p" scope="global">
+              <template #live>
+                <b>{{ t('planner.introLive') }}</b>
+              </template>
+            </i18n-t>
           </div>
-          <button
-            class="icon-btn swap"
-            type="button"
-            :aria-label="viaStops.length ? t('planner.reverse') : t('planner.swap')"
-            @click="swapPlaces"
-          >
-            <Icon name="swap" />
-          </button>
         </div>
+      </div>
 
-        <button v-if="canAddVia" ref="addViaButton" class="add-via" type="button" @click="pickingVia = true">
-          <Icon name="plus" />
-          {{ t('planner.via.add') }}
-        </button>
-        <Teleport to="body">
-          <StationPicker v-if="pickingVia" :title="t('planner.via.pick')" :current="null" stops-only @pick="pickVia" @close="closeViaPicker" />
-        </Teleport>
-
-        <div class="when">
-          <div class="segmented" role="radiogroup" :aria-label="t('planner.timeMode')">
-            <button type="button" role="radio" :aria-checked="!arriveBy" :class="{ on: !arriveBy }" @click="arriveBy = false">
-              {{ t('planner.departure') }}
-            </button>
-            <button type="button" role="radio" :aria-checked="arriveBy" :class="{ on: arriveBy }" @click="arriveBy = true">
-              {{ t('planner.arrival') }}
-            </button>
-          </div>
-          <label class="time-field">
-            <Icon name="clock" />
-            <input v-model="whenInput" type="datetime-local" :aria-label="t('planner.dateTime')" />
-          </label>
-          <button class="now" type="button" :class="{ on: when === null }" @click="when = null">{{ t('planner.now') }}</button>
-        </div>
-
-        <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
-          <Icon v-if="searching" name="spinner" />
-          <Icon v-else :name="formMatchesResult ? 'history' : 'search'" />
-          {{ formMatchesResult ? t('planner.refresh') : t('planner.search') }}
-        </button>
-      </form>
-
-      <section v-if="savedRows.length" class="saved" :aria-label="t('planner.saved.title')">
-        <h2 class="day">{{ t('planner.saved.title') }}</h2>
+      <section v-else id="planner-panel-saved" class="saved" role="tabpanel" aria-labelledby="planner-tab-saved">
         <template v-for="s in savedRows" :key="s.key">
           <p class="saved-route">
             <span class="saved-place">{{ s.fromLabel }} → {{ s.toLabel }}</span>
@@ -264,92 +391,22 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
             @pick="start(s.journey, s)"
           />
         </template>
-      </section>
 
-      <div class="results" aria-live="polite">
-        <p v-if="planError" class="error">
-          {{ planError }}
-          <button type="button" class="link" @click="submit">{{ t('planner.retry') }}</button>
-        </p>
-
-        <div v-if="showSkeleton" class="skeleton">
-          <span v-for="n in 3" :key="n" />
-        </div>
-
-        <template v-else-if="searchedAt !== null && resultPlaces">
-          <div class="result-head">
-            <span class="route-name">
-              <span class="route-main">{{ resultPlaces.from.name }} → {{ resultPlaces.to.name }}</span>
-              <span v-if="resultPlaces.via.length" class="route-via">
-                {{ t('planner.via.list', { places: viaNames(resultPlaces.via) }) }}
-              </span>
-            </span>
+        <div v-if="!savedRows.length" class="intro saved-empty">
+          <span class="intro-icon"><Icon name="bookmark" /></span>
+          <div class="saved-empty-text">
+            <i18n-t keypath="planner.saved.empty" tag="p" scope="global">
+              <template #action>
+                <b>{{ t('journey.save') }}</b>
+              </template>
+            </i18n-t>
+            <button type="button" class="link" @click="selectTab('search')">
+              <Icon name="search" />
+              {{ t('planner.saved.toSearch') }}
+            </button>
           </div>
-
-          <p v-if="journeys.length === 0 && !planError" class="empty">{{ t('planner.empty') }}</p>
-
-          <template v-else>
-            <button v-if="canPageEarlier" class="btn page-btn" type="button" :disabled="!!paging" @click="page('earlier')">
-              <Icon v-if="paging === 'earlier'" name="spinner" />
-              {{ t('common.earlier') }}
-            </button>
-
-            <template v-for="r in rows" :key="`${r.journey.dep}-${r.journey.arr}-${r.journey.legs.length}`">
-              <h2 v-if="r.day" class="day">{{ r.day }}</h2>
-              <JourneyCard
-                :journey="r.journey"
-                :now="now"
-                :from-label="resultPlaces.from.name"
-                :to-label="resultPlaces.to.name"
-                :via="resultPlaces.via.map((v) => v.place.name)"
-                :saved="isSaved(r.journey)"
-                :pick-label="startable(r.journey) ? t('journey.start') : undefined"
-                @live="openLive"
-                @save="toggleResult(r.journey)"
-                @pick="startResult(r.journey)"
-              />
-            </template>
-
-            <button v-if="canPageLater" class="btn page-btn" type="button" :disabled="!!paging" @click="page('later')">
-              <Icon v-if="paging === 'later'" name="spinner" />
-              {{ t('common.later') }}
-            </button>
-          </template>
-        </template>
-
-        <template v-else-if="!searching && !planError && recentSearches.length">
-          <h2 class="day">{{ t('planner.recentSearches') }}</h2>
-          <ul class="recent">
-            <li v-for="s in recentSearches" :key="searchKey(s)">
-              <button type="button" class="recent-main" @click="repeatSearch(s)">
-                <span class="recent-icon"><Icon name="history" /></span>
-                <span class="recent-text">
-                  <span class="recent-place" :class="{ mine: s.from.mine }">{{ s.from.name }}</span>
-                  <span v-if="s.via?.length" class="recent-via">{{ t('planner.via.list', { places: viaNames(s.via) }) }}</span>
-                  <span class="recent-place to">{{ s.to.name }}</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                class="recent-remove"
-                :aria-label="t('planner.removeSearch', { from: s.from.name, to: s.to.name })"
-                @click="forgetSearch(s)"
-              >
-                <Icon name="close" />
-              </button>
-            </li>
-          </ul>
-        </template>
-
-        <div v-else-if="!searching && !planError" class="intro">
-          <span class="intro-icon"><Icon name="route" /></span>
-          <i18n-t keypath="planner.intro" tag="p" scope="global">
-            <template #live>
-              <b>{{ t('planner.introLive') }}</b>
-            </template>
-          </i18n-t>
         </div>
-      </div>
+      </section>
     </div>
   </section>
 </template>
@@ -375,6 +432,89 @@ h1 {
   font-size: 26px;
   font-weight: 900;
   letter-spacing: -0.01em;
+}
+
+/* ---- search | saved ---- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 4px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tab svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* "Zapamiętane" with a count on a small phone */
+.tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab:hover {
+  background: var(--surface-soft);
+}
+
+.tab.active {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+/* a filled bookmark, like on a saved connection */
+.tab.active .bookmark {
+  fill: currentColor;
+}
+
+.tab:focus-visible {
+  outline: 3px solid var(--blue-soft);
+  outline-offset: 1px;
+}
+
+.tab-count {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.tab.active .tab-count {
+  background: var(--blue);
+  color: #fff;
 }
 
 /* ---- search form ---- */
@@ -678,11 +818,6 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 16px;
-}
-
-.saved .day {
-  margin-top: 0;
 }
 
 .saved-route {
@@ -708,6 +843,26 @@ h1 {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-mute);
+}
+
+.saved-empty .intro-icon {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+
+.intro.saved-empty b {
+  color: var(--blue-dark);
+}
+
+.saved-empty-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.saved-empty-text .link {
+  margin-left: -6px;
 }
 
 /* ---- results ---- */

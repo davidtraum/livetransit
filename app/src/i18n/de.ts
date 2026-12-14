@@ -342,8 +342,13 @@ const de = {
     retry: 'Erneut versuchen',
     refresh: 'Aktualisieren',
     empty: 'Keine Verbindung gefunden. Versuch eine andere Zeit oder Haltestelle.',
+    tabs: {
+      search: 'Suche',
+      saved: 'Gemerkt',
+    },
     saved: {
-      title: 'Gemerkte Verbindungen',
+      empty: 'Noch nichts gemerkt. Öffne in der Suche eine Verbindung und tipp auf {action} – sie bleibt hier bis 24 Stunden nach Ankunft.',
+      toSearch: 'Zur Suche',
     },
     recentSearches: 'Letzte Suchen',
     removeSearch: 'Suche {from} nach {to} entfernen',

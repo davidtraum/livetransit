@@ -136,6 +136,12 @@ export function removeVia(index: number) {
   viaStops.value = viaStops.value.filter((_, i) => i !== index)
 }
 
+// ---- view ----
+
+export type PlannerTab = 'search' | 'saved'
+/** the tab the planner shows: the search with its results, or the saved connections */
+export const plannerTab = ref<PlannerTab>('search')
+
 // ---- results ----
 
 export const journeys = shallowRef<Journey[]>([])
