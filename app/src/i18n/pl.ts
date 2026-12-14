@@ -474,6 +474,7 @@ const pl: Messages = {
     },
     map: 'Pokaż na mapie',
     alternatives: 'Alternatywy',
+    findAlternative: 'Znajdź alternatywę',
     end: 'Zakończ podróż',
     ended: 'Podróż zakończona.',
     adapted: 'Podróż zaktualizowana: dalej z {line}.',

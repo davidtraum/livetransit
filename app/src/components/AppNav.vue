@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { account } from '@/composables/useAccount'
 import { activeJourney, journeyBroken } from '@/composables/useJourney'
+import { TAB_PATH, tabOf } from '@/lib/tabs'
 import Avatar from './Avatar.vue'
 import Icon from './Icon.vue'
 
@@ -12,7 +13,8 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
-const onMap = computed(() => route.name === 'home' || route.name === 'trip' || route.name === 'stop')
+const tab = computed(() => tabOf(route.name))
+const onMap = computed(() => tab.value === 'map')
 
 // coming back to the map restores the selected vehicle
 const lastMapPath = ref('/')
@@ -28,27 +30,26 @@ const tabs = computed(() => [
     id: 'planner',
     label: t('nav.planner'),
     icon: 'route' as const,
-    active: route.name === 'planner',
+    active: tab.value === 'planner',
     here: route.name === 'planner',
-    to: '/verbindungen',
+    to: TAB_PATH.planner,
   },
   {
     id: 'journey',
     label: t('nav.journey'),
     icon: 'journey' as const,
-    // the journey on the map belongs to it; the tab leads back to the list
-    active: route.name === 'journey' || route.name === 'journeyMap',
+    active: tab.value === 'journey',
     here: route.name === 'journey',
-    to: '/fahrt',
+    to: TAB_PATH.journey,
   },
   {
     id: 'profile',
     label: t('nav.profile'),
     icon: 'person' as const,
     // the statistics and the rides belong to the profile; the tab leads back to it
-    active: route.name === 'profile' || route.name === 'stats' || route.name === 'rides',
+    active: tab.value === 'profile',
     here: route.name === 'profile',
-    to: '/profil',
+    to: TAB_PATH.profile,
   },
 ])
 

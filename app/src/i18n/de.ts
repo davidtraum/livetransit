@@ -468,6 +468,7 @@ const de = {
     },
     map: 'Auf der Karte zeigen',
     alternatives: 'Alternativen',
+    findAlternative: 'Alternative finden',
     end: 'Fahrt beenden',
     ended: 'Fahrt beendet.',
     adapted: 'Fahrt angepasst: weiter mit {line}.',

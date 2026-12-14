@@ -470,6 +470,7 @@ const it: Messages = {
     },
     map: 'Mostra sulla mappa',
     alternatives: 'Alternative',
+    findAlternative: 'Trova alternativa',
     end: 'Termina il viaggio',
     ended: 'Viaggio terminato.',
     adapted: 'Viaggio aggiornato: si prosegue con {line}.',
