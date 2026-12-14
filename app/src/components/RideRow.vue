@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DelayChip from '@/components/DelayChip.vue'
 import LineBadge from '@/components/LineBadge.vue'
-import { formatDistance, intlLocale } from '@/i18n'
+import { formatDistance, formatNumber, intlLocale } from '@/i18n'
 import { formatDuration, formatTime } from '@/lib/clock'
 
 /** One ride of the history: line, where from and to, when, how long, how far, how late. */
@@ -50,7 +50,11 @@ const dateText = computed(() =>
         </span>
       </span>
     </div>
-    <span class="points">{{ t('profile.ridePoints', ride.points) }}</span>
+    <!-- only "+15" to see; read out in full -->
+    <span class="points">
+      <span aria-hidden="true">{{ t('profile.ridePoints', { n: formatNumber(ride.points) }) }}</span>
+      <span class="visually-hidden">{{ t('profile.points', { n: formatNumber(ride.points) }, ride.points) }}</span>
+    </span>
   </li>
 </template>
 

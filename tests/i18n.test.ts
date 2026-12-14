@@ -146,7 +146,7 @@ describe('Italian in vue-i18n', () => {
     expect([0, 1, 3].map((n) => t('journey.transfers', n))).toEqual(['Diretto', '1 cambio', '3 cambi'])
     expect(t('trip.position.gpsHint', 1)).toBe('Posizione GPS da una persona a bordo con check-in')
     expect(t('trip.position.gpsHint', 4)).toBe('Posizione GPS da 4 persone a bordo con check-in')
-    expect([1, 2].map((n) => t('profile.ridePoints', n))).toEqual(['+1 punto', '+2 punti'])
+    expect([1, 2].map((n) => t('profile.points', n))).toEqual(['1 punto', '2 punti'])
     expect(t('profile.toNextLevel', { n: 1, level: 2 }, 1)).toBe('Manca 1 punto al livello 2')
   })
 

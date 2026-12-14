@@ -234,7 +234,7 @@ const it: Messages = {
     rides: 'I tuoi viaggi',
     noRides: 'Ancora nessun viaggio. Fai il check-in su un veicolo e il viaggio comparirà qui.',
     rideActive: 'in corso',
-    ridePoints: '+{n} punto | +{n} punti',
+    ridePoints: '+{n}',
     language: 'Lingua',
     languageAuto: 'Automatica (lingua del dispositivo)',
     languages: {

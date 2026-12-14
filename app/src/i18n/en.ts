@@ -228,7 +228,7 @@ const en: Messages = {
     rides: 'Your rides',
     noRides: 'No rides yet. Check in on a vehicle and the ride will show up here.',
     rideActive: 'ongoing',
-    ridePoints: '+{n} point | +{n} points',
+    ridePoints: '+{n}',
     language: 'Language',
     languageAuto: 'Automatic (device language)',
     languages: {

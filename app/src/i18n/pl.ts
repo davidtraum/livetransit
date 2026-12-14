@@ -238,7 +238,7 @@ const pl: Messages = {
     rides: 'Twoje przejazdy',
     noRides: 'Brak przejazdów. Zamelduj się w pojeździe, a przejazd pojawi się tutaj.',
     rideActive: 'w trakcie',
-    ridePoints: '+{n} punkt | +{n} punkty | +{n} punktów',
+    ridePoints: '+{n}',
     language: 'Język',
     languageAuto: 'Automatycznie (język urządzenia)',
     languages: {
