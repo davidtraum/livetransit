@@ -440,6 +440,13 @@ async function handleMe(req: Request, path: string, env: Env): Promise<Response>
     const history: RideHistory | null = await account.rides(secret)
     return history ? json(JSON.stringify(history)) : error(401, 'unauthorized')
   }
+  if (path.startsWith('/api/me/rides/') && method === 'DELETE') {
+    const id = path.slice('/api/me/rides/'.length)
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return error(400, 'invalid ride')
+    const view = await account.deleteRide(secret, id)
+    if (view === null) return error(401, 'unauthorized')
+    return view ? json(JSON.stringify(view)) : error(404, 'no such ride')
+  }
   if (path === '/api/me' && method === 'DELETE') {
     return (await account.deleteAccount(secret)) ? json(JSON.stringify({ ok: true })) : error(401, 'unauthorized')
   }

@@ -307,6 +307,13 @@ const en: Messages = {
     none: 'No ride matches your search.',
     reset: 'Reset filters',
     more: 'Show more',
+    delete: 'Delete ride',
+    deleteTitle: 'Delete this ride?',
+    deleteText: 'The ride will be removed from your history for good.',
+    deleteTextPoints:
+      'The ride will be removed from your history for good and its {n} point will be deducted. | The ride will be removed from your history for good and its {n} points will be deducted.',
+    deleteConfirm: 'Delete',
+    deleteFailed: 'The ride could not be deleted. Please try again.',
   },
   planner: {
     title: 'Journeys',

@@ -317,6 +317,13 @@ const pl: Messages = {
     none: 'Żaden przejazd nie pasuje do wyszukiwania.',
     reset: 'Wyczyść filtry',
     more: 'Pokaż więcej',
+    delete: 'Usuń przejazd',
+    deleteTitle: 'Usunąć przejazd?',
+    deleteText: 'Przejazd zostanie trwale usunięty z Twojej historii.',
+    deleteTextPoints:
+      'Przejazd zostanie trwale usunięty z Twojej historii, a {n} punkt zostanie odjęty. | Przejazd zostanie trwale usunięty z Twojej historii, a {n} punkty zostaną odjęte. | Przejazd zostanie trwale usunięty z Twojej historii, a {n} punktów zostanie odjętych.',
+    deleteConfirm: 'Usuń',
+    deleteFailed: 'Nie udało się usunąć przejazdu. Spróbuj ponownie.',
   },
   planner: {
     title: 'Połączenia',

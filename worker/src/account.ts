@@ -307,6 +307,42 @@ export class AccountStore {
     return rides.slice(0, limit)
   }
 
+  /**
+   * Deletes a finished ride from the history, with its points and its time on board.
+   * The ride going on cannot be deleted. False if the account keeps no such ride.
+   * Call only after `authenticate`.
+   */
+  async deleteRide(id: string): Promise<boolean> {
+    const a = this.account
+    if (!a) return false
+    for (const month of this.rideMonthList()) {
+      const rides = await this.monthRides(month)
+      const ride = rides.find((r) => r.id === id)
+      if (!ride) continue
+      const left = rides.filter((r) => r !== ride)
+      this.months.set(month, left)
+      const rideMonths = { ...a.rideMonths }
+      if (left.length) {
+        rideMonths[month] = left.length
+        await this.storage.put(rideKey(month), left)
+      } else {
+        delete rideMonths[month]
+        await this.storage.delete(rideKey(month))
+      }
+      // the points of the ride are whole minutes off the total, so every other ride keeps its own
+      const current = this.account ?? a
+      this.account = {
+        ...current,
+        rideMonths,
+        closedSeconds: Math.max(0, current.closedSeconds - ride.points * ACCOUNT.secondsPerPoint),
+        boardSeconds: Math.max(0, (current.boardSeconds ?? current.closedSeconds) - ride.seconds),
+      }
+      await this.storage.put(KEYS.account, this.account)
+      return true
+    }
+    return false
+  }
+
   /** Name, picture and level for the chat; call only after `authenticate`. */
   identity(): ChatIdentity {
     const a = this.account

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { ModeGroup } from '@shared/types'
+import type { ModeGroup, RideRecord } from '@shared/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import ActionSheet from '@/components/ActionSheet.vue'
 import Icon from '@/components/Icon.vue'
 import RideRow from '@/components/RideRow.vue'
 import { useRideHistory } from '@/composables/useRideHistory'
@@ -20,7 +21,39 @@ function back() {
   else void router.push('/profil')
 }
 
-const { rides, loading, failed, load } = useRideHistory()
+const { rides, loading, failed, load, remove } = useRideHistory()
+
+/* ---- deleting a ride ---- */
+
+const deleting = ref<RideRecord | null>(null)
+const deleteOpen = ref(false)
+const deleteBusy = ref(false)
+const deleteError = ref(false)
+
+function askDelete(ride: RideRecord) {
+  deleting.value = ride
+  deleteError.value = false
+  deleteOpen.value = true
+}
+
+async function confirmDelete() {
+  const ride = deleting.value
+  if (!ride || deleteBusy.value) return
+  deleteBusy.value = true
+  const ok = await remove(ride.id)
+  deleteBusy.value = false
+  if (ok) deleteOpen.value = false
+  else deleteError.value = true
+}
+
+/** "S6 Düsseldorf Hbf → Essen Hbf, 14. Dez." for the question */
+const deletingName = computed(() => {
+  const r = deleting.value
+  if (!r) return ''
+  const route = r.from && r.to ? `${r.from} → ${r.to}` : r.headsign ? `→ ${r.headsign}` : ''
+  const day = new Date(r.startedAt * 1000).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
+  return [r.line, route].filter(Boolean).join(' ') + ', ' + day
+})
 
 /* ---- filter ---- */
 
@@ -171,7 +204,7 @@ const ridesText = (n: number) => t('stats.rides', { n: formatNumber(n) }, n)
             {{ m.title }} <span class="month-value">{{ ridesText(m.count) }}</span>
           </h2>
           <ul class="card list">
-            <RideRow v-for="r in m.shown" :key="r.id" :ride="r" date="day" />
+            <RideRow v-for="r in m.shown" :key="r.id" :ride="r" date="day" deletable @delete="askDelete(r)" />
           </ul>
         </template>
         <button v-if="matches.length > listLimit" class="btn more" type="button" @click="listLimit += PAGE">
@@ -179,6 +212,21 @@ const ridesText = (n: number) => t('stats.rides', { n: formatNumber(n) }, n)
         </button>
       </template>
     </div>
+
+    <ActionSheet :open="deleteOpen" :title="t('rides.deleteTitle')" @close="deleteOpen = false">
+      <p class="sheet-hint">
+        <b>{{ deletingName }}</b><br />
+        {{ deleting?.points ? t('rides.deleteTextPoints', { n: formatNumber(deleting.points) }, deleting.points) : t('rides.deleteText') }}
+      </p>
+      <p v-if="deleteError" class="sheet-error" role="alert">{{ t('rides.deleteFailed') }}</p>
+      <div class="sheet-actions">
+        <button class="btn" type="button" @click="deleteOpen = false">{{ t('common.cancel') }}</button>
+        <button class="btn danger" type="button" :disabled="deleteBusy" @click="confirmDelete">
+          <Icon v-if="deleteBusy" name="spinner" />
+          {{ t('rides.deleteConfirm') }}
+        </button>
+      </div>
+    </ActionSheet>
   </section>
 </template>
 
@@ -443,6 +491,53 @@ h1 {
 .more {
   width: 100%;
   margin-top: 12px;
+}
+
+/* ---- delete dialog ---- */
+.sheet-hint {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.sheet-hint b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sheet-error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--red-dark);
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sheet-actions .btn {
+  flex: 1 1 140px;
+}
+
+.btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn.danger {
+  background: var(--red);
+  border-color: var(--red-dark);
+  color: #fff;
 }
 
 @media (min-width: 768px) {

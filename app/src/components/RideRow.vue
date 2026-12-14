@@ -3,6 +3,7 @@ import type { RideRecord } from '@shared/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DelayChip from '@/components/DelayChip.vue'
+import Icon from '@/components/Icon.vue'
 import LineBadge from '@/components/LineBadge.vue'
 import { formatDistance, formatNumber, intlLocale } from '@/i18n'
 import { formatDuration, formatTime } from '@/lib/clock'
@@ -12,7 +13,10 @@ const props = defineProps<{
   ride: RideRecord
   /** put the date before the times (lists that are not grouped by day): weekday and day, or with the month */
   date?: 'day' | 'full'
+  /** offer to delete the ride (finished rides only) */
+  deletable?: boolean
 }>()
+const emit = defineEmits<{ delete: [] }>()
 
 const { t } = useI18n()
 
@@ -55,6 +59,16 @@ const dateText = computed(() =>
       <span aria-hidden="true">{{ t('profile.ridePoints', { n: formatNumber(ride.points) }) }}</span>
       <span class="visually-hidden">{{ t('profile.points', { n: formatNumber(ride.points) }, ride.points) }}</span>
     </span>
+    <button
+      v-if="deletable && !ride.active"
+      class="delete"
+      type="button"
+      :aria-label="t('rides.delete')"
+      :title="t('rides.delete')"
+      @click="emit('delete')"
+    >
+      <Icon name="trash" />
+    </button>
   </li>
 </template>
 
@@ -137,5 +151,30 @@ const dateText = computed(() =>
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.delete {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  margin: -6px -8px -6px -4px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-mute);
+  cursor: pointer;
+}
+
+.delete:hover,
+.delete:focus-visible {
+  background: var(--red-soft);
+  color: var(--red-dark);
+}
+
+.delete svg {
+  width: 18px;
+  height: 18px;
 }
 </style>

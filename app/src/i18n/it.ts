@@ -313,6 +313,13 @@ const it: Messages = {
     none: 'Nessun viaggio corrisponde alla ricerca.',
     reset: 'Azzera i filtri',
     more: 'Mostra altri',
+    delete: 'Elimina viaggio',
+    deleteTitle: 'Eliminare il viaggio?',
+    deleteText: 'Il viaggio verrà rimosso definitivamente dalla tua cronologia.',
+    deleteTextPoints:
+      'Il viaggio verrà rimosso definitivamente dalla tua cronologia e il suo {n} punto verrà detratto. | Il viaggio verrà rimosso definitivamente dalla tua cronologia e i suoi {n} punti verranno detratti.',
+    deleteConfirm: 'Elimina',
+    deleteFailed: 'Non è stato possibile eliminare il viaggio. Riprova.',
   },
   planner: {
     title: 'Collegamenti',

@@ -40,6 +40,12 @@ export class Account extends DurableObject<Env> {
     return (await this.store.authenticate(secret, now())) ? { rides: await this.store.rides() } : null
   }
 
+  /** Deletes a finished ride from the history; null for an unknown session, false for an unknown ride. */
+  async deleteRide(secret: string, id: string): Promise<AccountView | null | false> {
+    if (!(await this.store.authenticate(secret, now()))) return null
+    return (await this.store.deleteRide(id)) ? await this.store.view() : false
+  }
+
   /** Changes the display name, unless Jev finds it offensive. */
   async rename(secret: string, raw: string): Promise<AccountResult> {
     if (!(await this.store.authenticate(secret, now()))) return UNAUTHORIZED

@@ -380,6 +380,39 @@ describe('AccountStore', () => {
     expect(await restarted.rides()).toHaveLength(30)
   })
 
+  it('deletes a finished ride with its points and time, but not the one going on', async () => {
+    const storage = memoryStorage()
+    const store = new AccountStore(storage, ACCOUNT_ID)
+    const t1 = Date.UTC(2026, 0, 10) / 1000
+    const t2 = Date.UTC(2026, 1, 10) / 1000
+    const { secret } = await store.signIn(GOOGLE, null, t1)
+    for (const [trip, t] of [['trip-1', t1], ['trip-2', t2]] as const) {
+      await store.recordRide(ride(trip), t)
+      await store.recordRide(ride(trip), t + 630)
+      await store.endRide(trip, t + 631)
+    }
+    await store.recordRide(ride('trip-3'), t2 + 1000)
+    await store.recordRide(ride('trip-3'), t2 + 1300)
+    expect(await store.view()).toMatchObject({ points: 26, rideCount: 3, seconds: 1560 })
+
+    const [open, second, first] = await store.rides()
+    expect(await store.deleteRide(open.id)).toBe(false)
+    expect(await store.deleteRide('nope')).toBe(false)
+    expect(await store.deleteRide(first.id)).toBe(true)
+    expect(await store.deleteRide(first.id)).toBe(false)
+    expect((await store.rides()).map((r) => r.trip)).toEqual(['trip-3', 'trip-2'])
+    expect(await store.view()).toMatchObject({ points: 16, rideCount: 2, seconds: 930 })
+    expect(storage.data.has('rides:2026-01')).toBe(false)
+
+    const restarted = new AccountStore(storage, ACCOUNT_ID)
+    expect(await restarted.authenticate(secret, t2 + 1400)).toBe(true)
+    expect((await restarted.rides()).map((r) => [r.trip, r.points])).toEqual([
+      ['trip-3', 5],
+      ['trip-2', 11],
+    ])
+    expect((await restarted.view()).points).toBe(16)
+  })
+
   it('lets rides older than five years go, the points stay', async () => {
     const storage = memoryStorage()
     const store = new AccountStore(storage, ACCOUNT_ID)

@@ -7,6 +7,7 @@ import {
   ApiError,
   choosePictureSource,
   deleteAccount as deleteAccountRequest,
+  deleteRide as deleteRideRequest,
   endSession,
   fetchAccount,
   fetchAuthConfig,
@@ -121,6 +122,21 @@ export async function changePicture(file: File): Promise<ChangeResult> {
 
 export function usePictureSource(source: 'google' | 'none'): Promise<ChangeResult> {
   return change(() => choosePictureSource(source))
+}
+
+/** Deletes a finished ride from the history; a ride the server no longer has counts as deleted. */
+export async function deleteRide(id: string): Promise<boolean> {
+  try {
+    keep(await deleteRideRequest(id))
+    return true
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) {
+      void refreshAccount()
+      return true
+    }
+    checkSession(e)
+    return false
+  }
 }
 
 /** Deletes the account on the server with everything in it; false if that did not work. */

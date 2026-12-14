@@ -249,6 +249,11 @@ export function fetchRides(signal?: AbortSignal): Promise<RideHistory> {
   return getJson('/api/me/rides', signal, true)
 }
 
+/** Deletes a finished ride from the history (with its points); resolves to the account as it is then. */
+export function deleteRide(id: string): Promise<AccountView> {
+  return postForJson(`/api/me/rides/${encodeURIComponent(id)}`, undefined, 'DELETE')
+}
+
 /** Rejects with ApiError 422 when Jev finds the name offensive. */
 export function renameAccount(name: string): Promise<AccountView> {
   return postForJson('/api/me/name', { name })

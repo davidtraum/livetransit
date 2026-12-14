@@ -1,7 +1,7 @@
 import type { RideRecord } from '@shared/types'
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { accountReady, checkSession, signedIn } from '@/composables/useAccount'
+import { accountReady, checkSession, deleteRide, signedIn } from '@/composables/useAccount'
 import { fetchRides } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 
@@ -35,6 +35,13 @@ export function useRideHistory() {
     }
   }
 
+  /** Deletes a finished ride (with its points); false if that did not work. */
+  async function remove(id: string): Promise<boolean> {
+    if (!(await deleteRide(id))) return false
+    if (rides.value) rides.value = rides.value.filter((r) => r.id !== id)
+    return true
+  }
+
   // only for the signed-in: without an account there is nothing to show
   watch(
     [accountReady, signedIn],
@@ -48,5 +55,5 @@ export function useRideHistory() {
 
   onBeforeUnmount(() => controller?.abort())
 
-  return { rides, loading, failed, now, load }
+  return { rides, loading, failed, now, load, remove }
 }

@@ -311,6 +311,13 @@ const de = {
     none: 'Keine Fahrt passt zu deiner Suche.',
     reset: 'Filter zurücksetzen',
     more: 'Mehr anzeigen',
+    delete: 'Fahrt löschen',
+    deleteTitle: 'Fahrt löschen?',
+    deleteText: 'Die Fahrt wird endgültig aus deinem Verlauf entfernt.',
+    deleteTextPoints:
+      'Die Fahrt wird endgültig aus deinem Verlauf entfernt und ihr {n} Punkt wird abgezogen. | Die Fahrt wird endgültig aus deinem Verlauf entfernt und ihre {n} Punkte werden abgezogen.',
+    deleteConfirm: 'Löschen',
+    deleteFailed: 'Die Fahrt konnte nicht gelöscht werden. Bitte versuch es noch einmal.',
   },
   planner: {
     title: 'Verbindungen',
