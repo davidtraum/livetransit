@@ -267,6 +267,24 @@ const altAfter = computed(() => {
   return jj && pos ? alternativesAfter(jj, pos, checkin.value?.tripId ?? null, a.value?.incomplete) : null
 })
 
+/**
+ * The status line with the way to the alternatives comes after that ride, unless a change follows that has its own
+ * button. Kept when the ride itself fails (falls out, does not stop): then only planning from where you are helps.
+ */
+const statusAfter = computed(() => {
+  const at = altAfter.value
+  if (at == null) return null
+  const next = rows.value[rows.value.findIndex((r) => r.kind === 'ride' && r.index === at) + 1]
+  if (next?.kind !== 'change' || next.past) return at
+  return journeyProblems.value.some((i) => i.leg === at && (i.kind === 'cancelled' || i.kind === 'skipped')) ? at : null
+})
+
+/** a bar beside a change or walk runs on to the stop below, unless another bar or the missing way on comes next */
+function openEnd(ri: number): boolean {
+  const next = rows.value[ri + 1]
+  return next ? next.kind !== 'ride' : !!gap.value
+}
+
 const altOpen = ref(false)
 /** the ride a change leads to, when the alternatives are asked for at that change; null = from where you are */
 const altAt = ref<number | null>(null)
@@ -467,29 +485,31 @@ async function startCheckin() {
             <p class="guide-title arrived"><Icon name="check" />{{ t('current.arrived') }}</p>
           </li>
 
-          <template v-for="r in rows" :key="r.key">
-            <li v-if="r.kind === 'walk'" class="step" :class="{ past: r.past }">
-              <Icon name="walk" />
-              <span>
-                <b>{{ walkText(r.leg) }}</b>
-                <template v-if="r.place"> · {{ r.to ? t('journey.walkTo', { place: r.place }) : t('journey.walkFrom', { place: r.place }) }}</template>
-              </span>
+          <template v-for="(r, ri) in rows" :key="r.key">
+            <!-- walks and changes look like rides: a bar beside them, dotted while on foot -->
+            <li v-if="r.kind === 'walk'" class="bar-row dotted" :class="{ past: r.past, open: openEnd(ri) }">
+              <p class="bar-walk">
+                <Icon name="walk" />
+                <span>
+                  <b>{{ walkText(r.leg) }}</b>
+                  <template v-if="r.place"> · {{ r.to ? t('journey.walkTo', { place: r.place }) : t('journey.walkFrom', { place: r.place }) }}</template>
+                </span>
+              </p>
             </li>
 
-            <!-- a change looks like a ride: a bar beside it (dotted while on foot), the time to change and the way on foot -->
             <li
               v-else-if="r.kind === 'change'"
-              class="change"
-              :class="[{ past: r.past, current: r.current, walking: r.walk > 0 }, r.issue?.severity]"
+              class="bar-row"
+              :class="[{ past: r.past, current: r.current, dotted: r.walk > 0, open: openEnd(ri) }, r.issue?.severity]"
             >
-              <p class="change-title">
+              <p class="bar-title">
                 <Icon v-if="r.issue" name="alert" />
                 <span>
                   <b>{{ r.issue ? issueText(r.issue) : viaNames.has(normalize(r.at)) ? t('journey.stayAt', { place: r.at }) : t('journey.transfer') }}</b>
                   <template v-if="r.seconds > 0"> · {{ formatDuration(r.seconds) }}</template>
                 </span>
               </p>
-              <p v-if="r.walk" class="change-walk">
+              <p v-if="r.walk" class="bar-walk">
                 <Icon name="walk" />
                 {{ walkFor(r.walk, r.distance) }}
               </p>
@@ -620,7 +640,7 @@ async function startCheckin() {
             </li>
 
             <!-- how the rest is going, and the way to other connections for it -->
-            <li v-if="r.kind === 'ride' && r.index === altAfter" class="alt">
+            <li v-if="r.kind === 'ride' && r.index === statusAfter" class="alt">
               <button class="status" :class="status.cls" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">
                 <Icon :name="status.icon" class="status-icon" />
                 <span class="status-text">{{ status.text }}</span>
@@ -1429,8 +1449,8 @@ h1 {
   font-weight: 500;
 }
 
-/* a change between two rides: like a ride, with a bar beside it */
-.change {
+/* changes and walks: like a ride, with a bar beside it */
+.bar-row {
   --bar: var(--line-dark);
   position: relative;
   display: flex;
@@ -1440,49 +1460,54 @@ h1 {
   padding: 12px 0 12px calc(var(--rail-x) + 28px);
 }
 
-.change::before {
+.bar-row::before {
   content: '';
   position: absolute;
   left: calc(var(--rail-x) + 5px);
   top: 2px;
-  bottom: 2px;
+  bottom: -10px;
   width: 6px;
   border-radius: 3px;
   background: var(--bar);
 }
 
-/* up close to the stops of the rides around it (not into the box of the ride you are on, nor the status line) */
-.ride:not(.current) + .change:not(.current)::before {
+/* up close to the stop of the ride above (not into the box of the ride you are on, nor the status line) */
+.ride:not(.current) + .bar-row:not(.current)::before {
   top: -10px;
 }
 
-.change:not(.current)::before {
-  bottom: -10px;
+/* another bar or the missing way on below: no stop to run on to */
+.bar-row.open::before {
+  bottom: 2px;
+}
+
+.bar-row + .bar-row::before {
+  top: 0;
 }
 
 /* on foot: dotted */
-.change.walking {
+.bar-row.dotted {
   --bar: var(--ink-mute);
 }
 
-.change.walking::before {
+.bar-row.dotted::before {
   border-radius: 0;
   background: radial-gradient(circle, var(--bar) 2.5px, transparent 3px) center top / 6px 10px repeat-y;
 }
 
-.change.warning {
+.bar-row.warning {
   --bar: var(--orange);
 }
 
-.change.problem {
+.bar-row.problem {
   --bar: var(--red);
 }
 
-.change p {
+.bar-row p {
   margin: 0;
 }
 
-.change-title {
+.bar-title {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1491,35 +1516,40 @@ h1 {
   color: var(--ink-soft);
 }
 
-.change-title b {
+.bar-title b {
   font-weight: 700;
   color: var(--ink);
 }
 
-.change.warning .change-title,
-.change.warning .change-title b {
+.bar-row.warning .bar-title,
+.bar-row.warning .bar-title b {
   color: var(--orange-dark);
 }
 
-.change.problem .change-title,
-.change.problem .change-title b {
+.bar-row.problem .bar-title,
+.bar-row.problem .bar-title b {
   color: var(--red-dark);
 }
 
-.change-title svg,
-.change-walk svg {
+.bar-title svg,
+.bar-walk svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
 }
 
-.change-walk {
+.bar-walk {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 14px;
   font-weight: 500;
   color: var(--ink-soft);
+}
+
+.bar-walk b {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 /* plain: the rest of the journey from this change on */
@@ -1543,7 +1573,7 @@ h1 {
 }
 
 /* changing right now: tinted like the ride you are on */
-.change.current {
+.bar-row.current {
   margin: 4px -10px;
   padding-right: 10px;
   padding-left: calc(var(--rail-x) + 38px);
@@ -1551,13 +1581,13 @@ h1 {
   background: var(--surface-soft);
 }
 
-.change.current::before {
+.bar-row.current::before {
   left: calc(var(--rail-x) + 15px);
   top: 8px;
   bottom: 8px;
 }
 
-/* walks to the first and from the last ride, and the missing way on */
+/* the missing way on */
 .step {
   display: flex;
   align-items: center;

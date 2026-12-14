@@ -25,16 +25,17 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 - **Fahrt (dritter Tab):** die Fahrt, auf der man gerade ist. Auswählen mit „Fahrt starten“ an einer Verbindung im
   Planer (auch an gemerkten), im leeren Tab aus den gemerkten Verbindungen oder „Als Fahrt verfolgen“ für den laufenden
   Check-in. Wer ohne Fahrt direkt in ein Fahrzeug eincheckt, hat diese Fahrt (Einstieg bis Ausstieg) gleich als Fahrt.
-  Oben Ziel und Ankunft (mit Verspätung, noch wie lange), darunter eine Zeile, wie es läuft („Alles im Plan“,
-  sonst das schlimmste Problem zuerst, rot oder orange) und dahinter der Weg zu den Alternativen. Oben im Verlauf steht,
+  Oben Ziel und Ankunft (mit Verspätung, noch wie lange). Nach der aktuellen Fahrt eine Zeile, wie es läuft („Alles im
+  Plan“, sonst das schlimmste Problem zuerst, rot oder orange) mit dem Weg zu den Alternativen – aber nur, wenn danach kein
+  Umstieg mit eigenem „Alternative finden“ kommt oder die Fahrt selbst ausfällt bzw. nicht hält. Oben im Verlauf steht,
   was jetzt zu tun ist (`journeyGuide`): „Deine Fahrt startet in 19 min“ mit „Mach dich auf den Weg zu …“ (ab 30 min vor
   dem Losgehen, Fußwege eingerechnet), „Umsteigen in …“ mit „Weiter in 4 min“, an Bord „Nächster Umstieg voraussichtlich
   in 20 min in …“ bzw. „Ankunft in … voraussichtlich in …“, am Ende der Fußweg zur Adresse; dazu das nächste Fahrzeug mit
   Zeit und Gleis. Ab 3 min vor der Abfahrt und während der Fahrt fragt es „Sitzt du schon in RB 44?“ mit „Einchecken“
   (Ausstieg der Fahrt markiert), eingecheckt heißt es „Du bist eingecheckt“. Darunter der Verlauf:
-  Fahrten mit Gleisen und Live-Zeiten; Umstiege wie Fahrten mit einem Balken daneben (gepunktet, wenn man zu Fuß geht,
-  orange/rot bei knappem oder gefährdetem Anschluss), mit Umsteigezeit, Fußweg und „Alternative finden“ (plant den Rest
-  ab dem Ausstieg vor diesem Umstieg neu); Fußwege, „Jetzt“ dort, wo man gerade ist (nächster
+  Fahrten mit Gleisen und Live-Zeiten; Umstiege und Fußwege wie Fahrten mit einem Balken daneben (gepunktet, wenn man zu
+  Fuß geht, orange/rot bei knappem oder gefährdetem Anschluss), Umstiege mit Umsteigezeit, Fußweg und „Alternative finden“
+  (plant den Rest ab dem Ausstieg vor diesem Umstieg neu); „Jetzt“ dort, wo man gerade ist (nächster
   Halt, Abfahrt in …), Erledigtes blass; ein Kartensymbol öffnet ein fahrendes Fahrzeug live auf der Karte.
   **Fahrt auf der Karte:** „Karte“ oben neben dem Ziel zeigt die ganze Fahrt auf der Karte (`#/fahrt/karte`): jede
   Fahrt entlang der Gleise in der Farbe ihres Verkehrsmittels (Erledigtes grau), Halte unterwegs als kleine Punkte,
