@@ -667,15 +667,17 @@ h1 {
   height: 16px;
 }
 
+/* flush with the markers and the date/time button: same edge, border and padding as .when,
+   so the plus lines up with its clock and the label with its text */
 .add-via {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 6px;
+  gap: 8px;
   min-height: 36px;
-  margin: -8px 0 -2px 34px;
-  padding: 0 10px;
-  border: 0;
+  margin: -8px 0 -2px;
+  padding: 0 12px;
+  border: 1px solid transparent;
   border-radius: 10px;
   background: none;
   font-size: 14px;
@@ -694,8 +696,9 @@ h1 {
 }
 
 .add-via svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 .swap {
