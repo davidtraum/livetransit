@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { chatUnread } from '@/composables/useChat'
 import { checkin, checkinState, checkinStateText, endCheckin, startCheckin } from '@/composables/useCheckin'
+import { activeJourney, currentJourney } from '@/composables/useJourney'
 import { isDesktop } from '@/composables/useLayout'
 import { rememberStop } from '@/composables/useStops'
 import { toast } from '@/composables/useToast'
@@ -22,6 +23,7 @@ import {
 import { getVehicle } from '@/composables/useVehicles'
 import { modeLabel } from '@/i18n'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
+import { journeyCurrent, suggestedAlights } from '@/lib/journey'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 import AlightSheet from './AlightSheet.vue'
 import DelayChip from './DelayChip.vue'
@@ -159,6 +161,14 @@ const alightOptions = computed(() => {
   if (!t || !p || p.finished) return []
   const from = firstAlightIndex(p)
   return t.stops.map((stop, index) => ({ stop, index })).filter(({ stop, index }) => index >= from && !stop.cancelled)
+})
+
+/** During a journey ("Fahrt" tab): the stops where getting off fits it. */
+const suggestedStops = computed(() => {
+  const a = activeJourney.value
+  const j = currentJourney.value
+  if (!a || !j || !trip.value || !journeyCurrent(a, now.value)) return []
+  return suggestedAlights(j, a.goal, trip.value.id, alightOptions.value, now.value)
 })
 
 function onCheckinButton() {
@@ -389,6 +399,7 @@ onBeforeUnmount(() => {
       :line="line"
       :options="alightOptions"
       :other-line="otherCheckin?.line"
+      :suggested="suggestedStops"
       @pick="pickAlight"
       @close="closePicker"
     />

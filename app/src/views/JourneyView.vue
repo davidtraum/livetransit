@@ -1,0 +1,1150 @@
+<script setup lang="ts">
+import type { Journey, JourneyStop, JourneyTransitLeg, JourneyWalkLeg } from '@shared/types'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import AlternativesSheet from '@/components/AlternativesSheet.vue'
+import Icon from '@/components/Icon.vue'
+import LineBadge from '@/components/LineBadge.vue'
+import { checkin } from '@/composables/useCheckin'
+import {
+  activeJourney,
+  currentJourney,
+  endJourney,
+  followCheckin,
+  followJourney,
+  journeyNow,
+  journeyPos,
+  journeyProblems,
+  journeyViewOpen,
+} from '@/composables/useJourney'
+import { savedJourneys, type SavedJourney } from '@/composables/useSavedJourneys'
+import { toast } from '@/composables/useToast'
+import { following } from '@/composables/useTrip'
+import { formatDistance, modeLabel } from '@/i18n'
+import { formatDay, formatDuration, formatTime, sameDay } from '@/lib/clock'
+import { changeTimes, isRide, shiftedTail, type JourneyIssue } from '@/lib/journey'
+import { normalize } from '@/lib/recents'
+import { MODE_STYLE, splitLineName } from '@/lib/theme'
+
+/** Third tab: the journey you are on, live – changes, where you are and what goes wrong. */
+const { t } = useI18n()
+const router = useRouter()
+
+onMounted(() => (journeyViewOpen.value = true))
+onBeforeUnmount(() => (journeyViewOpen.value = false))
+
+const a = activeJourney
+const j = currentJourney
+const now = journeyNow
+
+const tail = computed(() => (j.value && a.value ? shiftedTail(j.value, a.value.tail) : null))
+const tailSeconds = computed(() => (a.value?.tail ? a.value.tail.arr - a.value.tail.dep : 0))
+const ended = computed(() => journeyPos.value?.kind === 'end' && !a.value?.incomplete)
+const realtime = computed(() => !!j.value?.legs.some((l) => isRide(l) && l.realtime))
+
+/* ---- header: where to, when ---- */
+
+/** at the goal; unknown while the way there is missing */
+const arrival = computed(() => {
+  const jj = j.value
+  if (!jj || a.value?.incomplete) return null
+  return { time: jj.arr + tailSeconds.value, scheduled: jj.scheduledArr + tailSeconds.value }
+})
+
+function delayClass(actual: number | null, scheduled: number | null): string {
+  if (actual == null || scheduled == null || !realtime.value) return ''
+  const min = Math.round((actual - scheduled) / 60)
+  return min <= -1 ? 'early' : min >= 1 ? 'late' : 'ontime'
+}
+
+const remaining = computed(() => {
+  const arr = arrival.value?.time
+  return arr != null && arr > now.value ? formatDuration(arr - now.value) : null
+})
+
+/* ---- status: one line, the worst first ---- */
+
+const lineName = (line: string | null) => (line ? splitLineName(line).line : '')
+
+function issueText(i: JourneyIssue): string {
+  return t(`current.issue.${i.kind}`, { line: lineName(i.line), place: i.place ?? '', track: i.track ?? '', n: i.minutes ?? 0 })
+}
+
+/** the way on from the last ride to the goal is missing (no connection found after a change) */
+const gap = computed(() => journeyProblems.value.find((i) => i.kind === 'gap') ?? null)
+
+const status = computed(() => {
+  if (ended.value) return { cls: 'ok', icon: 'check' as const, text: t('current.arrived'), more: 0 }
+  const top = journeyProblems.value[0]
+  if (top) return { cls: top.severity, icon: 'alert' as const, text: issueText(top), more: journeyProblems.value.length - 1 }
+  if (!realtime.value) return { cls: 'plain', icon: 'clock' as const, text: t('current.noRealtime'), more: 0 }
+  return { cls: 'ok', icon: 'check' as const, text: t('current.ok'), more: 0 }
+})
+
+/* ---- the course of the journey ---- */
+
+type Row =
+  | { kind: 'walk'; key: string; leg: JourneyWalkLeg; place: string | null; to: boolean; past: boolean }
+  | { kind: 'ride'; key: string; index: number; leg: JourneyTransitLeg; past: boolean; current: boolean; issue: JourneyIssue | null }
+  | { kind: 'change'; key: string; index: number; seconds: number; walk: number; at: string; past: boolean; current: boolean; issue: JourneyIssue | null }
+
+const departed = (s: JourneyStop) => (s.time ?? s.scheduled ?? 0) <= now.value
+const issueAt = (leg: number, kinds: JourneyIssue['kind'][]) => journeyProblems.value.find((i) => i.leg === leg && kinds.includes(i.kind)) ?? null
+
+const rows = computed<Row[]>(() => {
+  const jj = j.value
+  const pos = journeyPos.value
+  if (!jj || !pos) return []
+  const out: Row[] = []
+  // before where you are (checked in to a later ride, say): done, whatever the clock says
+  const behind = (i: number) => pos.kind === 'end' || ((pos.kind === 'ride' || pos.kind === 'change') && i < pos.leg)
+  let prev: number | null = null
+  let walks: { leg: JourneyWalkLeg; i: number }[] = []
+  jj.legs.forEach((leg, i) => {
+    if (leg.kind === 'walk') {
+      walks.push({ leg, i })
+      return
+    }
+    if (prev === null) {
+      // to the first stop: from the address searched from
+      for (const w of walks) out.push({ kind: 'walk', key: `w${w.i}`, leg: w.leg, place: w.leg.from ?? a.value?.fromLabel ?? null, to: false, past: departed(leg.from) })
+    } else {
+      const c = changeTimes(jj, prev, i)
+      const at = (jj.legs[prev] as JourneyTransitLeg).to.name
+      out.push({
+        kind: 'change',
+        key: `c${i}`,
+        index: i,
+        seconds: c.available,
+        walk: c.needed,
+        at,
+        past: behind(i) || departed(leg.from),
+        current: pos.kind === 'change' && pos.leg === i,
+        issue: issueAt(i, ['missed', 'tight']),
+      })
+    }
+    walks = []
+    prev = i
+    out.push({
+      kind: 'ride',
+      key: `r${i}`,
+      index: i,
+      leg,
+      past: behind(i) || (departed(leg.to) && !(pos.kind === 'ride' && pos.leg === i)),
+      current: pos.kind === 'ride' && pos.leg === i,
+      issue: issueAt(i, ['cancelled', 'skipped', 'track']),
+    })
+  })
+  // walks after the last ride, still inside the journey (to its goal)
+  for (const w of walks) out.push({ kind: 'walk', key: `w${w.i}`, leg: w.leg, place: w.leg.to, to: true, past: w.leg.arr <= now.value })
+  if (tail.value && !a.value?.incomplete) {
+    out.push({ kind: 'walk', key: 'tail', leg: tail.value, place: a.value?.toLabel ?? null, to: true, past: tail.value.arr <= now.value })
+  }
+  return out
+})
+
+/** Before the first ride: how long until it leaves. */
+const beforeText = computed(() => {
+  const pos = journeyPos.value
+  const jj = j.value
+  if (!jj || pos?.kind !== 'before') return null
+  return departsText((jj.legs[pos.leg] as JourneyTransitLeg).from)
+})
+
+function departsText(s: JourneyStop): string {
+  const left = (s.time ?? s.scheduled ?? now.value) - now.value
+  return left < 60 ? t('current.now.departsNow') : t('current.now.departsIn', { duration: formatDuration(left) })
+}
+
+/** On a ride: the next stop on the way (from the stops of the ride, with live times). */
+function nextStop(leg: JourneyTransitLeg): { text: string; time: number | null } {
+  if (!departed(leg.from)) return { text: departsText(leg.from), time: null }
+  const stop = [...leg.intermediate, leg.to].find((s) => (s.time ?? s.scheduled ?? 0) > now.value) ?? leg.to
+  return { text: t('current.now.nextStop', { stop: stop.name }), time: stop.time ?? stop.scheduled }
+}
+
+const viaNames = computed(() => new Set((a.value?.via ?? []).map(normalize)))
+
+/* ---- times and tracks ---- */
+
+function times(s: JourneyStop) {
+  const late = delayClass(s.time, s.scheduled)
+  return { scheduled: formatTime(s.scheduled ?? s.time), actual: late && late !== 'ontime' ? formatTime(s.time) : null, cls: late }
+}
+
+const walkText = (w: JourneyWalkLeg) => {
+  const duration = formatDuration(w.arr - w.dep)
+  return w.distance ? t('journey.walkDistance', { duration, distance: formatDistance(w.distance) }) : t('journey.walk', { duration })
+}
+
+const openStops = reactive(new Set<number>())
+function toggleStops(i: number) {
+  if (openStops.has(i)) openStops.delete(i)
+  else openStops.add(i)
+}
+
+/* ---- actions ---- */
+
+const altOpen = ref(false)
+const altButton = ref<{ $el?: HTMLElement } | HTMLElement>()
+
+function closeAlternatives() {
+  altOpen.value = false
+  const el = altButton.value
+  ;(el instanceof HTMLElement ? el : el?.$el)?.focus()
+}
+
+/** A vehicle counts as on its way shortly before it leaves its first stop. */
+const LIVE_LEAD_SECONDS = 120
+const isLive = (leg: JourneyTransitLeg) =>
+  !leg.cancelled && leg.runStart != null && leg.runEnd != null && now.value >= leg.runStart - LIVE_LEAD_SECONDS && now.value <= leg.runEnd
+
+function showOnMap(tripId: string) {
+  altOpen.value = false
+  void router.push({ name: 'trip', params: { id: tripId } })
+  following.value = true
+}
+
+function end() {
+  endJourney()
+  toast(t('current.ended'))
+}
+
+/* ---- no journey yet: pick one ---- */
+
+const pickable = computed(() =>
+  savedJourneys.value.filter((s) => s.journey.legs.some(isRide) && Math.max(s.journey.arr, s.journey.scheduledArr) > now.value),
+)
+
+function startSaved(s: SavedJourney) {
+  followJourney(s.journey, s)
+}
+
+const rideLines = (jj: Journey) => jj.legs.filter(isRide)
+
+const loadingCheckin = ref(false)
+async function startCheckin() {
+  const c = checkin.value
+  if (!c || loadingCheckin.value) return
+  loadingCheckin.value = true
+  const ok = await followCheckin(c)
+  loadingCheckin.value = false
+  if (!ok) toast(t('current.followFailed'))
+}
+</script>
+
+<template>
+  <section class="page" :aria-label="t('current.title')">
+    <div class="inner">
+      <template v-if="a && j">
+        <header class="head">
+          <h1>{{ a.toLabel }}</h1>
+          <p v-if="arrival" class="sub">
+            <i18n-t keypath="current.arrival" tag="span" scope="global" class="nowrap">
+              <template #time>
+                <b :class="delayClass(arrival.time, arrival.scheduled)">{{ formatTime(arrival.time) }}</b>
+                <s v-if="delayClass(arrival.time, arrival.scheduled) === 'late'" class="was">{{ formatTime(arrival.scheduled) }}</s>
+              </template>
+            </i18n-t>
+            <span v-if="remaining" class="nowrap"> · {{ t('current.remaining', { duration: remaining }) }}</span>
+          </p>
+        </header>
+
+        <!-- how it is going, and the way to other connections for the rest -->
+        <component
+          :is="ended ? 'p' : 'button'"
+          ref="altButton"
+          class="status"
+          :class="status.cls"
+          v-bind="ended ? {} : { type: 'button', 'aria-haspopup': 'dialog' }"
+          @click="!ended && (altOpen = true)"
+        >
+          <Icon :name="status.icon" class="status-icon" />
+          <span class="status-text">{{ status.text }}</span>
+          <span v-if="status.more" class="more">{{ t('current.more', { n: status.more }) }}</span>
+          <span v-if="!ended" class="status-action">
+            {{ t('current.alternatives') }}
+            <Icon name="chevron" />
+          </span>
+        </component>
+
+        <ol class="course">
+          <li v-if="beforeText" class="now-row start">
+            <span class="pulse" />
+            <span><b>{{ t('current.now.label') }}</b> · {{ beforeText }}</span>
+          </li>
+
+          <template v-for="r in rows" :key="r.key">
+            <li v-if="r.kind === 'walk'" class="step" :class="{ past: r.past }">
+              <Icon name="walk" />
+              <span>
+                <b>{{ walkText(r.leg) }}</b>
+                <template v-if="r.place"> · {{ r.to ? t('journey.walkTo', { place: r.place }) : t('journey.walkFrom', { place: r.place }) }}</template>
+              </span>
+            </li>
+
+            <li
+              v-else-if="r.kind === 'change'"
+              class="step"
+              :class="[{ past: r.past, current: r.current }, r.issue?.severity]"
+            >
+              <Icon :name="r.issue ? 'alert' : r.walk ? 'walk' : 'clock'" />
+              <span class="step-text">
+                <span>
+                  <b>{{ r.issue ? issueText(r.issue) : viaNames.has(normalize(r.at)) ? t('journey.stayAt', { place: r.at }) : t('journey.transfer') }}</b>
+                  <template v-if="r.seconds > 0"> · {{ formatDuration(r.seconds) }}</template>
+                  <template v-if="r.walk"> · {{ t('journey.walk', { duration: formatDuration(r.walk) }) }}</template>
+                </span>
+                <span v-if="r.current" class="now-line">
+                  <span class="pulse" />
+                  <b>{{ t('current.now.label') }}</b> · {{ departsText((j.legs[r.index] as JourneyTransitLeg).from) }}
+                </span>
+              </span>
+            </li>
+
+            <li
+              v-else
+              class="ride"
+              :class="{ past: r.past, current: r.current, cancelled: r.leg.cancelled }"
+              :style="{ '--accent': MODE_STYLE[r.leg.mode].color }"
+            >
+              <div class="stop-row">
+                <span v-for="tm in [times(r.leg.from)]" :key="0" class="t">
+                  <span :class="{ strike: r.leg.from.cancelled }">{{ tm.scheduled }}</span>
+                  <span v-if="tm.actual" class="rt" :class="tm.cls">{{ tm.actual }}</span>
+                </span>
+                <span class="node" />
+                <span class="stop-name">{{ r.leg.from.name }}</span>
+                <span v-if="r.leg.from.track" class="track" :class="{ changed: r.leg.from.trackChanged }">
+                  {{ t('common.track', { track: r.leg.from.track }) }}
+                </span>
+              </div>
+
+              <div class="ride-body">
+                <div class="ride-head">
+                  <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
+                  <span class="headsign">{{ r.leg.headsign ? `→ ${r.leg.headsign}` : modeLabel(r.leg.mode) }}</span>
+                  <button
+                    v-if="!r.past && isLive(r.leg)"
+                    class="map-btn"
+                    type="button"
+                    :title="t('current.map')"
+                    :aria-label="t('current.map')"
+                    @click="showOnMap(r.leg.tripId)"
+                  >
+                    <Icon name="map" />
+                  </button>
+                </div>
+                <p v-if="r.issue && r.issue.kind !== 'track'" class="warn-line">
+                  <Icon name="alert" />
+                  {{ issueText(r.issue) }}
+                </p>
+                <p v-if="r.current" class="now-line">
+                  <span class="pulse" />
+                  <span>
+                    <b>{{ t('current.now.label') }}</b> · {{ nextStop(r.leg).text }}
+                    <template v-if="nextStop(r.leg).time"> · {{ formatTime(nextStop(r.leg).time) }}</template>
+                  </span>
+                </p>
+                <button
+                  v-if="r.leg.intermediate.length"
+                  class="stops-toggle"
+                  type="button"
+                  :aria-expanded="openStops.has(r.index)"
+                  @click="toggleStops(r.index)"
+                >
+                  <Icon name="chevron" :class="{ open: openStops.has(r.index) }" />
+                  {{ t('journey.stops', r.leg.intermediate.length) }}
+                </button>
+                <ul v-if="openStops.has(r.index)" class="intermediate">
+                  <li v-for="(m, mi) in r.leg.intermediate" :key="mi" :class="{ past: departed(m), cancelled: m.cancelled }">
+                    <span class="t small">{{ formatTime(m.time ?? m.scheduled) }}</span>
+                    <span class="mini-node" />
+                    <span class="mid-name">{{ m.name }}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="stop-row">
+                <span v-for="tm in [times(r.leg.to)]" :key="0" class="t">
+                  <span :class="{ strike: r.leg.to.cancelled }">{{ tm.scheduled }}</span>
+                  <span v-if="tm.actual" class="rt" :class="tm.cls">{{ tm.actual }}</span>
+                </span>
+                <span class="node" />
+                <span class="stop-name">{{ r.leg.to.name }}</span>
+                <span v-if="r.leg.to.track" class="track" :class="{ changed: r.leg.to.trackChanged }">
+                  {{ t('common.track', { track: r.leg.to.track }) }}
+                </span>
+              </div>
+            </li>
+          </template>
+
+          <li v-if="gap" class="step problem gap">
+            <Icon name="alert" />
+            <span class="step-text">
+              <b>{{ issueText(gap) }}</b>
+            </span>
+            <button class="link" type="button" @click="altOpen = true">{{ t('current.alternatives') }}</button>
+          </li>
+
+          <li class="goal" :class="{ reached: ended }">
+            <span class="t">
+              <template v-if="arrival">
+                <span>{{ formatTime(arrival.scheduled) }}</span>
+                <span v-if="delayClass(arrival.time, arrival.scheduled) && delayClass(arrival.time, arrival.scheduled) !== 'ontime'" class="rt" :class="delayClass(arrival.time, arrival.scheduled)">
+                  {{ formatTime(arrival.time) }}
+                </span>
+              </template>
+            </span>
+            <span class="goal-pin"><Icon name="pin" /></span>
+            <span class="stop-name">{{ a.toLabel }}</span>
+          </li>
+        </ol>
+
+        <button class="end-btn" type="button" @click="end">{{ t('current.end') }}</button>
+
+        <AlternativesSheet :open="altOpen" @close="closeAlternatives" @live="showOnMap" />
+      </template>
+
+      <template v-else>
+        <h1 class="title">{{ t('current.title') }}</h1>
+        <div class="intro">
+          <span class="intro-icon"><Icon name="journey" /></span>
+          <p>{{ t('current.intro') }}</p>
+        </div>
+
+        <button v-if="checkin" class="pick" type="button" :disabled="loadingCheckin" @click="startCheckin">
+          <LineBadge :mode="checkin.mode" :line="checkin.line" size="sm" />
+          <span class="pick-text">
+            <b>{{ checkin.headsign ? `→ ${checkin.headsign}` : modeLabel(checkin.mode) }}</b>
+            <span>{{ t('current.checkedIn', { stop: checkin.alightName }) }}</span>
+          </span>
+          <span class="pick-action">
+            <Icon v-if="loadingCheckin" name="spinner" />
+            {{ t('current.followCheckin') }}
+          </span>
+        </button>
+
+        <template v-if="pickable.length">
+          <h2 class="section">{{ t('current.saved') }}</h2>
+          <ul class="picks">
+            <li v-for="s in pickable" :key="s.key">
+              <button class="pick" type="button" @click="startSaved(s)">
+                <span class="pick-text">
+                  <b class="pick-times">
+                    {{ formatTime(s.journey.scheduledDep) }} – {{ formatTime(s.journey.scheduledArr) }}
+                    <span v-if="!sameDay(s.journey.dep, now)" class="pick-day">{{ formatDay(s.journey.dep, now) }}</span>
+                  </b>
+                  <span>{{ s.fromLabel }} → {{ s.toLabel }}</span>
+                  <span class="pick-lines">
+                    <LineBadge v-for="(l, li) in rideLines(s.journey)" :key="li" :mode="l.mode" :line="l.line" size="sm" />
+                  </span>
+                </span>
+                <Icon name="chevron" class="chev" />
+              </button>
+            </li>
+          </ul>
+        </template>
+
+        <button class="btn btn-primary search-btn" type="button" @click="router.push({ name: 'planner' })">
+          <Icon name="search" />
+          {{ t('current.search') }}
+        </button>
+      </template>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.page {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface-soft);
+}
+
+.inner {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) 24px calc(var(--safe-left) + 12px);
+}
+
+/* ---- header ---- */
+.head {
+  margin: 6px 4px 12px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.head h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 6px 4px 12px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sub {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.sub b {
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.was {
+  margin-left: 4px;
+  color: var(--ink-mute);
+}
+
+.late {
+  color: var(--red) !important;
+}
+
+.early {
+  color: var(--blue-dark) !important;
+}
+
+.ontime {
+  color: var(--green-dark) !important;
+}
+
+/* ---- status ---- */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  font-size: 15px;
+  font-weight: 800;
+  text-align: left;
+}
+
+.status-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.status-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.status .more {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  font-size: 13px;
+}
+
+/* "Alternativen ›" at the end of the line */
+.status-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: 4px;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, currentColor 20%, transparent);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.status-action svg {
+  width: 16px;
+  height: 16px;
+}
+
+button.status:active {
+  transform: translateY(1px);
+}
+
+.status.ok {
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+.status.plain {
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+.status.warning {
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+}
+
+.status.problem {
+  background: var(--red-soft);
+  color: var(--red-dark);
+}
+
+/* ---- course ---- */
+.course {
+  list-style: none;
+  margin: 0;
+  padding: 8px 16px 12px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+}
+
+.past {
+  opacity: 0.5;
+}
+
+.ride {
+  --time-w: 50px;
+  --rail-x: calc(var(--time-w) + 12px);
+  position: relative;
+  padding: 6px 0;
+}
+
+/* the line from where a ride is boarded to where it is left */
+.ride::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--rail-x) + 5px);
+  top: 26px;
+  bottom: 26px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.ride.cancelled::before {
+  background: repeating-linear-gradient(var(--accent) 0 6px, transparent 6px 12px);
+}
+
+.stop-row,
+.goal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.t {
+  display: flex;
+  flex-direction: column;
+  width: 50px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+.t .rt {
+  font-size: 13px;
+}
+
+.t.small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.strike {
+  color: var(--ink-mute);
+  text-decoration: line-through;
+}
+
+.node {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-left: 2px;
+  border-radius: 50%;
+  border: 4px solid var(--accent);
+  background: var(--surface);
+  z-index: 1;
+}
+
+.stop-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 900;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.track.changed {
+  background: var(--red-soft);
+  color: var(--red-dark);
+}
+
+.ride-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 0 8px calc(var(--rail-x) + 28px);
+}
+
+.ride-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.headsign {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.map-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 2px solid color-mix(in srgb, var(--green) 45%, transparent);
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+.map-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.warn-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--red-dark);
+}
+
+.warn-line svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* where you are right now */
+.now-line,
+.now-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green-dark);
+}
+
+.now-line b,
+.now-row b {
+  font-weight: 900;
+}
+
+.now-row.start {
+  min-height: 36px;
+  padding-left: 4px;
+}
+
+.ride.current .ride-body {
+  position: relative;
+}
+
+/* the dot sits on the rail of the current ride */
+.ride.current .now-line .pulse {
+  position: absolute;
+  left: calc(var(--rail-x) + 1px);
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--surface);
+  z-index: 1;
+}
+
+.pulse {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 60%, transparent);
+  animation: ping 1.8s ease-out infinite;
+}
+
+@keyframes ping {
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+.stops-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.stops-toggle:hover {
+  background: var(--surface-soft);
+}
+
+.stops-toggle svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 150ms ease;
+}
+
+.stops-toggle svg.open {
+  transform: rotate(90deg);
+}
+
+.intermediate {
+  list-style: none;
+  margin: 0 0 0 calc(-1 * (var(--rail-x) + 28px));
+  padding: 0;
+  width: calc(100% + var(--rail-x) + 28px);
+}
+
+.intermediate li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+
+.intermediate li.cancelled .mid-name {
+  color: var(--ink-mute);
+  text-decoration: line-through;
+}
+
+.mini-node {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  margin-left: 5px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--accent);
+  z-index: 1;
+}
+
+.mid-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* changes and walks between the rides */
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.step > svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.step b {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.step.current {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--green) 50%, transparent);
+}
+
+.step.warning {
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+}
+
+.step.problem {
+  background: var(--red-soft);
+  color: var(--red-dark);
+}
+
+.step.warning b,
+.step.problem b {
+  color: inherit;
+}
+
+.step.gap {
+  border: 2px dashed color-mix(in srgb, var(--red) 50%, transparent);
+}
+
+.link {
+  flex-shrink: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  font-weight: 900;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.goal {
+  margin-top: 4px;
+}
+
+.goal-pin {
+  display: grid;
+  width: 20px;
+  flex-shrink: 0;
+  color: var(--red);
+}
+
+.goal-pin svg {
+  width: 22px;
+  height: 22px;
+}
+
+.goal.reached .goal-pin {
+  color: var(--green-dark);
+}
+
+.end-btn {
+  display: block;
+  margin: 16px auto 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.end-btn:hover {
+  background: var(--surface);
+}
+
+/* ---- nothing picked yet ---- */
+.intro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 6px 12px;
+  color: var(--ink-soft);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.intro p {
+  margin: 0;
+}
+
+.intro-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+.intro-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.section {
+  margin: 14px 4px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+
+.picks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.picks .pick {
+  margin: 0;
+}
+
+.pick:hover {
+  background: var(--surface-soft);
+}
+
+.pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.pick-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-text b {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.pick-times {
+  font-variant-numeric: tabular-nums;
+}
+
+.pick-day {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-mute);
+}
+
+.pick-lines {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.pick-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--green-dark);
+}
+
+.pick-action svg {
+  width: 16px;
+  height: 16px;
+}
+
+.chev {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.search-btn {
+  width: 100%;
+}
+
+.search-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (min-width: 768px) {
+  .inner {
+    padding-top: 24px;
+  }
+}
+</style>

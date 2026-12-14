@@ -84,7 +84,17 @@ describe('buildTripDetails', () => {
           realTime: true,
           from: { name: 'A', lat: 50.0, lon: 8.0, departure: iso(1000), scheduledDeparture: iso(1000) },
           intermediateStops: [
-            { name: 'B', lat: 50.0003, lon: 8.1, arrival: iso(1100), departure: iso(1130), scheduledArrival: iso(1080), scheduledDeparture: iso(1110) },
+            {
+              name: 'B',
+              lat: 50.0003,
+              lon: 8.1,
+              arrival: iso(1100),
+              departure: iso(1130),
+              scheduledArrival: iso(1080),
+              scheduledDeparture: iso(1110),
+              track: '4',
+              scheduledTrack: '2',
+            },
           ],
           to: { name: 'C', lat: 50.0, lon: 8.2, arrival: iso(1250), scheduledArrival: iso(1230) },
           legGeometry: { points: encodePolyline(shape, 6), precision: 6 },
@@ -94,6 +104,12 @@ describe('buildTripDetails', () => {
     const d = buildTripDetails('t', it)!
     expect(d).toMatchObject({ line: '12', mode: 'tram', headsign: 'Endstation', operator: 'VGF', realtime: true })
     expect(d.stops.map((s) => s.name)).toEqual(['A', 'B', 'C'])
+    // the tram uses another track than planned at B
+    expect(d.stops.map((s) => [s.track, s.trackChanged])).toEqual([
+      [null, false],
+      ['4', true],
+      [null, false],
+    ])
     expect(d.segments).toHaveLength(2)
     expect(d.segments[0]).toMatchObject({ dep: 1000, arr: 1100, from: 'A', to: 'B' })
     expect(d.segments[1]).toMatchObject({ dep: 1130, arr: 1250, from: 'B', to: 'C' })

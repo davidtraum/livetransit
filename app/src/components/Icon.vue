@@ -31,6 +31,8 @@ defineProps<{
     | 'plus'
     | 'bookmark'
     | 'chart'
+    | 'journey'
+    | 'alert'
 }>()
 </script>
 
@@ -146,6 +148,16 @@ defineProps<{
     </template>
     <template v-else-if="name === 'chart'">
       <path d="M4 20h16M7 16.5v-5M12 16.5V5.5M17 16.5v-8" />
+    </template>
+    <template v-else-if="name === 'journey'">
+      <circle cx="6.5" cy="5" r="2.2" />
+      <circle cx="6.5" cy="19" r="2.2" fill="currentColor" />
+      <path d="M6.5 7.2v9.6M11.5 5H20M11.5 12H20M11.5 19h5.5" />
+    </template>
+    <template v-else-if="name === 'alert'">
+      <path d="M10.3 4.2 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9.5v4.2" />
+      <circle cx="12" cy="17" r="0.6" fill="currentColor" />
     </template>
   </svg>
 </template>

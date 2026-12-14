@@ -20,9 +20,29 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Verbindungen auf allen Geräten gleich: Abgleich beim Anmelden (was vorher nur auf dem Gerät lag, kommt dazu), nach jeder
   Änderung, wenn die App wieder in den Vordergrund kommt und jede Minute bei offenem Planer. Beim Abgleich gewinnt das
   spätere von Merken und Entfernen, bei Verspätungen und Gleisen der neueste Stand (`shared/saved.ts`)
+- **Fahrt (dritter Tab):** die Fahrt, auf der man gerade ist. Auswählen mit „Fahrt starten“ an einer Verbindung im
+  Planer (auch an gemerkten), im leeren Tab aus den gemerkten Verbindungen oder „Als Fahrt verfolgen“ für den laufenden
+  Check-in. Oben Ziel und Ankunft (mit Verspätung, noch wie lange), darunter eine Zeile, wie es läuft („Alles im Plan“,
+  sonst das schlimmste Problem zuerst, rot oder orange) und dahinter der Weg zu den Alternativen. Darunter der Verlauf:
+  Fahrten mit Gleisen und Live-Zeiten, Umstiege mit Umsteigezeit, Fußwege, „Jetzt“ dort, wo man gerade ist (nächster
+  Halt, Abfahrt in …), Erledigtes blass; ein Kartensymbol öffnet ein fahrendes Fahrzeug live auf der Karte. Probleme
+  (`app/src/lib/journey.ts`): Fahrt fällt aus oder hält nicht, Anschluss gefährdet (Umsteigezeit kürzer als der
+  Fußweg), Umstieg wird knapp (weniger als 2 min Luft und kürzer als geplant), Gleiswechsel, 5 min und mehr zu spät
+  am Ziel, keine Weiterfahrt. Bei einem Problem bekommt der Tab einen roten Punkt, sonst einen grünen.
+  **Alternativen** (Dialog) planen den Rest neu: im Fahrzeug ab dessen nächstem Halt (Sitzenbleiben ist eine der
+  Antworten), beim Umsteigen ab dem Ausstieg, vor der Fahrt ab dem ersten Halt (ab 10 min vor der geplanten Abfahrt),
+  jeweils bis zum Ausstieg der letzten Fahrt; der Fußweg zur gesuchten Adresse bleibt. Jede Alternative sagt, um wie viel
+  früher oder später sie ankommt; „Diese nehmen“ ersetzt den Rest. **Check-in in ein anderes Fahrzeug** (oder bis zu
+  einem anderen Halt) passt die Fahrt an: was erledigt ist, bleibt (eine Fahrt, die dort endet, wo man jetzt einsteigt,
+  zählt als erledigt, eine, die dort nur durchfährt, endet da), dann die neue Fahrt und ab ihrem Ausstieg die schnellste
+  Verbindung zum Ziel; findet sich keine, steht „Keine Weiterfahrt ab …“ im Verlauf. Das gilt für Check-ins nach der
+  Auswahl, solange die Fahrt höchstens 2 Stunden voraus liegt oder läuft. Beim Einchecken markiert die Ausstiegsliste
+  die Halte, die zur Fahrt passen („Deine Fahrt“). Live-Daten kommen über `/api/trip` je Fahrzeug, alle 30 s bei
+  offenem Tab, sonst alle 90 s, nur für Fahrten, die noch nicht vorbei sind. Gespeichert wird die Fahrt nur auf dem
+  Gerät (`livetransit.journey`), eine Stunde nach der Ankunft verschwindet sie
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
-- **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
+- **Profil (vierter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
   im Fahrzeug), die letzten eingecheckten Fahrten, Statistik, Sprache wählen, Account löschen. Angemeldet zeigt der Chat
   an Bord Bild, Name und Level
 - **Statistik (im Profil):** Fahrten, Zeit an Bord, Strecke, Ø Verspätung bei Ankunft, Pünktlichkeit und Punkte für die
@@ -62,12 +82,12 @@ berechnete Position.
 | Endpoint | Inhalt | Cache |
 | --- | --- | --- |
 | `GET /api/vehicles/{z}/{x}/{y}` | Fahrzeuge einer Kachel (z = 5, 7 oder 10) für die nächsten 4 Minuten | 60-s-Zeitfenster |
-| `GET /api/trip?id=…` | Eine Fahrt mit allen Halten und Streckenabschnitten (Live-Tracking) | 15–30 s |
+| `GET /api/trip?id=…` | Eine Fahrt mit allen Halten (inkl. Gleiswechsel) und Streckenabschnitten (Live-Tracking, Tab „Fahrt“) | 15–30 s |
 | `GET /api/geocode?q=…&lat=…&lon=…` | Haltestellen/Orte, Haltestellen zuerst, Dubletten entfernt | 1 Tag |
 | `GET /api/stops/12/{x}/{y}` | Bahnhöfe/Haltestellen einer z12-Kachel, Steige und Feeds je Station zusammengefasst | 1 Tag |
 | `GET /api/stop?id=…` | Station mit Verkehrsmitteln und Linien | 1 Tag |
 | `GET /api/stoptimes?id=…&kind=departures\|arrivals&cursor=…` | Nächste 40 Abfahrten bzw. Ankünfte; `cursor` blättert weiter | 30-s-Zeitfenster |
-| `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…&via=…&viaStay=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`); `cursor` blättert früher/später; `via` (bis zu 2×, nur Haltestellen-IDs) mit `viaStay` (Mindestaufenthalt in Minuten, je Zwischenhalt, Standard 0) | 60 s, minutengenau |
+| `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…&via=…&viaStay=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`), Ein- und Ausstieg jeder Fahrt mit Haltestellen-ID (zum Weiterplanen); `cursor` blättert früher/später; `via` (bis zu 2×, nur Haltestellen-IDs) mit `viaStay` (Mindestaufenthalt in Minuten, je Zwischenhalt, Standard 0) | 60 s, minutengenau |
 | `GET /api/health` | Serverzeit (die App korrigiert damit falsch gehende Geräteuhren) | – |
 | `GET /api/chat?trip=…&after=…` | Chat eines Fahrzeugs: Nachrichten nach Nummer `after` (höchstens die letzten 100) | – |
 | `POST /api/chat` | Nachricht senden (`trip`, `device`, `name`, `text`); 422 mit `fields`, wenn Name oder Text anstößig ist | – |
@@ -128,7 +148,7 @@ cd worker && npx wrangler secret put TYPESAFE_API_KEY
 
 ### Profil & Anmeldung mit Google
 
-Der dritte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
+Der vierte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
 
 - **Anmelden:** Im Browser zeichnet Google Identity Services den „Weiter mit Google“-Button, in den Apps übernimmt das
   native Google-SDK ([`@capgo/capacitor-social-login`](https://github.com/Cap-go/capacitor-social-login), Google lässt

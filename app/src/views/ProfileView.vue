@@ -29,7 +29,7 @@ import { LOCALES } from '@/i18n/detect'
 import { formatDay, formatDuration } from '@/lib/clock'
 import { isCancelled, isNativeApp, nativeGoogleSignIn, renderGoogleButton } from '@/lib/google'
 
-/** Third tab: sign-in with Google, profile (name, picture), level, rides, language and the account itself. */
+/** Fourth tab: sign-in with Google, profile (name, picture), level, rides, language and the account itself. */
 const { t } = useI18n()
 
 onMounted(() => {

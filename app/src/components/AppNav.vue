@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { account } from '@/composables/useAccount'
+import { activeJourney, journeyBroken } from '@/composables/useJourney'
 import Avatar from './Avatar.vue'
 import Icon from './Icon.vue'
 
@@ -30,6 +31,14 @@ const tabs = computed(() => [
     active: route.name === 'planner',
     here: route.name === 'planner',
     to: '/verbindungen',
+  },
+  {
+    id: 'journey',
+    label: t('nav.journey'),
+    icon: 'journey' as const,
+    active: route.name === 'journey',
+    here: route.name === 'journey',
+    to: '/fahrt',
   },
   {
     id: 'profile',
@@ -68,7 +77,11 @@ function go(to: string, here: boolean) {
           :name="account.profile.name"
           :size="22"
         />
-        <Icon v-else :name="t.icon" />
+        <span v-else class="tab-icon">
+          <Icon :name="t.icon" />
+          <!-- a journey is on; red when something on it goes wrong -->
+          <span v-if="t.id === 'journey' && activeJourney" class="dot" :class="{ broken: journeyBroken }" />
+        </span>
         <span class="label">{{ t.label }}</span>
       </button>
     </div>
@@ -96,9 +109,9 @@ function go(to: string, here: boolean) {
   gap: 8px;
 }
 
-/* three tabs on a narrow phone: icon above the label */
+/* four tabs on a narrow phone: icon above the label; a long label ("Verbindungen") gets more room */
 .tab {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -124,6 +137,26 @@ function go(to: string, here: boolean) {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
+}
+
+.tab-icon {
+  position: relative;
+  display: grid;
+}
+
+.dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--green);
+}
+
+.dot.broken {
+  background: var(--red);
 }
 
 .label {

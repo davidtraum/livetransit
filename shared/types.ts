@@ -63,6 +63,8 @@ export interface TripStop {
   scheduledArr: number | null
   scheduledDep: number | null
   track: string | null
+  /** the vehicle uses another track than planned (missing in data from before this was known) */
+  trackChanged?: boolean
   cancelled: boolean
 }
 
@@ -166,6 +168,8 @@ export interface ApiError {
 
 /** A stop as seen by a journey: one time (departure or arrival, depending on where it is used). */
 export interface JourneyStop {
+  /** stop id where a ride is boarded or left (not on stops in between, nor in data from before this was known) */
+  id?: string | null
   name: string
   /** realtime if available, otherwise scheduled */
   time: number | null

@@ -16,6 +16,8 @@ const props = defineProps<{
   options: { stop: TripStop; index: number }[]
   /** line of a running check-in on another vehicle, which this one replaces */
   otherLine?: string | null
+  /** indexes of stops that belong to the journey you are on ("Fahrt" tab) */
+  suggested?: number[]
 }>()
 const emit = defineEmits<{ pick: [index: number]; close: [] }>()
 const { t } = useI18n()
@@ -61,7 +63,10 @@ onBeforeUnmount(() => releaseBack?.())
               <button class="row" type="button" @click="emit('pick', o.index)">
                 <span class="row-text">
                   <span class="stop-name">{{ o.stop.name }}</span>
-                  <span v-if="o.stop.track" class="track">{{ t('common.track', { track: o.stop.track }) }}</span>
+                  <span v-if="o.stop.track || suggested?.includes(o.index)" class="track">
+                    <span v-if="suggested?.includes(o.index)" class="ours">{{ t('current.yourJourney') }}</span>
+                    <template v-if="o.stop.track">{{ t('common.track', { track: o.stop.track }) }}</template>
+                  </span>
                 </span>
                 <span class="time">{{ formatTime(o.stop.arr ?? o.stop.scheduledArr ?? o.stop.dep) }}</span>
                 <Icon name="chevron" class="chev" />
@@ -213,6 +218,15 @@ h2 {
   font-size: 12px;
   font-weight: 700;
   color: var(--ink-soft);
+}
+
+.ours {
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-weight: 900;
 }
 
 .time {

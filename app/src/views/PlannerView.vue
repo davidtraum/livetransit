@@ -38,7 +38,8 @@ import {
   type PlannerPlace,
   type PlannerVia,
 } from '@/composables/usePlanner'
-import { dropExpiredSaved, isSaved, refreshSaved, savedJourneys, syncSaved, toggleSaved } from '@/composables/useSavedJourneys'
+import { followJourney } from '@/composables/useJourney'
+import { dropExpiredSaved, isSaved, refreshSaved, savedJourneys, syncSaved, toggleSaved, type SavedLabels } from '@/composables/useSavedJourneys'
 import { following } from '@/composables/useTrip'
 import { formatDay, formatDuration, sameDay, serverNow } from '@/lib/clock'
 
@@ -95,6 +96,18 @@ const stayText = (minutes: number) =>
 
 const viaNames = (via: PlannerVia[] | undefined) => (via ?? []).map((v) => v.place.name).join(', ')
 
+/** A connection can be followed in the "Fahrt" tab while it is not over (and has a ride). */
+const startable = (j: Journey) => j.legs.some((l) => l.kind === 'transit') && Math.max(j.arr, j.scheduledArr) > now.value
+
+function start(j: Journey, labels: SavedLabels) {
+  if (followJourney(j, labels)) void router.push({ name: 'journey' })
+}
+
+const resultLabels = (): SavedLabels | null => {
+  const places = resultPlaces.value
+  return places && { fromLabel: places.from.name, toLabel: places.to.name, via: places.via.map((v) => v.place.name) }
+}
+
 function openLive(tripId: string) {
   void router.push({ name: 'trip', params: { id: tripId } })
   following.value = true
@@ -126,9 +139,13 @@ const savedSyncTimer = setInterval(() => document.visibilityState === 'visible' 
 onBeforeUnmount(() => clearInterval(savedSyncTimer))
 
 function toggleResult(j: Journey) {
-  const places = resultPlaces.value
-  if (!places) return
-  toggleSaved(j, { fromLabel: places.from.name, toLabel: places.to.name, via: places.via.map((v) => v.place.name) })
+  const labels = resultLabels()
+  if (labels) toggleSaved(j, labels)
+}
+
+function startResult(j: Journey) {
+  const labels = resultLabels()
+  if (labels) start(j, labels)
 }
 
 const savedRows = computed(() =>
@@ -241,8 +258,10 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
             :to-label="s.toLabel"
             :via="s.via"
             saved
+            :pick-label="startable(s.journey) ? t('journey.start') : undefined"
             @live="openLive"
             @save="toggleSaved(s.journey, s)"
+            @pick="start(s.journey, s)"
           />
         </template>
       </section>
@@ -284,8 +303,10 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
                 :to-label="resultPlaces.to.name"
                 :via="resultPlaces.via.map((v) => v.place.name)"
                 :saved="isSaved(r.journey)"
+                :pick-label="startable(r.journey) ? t('journey.start') : undefined"
                 @live="openLive"
                 @save="toggleResult(r.journey)"
+                @pick="startResult(r.journey)"
               />
             </template>
 

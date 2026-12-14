@@ -17,6 +17,7 @@ function toStop(p: UpPlace): TripStop {
     scheduledArr: toEpoch(p.scheduledArrival),
     scheduledDep: toEpoch(p.scheduledDeparture),
     track: p.track ?? p.scheduledTrack ?? null,
+    trackChanged: !!p.track && !!p.scheduledTrack && p.track !== p.scheduledTrack,
     cancelled: p.cancelled ?? false,
   }
 }

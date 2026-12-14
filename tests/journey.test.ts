@@ -1,0 +1,346 @@
+import { describe, expect, it } from 'vitest'
+import type { Journey, JourneyLeg, JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '../shared/types'
+import {
+  activeJourneyOf,
+  applyTrip,
+  bestConnection,
+  continueWith,
+  journeyCurrent,
+  journeyIssues,
+  journeyOf,
+  journeyPosition,
+  journeyWithRide,
+  liveJourney,
+  mergeRides,
+  plannedRide,
+  replanPoint,
+  rideKey,
+  rideOnTrip,
+  sameWay,
+  shiftedTail,
+  splitTail,
+  suggestedAlights,
+} from '../app/src/lib/journey'
+
+const T = 1_800_000_000
+const min = (m: number) => T + m * 60
+
+function stop(name: string, time: number, over: Partial<JourneyStop> = {}): JourneyStop {
+  return { name, time, scheduled: time, track: null, trackChanged: false, cancelled: false, ...over }
+}
+
+function ride(tripId: string, line: string, from: JourneyStop, to: JourneyStop, over: Partial<JourneyTransitLeg> = {}): JourneyTransitLeg {
+  return {
+    kind: 'transit',
+    tripId,
+    line,
+    mode: 'regional',
+    headsign: to.name,
+    operator: null,
+    realtime: true,
+    cancelled: false,
+    from,
+    to,
+    intermediate: [],
+    runStart: from.time,
+    runEnd: to.time,
+    ...over,
+  }
+}
+
+function walk(dep: number, arr: number, from: string | null, to: string | null): JourneyWalkLeg {
+  return { kind: 'walk', from, to, dep, arr, distance: null }
+}
+
+/** Frankfurt 0:00 → Mannheim 0:40 (ICE), change, Mannheim 0:50 → Karlsruhe 1:20 (RE), 5 min walk to an address. */
+function plan(over: { ice?: Partial<JourneyTransitLeg>; re?: Partial<JourneyTransitLeg> } = {}): Journey {
+  return journeyOf([
+    ride('ice', 'ICE 593', stop('Frankfurt Hbf', min(0), { id: 'F', track: '7' }), stop('Mannheim Hbf', min(40), { id: 'M1', track: '3' }), over.ice),
+    walk(min(40), min(43), 'Mannheim Hbf', 'Mannheim Hbf'),
+    ride('re', 'RE 4', stop('Mannheim Hbf', min(50), { id: 'M2', track: '7' }), stop('Karlsruhe Hbf', min(80), { id: 'K' }), over.re),
+    walk(min(80), min(85), 'Karlsruhe Hbf', null),
+  ])
+}
+
+function tripStop(id: string, name: string, arr: number | null, dep: number | null, over: Partial<TripStop> = {}): TripStop {
+  return { id, name, lat: 49, lon: 8, arr, dep, scheduledArr: arr, scheduledDep: dep, track: null, trackChanged: false, cancelled: false, ...over }
+}
+
+function trip(id: string, line: string, stops: TripStop[], over: Partial<TripDetails> = {}): TripDetails {
+  return {
+    id,
+    line,
+    mode: 'longdistance',
+    color: null,
+    textColor: null,
+    headsign: stops[stops.length - 1].name,
+    operator: null,
+    realtime: true,
+    cancelled: false,
+    stops,
+    segments: [],
+    precision: 5,
+    generatedAt: T,
+    ...over,
+  }
+}
+
+/** The ICE's whole run: Basel ← Frankfurt → Darmstadt → Mannheim → Karlsruhe. */
+const iceTrip = (late = 0) =>
+  trip('ice', 'ICE 593', [
+    tripStop('B', 'Kassel', null, min(-60)),
+    tripStop('F', 'Frankfurt Hbf', min(-2), min(0)),
+    tripStop('D', 'Darmstadt Hbf', min(18 + late), min(19 + late), { scheduledArr: min(18), scheduledDep: min(19) }),
+    tripStop('M1', 'Mannheim Hbf', min(40 + late), min(42 + late), { scheduledArr: min(40), scheduledDep: min(42), track: '3' }),
+    tripStop('K', 'Karlsruhe Hbf', min(65 + late), null, { scheduledArr: min(65) }),
+  ])
+
+describe('journeyOf', () => {
+  it('works out start, end and changes from the rides, walks added on', () => {
+    const j = plan()
+    expect(j).toMatchObject({ dep: min(0), arr: min(85), scheduledDep: min(0), scheduledArr: min(85), transfers: 1 })
+  })
+
+  it('joins consecutive rides on the same vehicle', () => {
+    const legs = mergeRides([
+      ride('ice', 'ICE', stop('A', min(0)), stop('B', min(10))),
+      ride('ice', 'ICE', stop('B', min(11)), stop('C', min(20))),
+    ])
+    expect(legs).toHaveLength(1)
+    expect(legs[0]).toMatchObject({ from: { name: 'A' }, to: { name: 'C' }, intermediate: [{ name: 'B' }] })
+  })
+})
+
+describe('splitTail / activeJourneyOf', () => {
+  it('keeps the walk to the address apart and takes the last ride’s stop as goal', () => {
+    const { journey, tail } = splitTail(plan())
+    expect(tail).toMatchObject({ kind: 'walk', to: null })
+    expect(journey.legs).toHaveLength(3)
+    expect(journey.arr).toBe(min(80))
+
+    const a = activeJourneyOf('k', plan(), { fromLabel: 'Home', toLabel: 'Office' }, T)!
+    expect(a.goal).toEqual({ name: 'Karlsruhe Hbf', id: 'K', tripId: 're', scheduled: min(80) })
+    expect(a.tail?.arr).toBe(min(85))
+  })
+
+  it('moves the walk along with a late arrival', () => {
+    const { journey, tail } = splitTail(plan())
+    const late = { ...journey, arr: journey.arr + 600 }
+    expect(shiftedTail(late, tail)).toMatchObject({ dep: min(90), arr: min(95) })
+  })
+
+  it('does not take a connection without a ride', () => {
+    expect(activeJourneyOf('k', journeyOf([walk(T, T + 600, null, null)]), { fromLabel: 'a', toLabel: 'b' }, T)).toBeNull()
+  })
+})
+
+describe('live data', () => {
+  it('takes times, tracks and cancellations from the vehicle’s run', () => {
+    const live = applyTrip(plan().legs[0] as JourneyTransitLeg, iceTrip(5))
+    expect(live.to).toMatchObject({ id: 'M1', time: min(45), scheduled: min(40) })
+    expect(live.intermediate.map((s) => s.name)).toEqual(['Darmstadt Hbf'])
+    expect(live.runStart).toBe(min(-60))
+  })
+
+  it('finds the stops by name and planned time where ids are missing', () => {
+    const leg = ride('ice', 'ICE', stop('Frankfurt Hbf', min(0)), stop('Mannheim Hbf', min(40)))
+    expect(applyTrip(leg, iceTrip(3)).to.time).toBe(min(43))
+  })
+
+  it('counts a track that moved away from the planned one as changed', () => {
+    const t = iceTrip()
+    t.stops[3] = { ...t.stops[3], track: '9', trackChanged: undefined }
+    const live = applyTrip(plan().legs[0] as JourneyTransitLeg, t)
+    expect(live.to).toMatchObject({ track: '9', trackChanged: true })
+  })
+
+  it('updates the whole journey', () => {
+    const j = liveJourney(plan(), { ice: iceTrip(12) })
+    expect((j.legs[0] as JourneyTransitLeg).to.time).toBe(min(52))
+    expect(j.arr).toBe(min(85))
+  })
+})
+
+describe('journeyPosition', () => {
+  const j = plan()
+  it('follows the clock', () => {
+    expect(journeyPosition(j, min(-5))).toEqual({ kind: 'before', leg: 0 })
+    expect(journeyPosition(j, min(10))).toEqual({ kind: 'ride', leg: 0 })
+    expect(journeyPosition(j, min(45))).toEqual({ kind: 'change', leg: 2 })
+    expect(journeyPosition(j, min(60))).toEqual({ kind: 'ride', leg: 2 })
+    expect(journeyPosition(j, min(82))).toEqual({ kind: 'end' })
+  })
+
+  it('believes a check-in on one of its vehicles', () => {
+    expect(journeyPosition(j, min(45), 'ice')).toEqual({ kind: 'ride', leg: 0 })
+  })
+})
+
+describe('journeyIssues', () => {
+  it('is quiet when all goes to plan', () => {
+    expect(journeyIssues(plan(), min(-5))).toEqual([])
+  })
+
+  it('finds a connection that cannot be made, problems first', () => {
+    const j = plan({ ice: { to: stop('Mannheim Hbf', min(49), { scheduled: min(40), id: 'M1' }) }, re: { from: stop('Mannheim Hbf', min(50), { trackChanged: true, track: '9' }) } })
+    const issues = journeyIssues(j, min(10))
+    expect(issues.map((i) => [i.kind, i.severity, i.place])).toEqual([
+      ['missed', 'problem', 'Mannheim Hbf'],
+      ['track', 'warning', 'Mannheim Hbf'],
+    ])
+  })
+
+  it('warns when a change gets tight', () => {
+    const j = plan({ ice: { to: stop('Mannheim Hbf', min(46), { scheduled: min(40) }) } })
+    expect(journeyIssues(j, min(10))).toMatchObject([{ kind: 'tight', minutes: 1 }])
+  })
+
+  it('reports cancelled rides and stops, and a late arrival', () => {
+    expect(journeyIssues(plan({ re: { cancelled: true } }), min(10))).toMatchObject([{ kind: 'cancelled', line: 'RE 4' }])
+    expect(journeyIssues(plan({ re: { to: stop('Karlsruhe Hbf', min(80), { cancelled: true }) } }), min(10))).toMatchObject([
+      { kind: 'skipped', place: 'Karlsruhe Hbf' },
+    ])
+    expect(journeyIssues(plan({ re: { to: stop('Karlsruhe Hbf', min(92), { scheduled: min(80) }) } }), min(10))).toMatchObject([
+      { kind: 'late', minutes: 12, severity: 'warning' },
+    ])
+  })
+
+  it('leaves what lies behind alone', () => {
+    const j = plan({ ice: { to: stop('Mannheim Hbf', min(49), { scheduled: min(40) }) } })
+    expect(journeyIssues(j, min(55))).toEqual([])
+  })
+
+  it('reports a missing way on', () => {
+    expect(journeyIssues(plan(), min(10), true)).toMatchObject([{ kind: 'gap', place: 'Karlsruhe Hbf' }])
+  })
+})
+
+describe('replanPoint', () => {
+  it('plans from the next stop of the vehicle you are on, keeping the ride so far', () => {
+    const j = plan()
+    const p = replanPoint(j, { kind: 'ride', leg: 0 }, { ice: iceTrip() }, min(10))!
+    expect(p).toMatchObject({ param: 'D', name: 'Darmstadt Hbf', time: min(18) })
+    expect(p.keep).toHaveLength(1)
+    expect(p.keep[0]).toMatchObject({ tripId: 'ice', from: { name: 'Frankfurt Hbf' }, to: { name: 'Darmstadt Hbf' } })
+  })
+
+  it('plans from where the last ride ended while changing', () => {
+    const p = replanPoint(plan(), { kind: 'change', leg: 2 }, {}, min(45))!
+    expect(p).toMatchObject({ param: 'M1', name: 'Mannheim Hbf', time: min(45) })
+    expect(p.keep.map((l) => l.kind)).toEqual(['transit'])
+  })
+
+  it('plans from the first stop a little before the start', () => {
+    const p = replanPoint(plan(), { kind: 'before', leg: 0 }, {}, min(-60))!
+    expect(p).toMatchObject({ param: 'F', time: min(-10), keep: [] })
+  })
+
+  it('has nothing to plan at the end, unless the way on is missing', () => {
+    expect(replanPoint(plan(), { kind: 'end' }, {}, min(90))).toBeNull()
+    const p = replanPoint(plan(), { kind: 'end' }, {}, min(90), true)!
+    expect(p).toMatchObject({ param: 'K', name: 'Karlsruhe Hbf', time: min(90) })
+    expect(rideKey(p.keep)).toBe('ice,re')
+  })
+
+  it('stays on the vehicle when the new plan does', () => {
+    const p = replanPoint(plan(), { kind: 'ride', leg: 0 }, { ice: iceTrip() }, min(10))!
+    const rest = journeyOf([ride('ice', 'ICE 593', stop('Darmstadt Hbf', min(19), { id: 'D' }), stop('Karlsruhe Hbf', min(65), { id: 'K' }))])
+    const j = continueWith(p, rest)
+    expect(j.legs).toHaveLength(1)
+    expect(j.legs[0]).toMatchObject({ from: { name: 'Frankfurt Hbf' }, to: { name: 'Karlsruhe Hbf' } })
+    expect(j.arr).toBe(min(65))
+  })
+})
+
+describe('checking in to another vehicle', () => {
+  it('knows the rides the journey plans', () => {
+    expect(plannedRide(plan(), 'ice', { name: 'Mannheim Hbf' })).toBe(true)
+    expect(plannedRide(plan(), 'ice', { id: 'K', name: 'Karlsruhe Hbf' })).toBe(false)
+    expect(plannedRide(plan(), 'other', { name: 'Mannheim Hbf' })).toBe(false)
+  })
+
+  it('keeps what is done and goes on with the new ride', () => {
+    const t = trip('ic', 'IC 2', [
+      tripStop('M3', 'Mannheim Hbf', min(44), min(46)),
+      tripStop('H', 'Heidelberg Hbf', min(58), min(59)),
+      tripStop('K', 'Karlsruhe Hbf', min(75), null),
+    ])
+    const r = rideOnTrip(t, 0, 2)
+    const j = journeyWithRide(plan(), r, min(45))
+    expect(j.legs.map((l) => (l.kind === 'transit' ? l.tripId : 'walk'))).toEqual(['ice', 'ic'])
+    expect(j.arr).toBe(min(75))
+    expect((j.legs[1] as JourneyTransitLeg).intermediate.map((s) => s.name)).toEqual(['Heidelberg Hbf'])
+  })
+
+  it('counts the ride to where the new one is boarded as done, even ahead of its time', () => {
+    const t = trip('ic', 'IC 2', [tripStop('M3', 'Mannheim Hbf', null, min(32)), tripStop('K', 'Karlsruhe Hbf', min(55), null)])
+    const j = journeyWithRide(plan(), rideOnTrip(t, 0, 1), min(5))
+    expect(rideKey(j.legs)).toBe('ice,ic')
+    expect(j.legs[0]).toMatchObject({ to: { name: 'Mannheim Hbf' } })
+  })
+
+  it('cuts a ride you left early where you boarded the new one', () => {
+    const ice = plan().legs[0] as JourneyTransitLeg
+    const j0 = journeyOf([{ ...ice, intermediate: [stop('Darmstadt Hbf', min(18)), stop('Weinheim', min(30))] }, ...plan().legs.slice(1)])
+    const t = trip('s', 'S6', [tripStop('W2', 'Weinheim', null, min(33)), tripStop('K', 'Karlsruhe Hbf', min(70), null)])
+    const j = journeyWithRide(j0, rideOnTrip(t, 0, 1), min(32))
+    expect(rideKey(j.legs)).toBe('ice,s')
+    expect(j.legs[0]).toMatchObject({ to: { name: 'Weinheim' }, intermediate: [{ name: 'Darmstadt Hbf' }] })
+  })
+
+  it('drops a ride that is not over yet when you board something else', () => {
+    const t = trip('bus', '42', [tripStop('X', 'Somewhere', min(5), min(5)), tripStop('K', 'Karlsruhe Hbf', min(70), null)])
+    const j = journeyWithRide(plan(), rideOnTrip(t, 0, 1), min(5))
+    expect(rideKey(j.legs)).toBe('bus')
+  })
+
+  it('suggests where to get off', () => {
+    const j = plan()
+    const goal = { name: 'Karlsruhe Hbf', id: 'K', tripId: 're', scheduled: min(80) }
+    const t = iceTrip()
+    const options = t.stops.map((s, index) => ({ stop: s, index })).slice(2)
+    // on a vehicle of the journey: where it plans to get off
+    expect(suggestedAlights(j, goal, 'ice', options, min(10))).toEqual([3])
+    // on another one: where the journey can be joined again, or its goal
+    expect(suggestedAlights(j, goal, 'other', options, min(10))).toEqual([3, 4])
+  })
+})
+
+describe('sameWay', () => {
+  it('needs the same vehicles, left at the same stops', () => {
+    const j = plan()
+    expect(sameWay(j.legs, plan().legs)).toBe(true)
+    const further = plan({ re: { to: stop('Offenburg', min(110)) } })
+    expect(sameWay(j.legs, further.legs)).toBe(false)
+    expect(sameWay(j.legs, j.legs.slice(0, 1))).toBe(false)
+  })
+})
+
+describe('bestConnection', () => {
+  const at = (dep: number, arr: number, transfers = 0): Journey => ({
+    dep,
+    arr,
+    scheduledDep: dep,
+    scheduledArr: arr,
+    transfers,
+    legs: [ride('x', 'X', stop('A', dep), stop('B', arr))] as JourneyLeg[],
+  })
+
+  it('takes the earliest arrival, then the fewest changes', () => {
+    expect(bestConnection([at(min(10), min(60)), at(min(5), min(50), 2), at(min(8), min(50), 1)], min(0))).toMatchObject({ dep: min(8) })
+  })
+
+  it('skips what leaves before you are there', () => {
+    expect(bestConnection([at(min(-10), min(20)), at(min(10), min(60))], min(0))).toMatchObject({ dep: min(10) })
+  })
+})
+
+describe('journeyCurrent', () => {
+  it('only counts a journey that is close or under way', () => {
+    const a = activeJourneyOf('k', plan(), { fromLabel: 'a', toLabel: 'b' }, T)!
+    expect(journeyCurrent(a, min(-3 * 60))).toBe(false)
+    expect(journeyCurrent(a, min(-60))).toBe(true)
+    expect(journeyCurrent(a, min(100))).toBe(true)
+    expect(journeyCurrent(a, min(200))).toBe(false)
+  })
+})

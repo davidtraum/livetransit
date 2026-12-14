@@ -10,11 +10,13 @@ function placeName(p: UpPlace): string | null {
   return PLACEHOLDER_NAMES.has(p.name) ? null : p.name
 }
 
-function toJourneyStop(p: UpPlace, use: 'dep' | 'arr'): JourneyStop {
+/** `withId`: where a ride is boarded or left, so the app can plan onwards from there. */
+function toJourneyStop(p: UpPlace, use: 'dep' | 'arr', withId = false): JourneyStop {
   const actual = use === 'dep' ? (p.departure ?? p.arrival) : (p.arrival ?? p.departure)
   const scheduled = use === 'dep' ? (p.scheduledDeparture ?? p.scheduledArrival) : (p.scheduledArrival ?? p.scheduledDeparture)
   const track = p.track ?? p.scheduledTrack ?? null
   return {
+    ...(withId ? { id: p.stopId ?? null } : {}),
     name: p.name,
     time: toEpoch(actual) ?? toEpoch(scheduled),
     scheduled: toEpoch(scheduled) ?? toEpoch(actual),
@@ -28,8 +30,8 @@ function toJourneyStop(p: UpPlace, use: 'dep' | 'arr'): JourneyStop {
 function toLeg(leg: UpPlanLeg): JourneyLeg | null {
   const group = toModeGroup(leg.mode)
   if (group && leg.tripId) {
-    const from = toJourneyStop(leg.from, 'dep')
-    const to = toJourneyStop(leg.to, 'arr')
+    const from = toJourneyStop(leg.from, 'dep', true)
+    const to = toJourneyStop(leg.to, 'arr', true)
     const runStart = leg.tripFrom ? toJourneyStop(leg.tripFrom, 'dep').time : null
     const runEnd = leg.tripTo ? toJourneyStop(leg.tripTo, 'arr').time : null
     return {

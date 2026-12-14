@@ -16,6 +16,7 @@ import Toast from './components/Toast.vue'
 import { loadAccount } from './composables/useAccount'
 import { loadChat } from './composables/useChat'
 import { checkin, resumeCheckin } from './composables/useCheckin'
+import { startJourneySync } from './composables/useJourney'
 import { startGpsFeed } from './composables/useGps'
 import { loadOnboarding } from './composables/useOnboarding'
 import { startSavedSync } from './composables/useSavedJourneys'
@@ -47,6 +48,7 @@ const resync = () => void syncClock(fetchServerTime).catch(() => undefined)
 const onVisibility = () => document.visibilityState === 'visible' && resync()
 let stopGpsFeed: (() => void) | null = null
 let stopSavedSync: (() => void) | null = null
+let stopJourneySync: (() => void) | null = null
 
 onMounted(async () => {
   resync()
@@ -59,6 +61,8 @@ onMounted(async () => {
   // the tutorial comes once, on the first start
   void loadOnboarding()
   resumeCheckin()
+  // the journey you are on ("Fahrt" tab): live data, and changes when you check in elsewhere
+  stopJourneySync = startJourneySync()
   document.addEventListener('visibilitychange', onVisibility)
   if (!Capacitor.isNativePlatform()) return
   await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
@@ -74,6 +78,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   stopGpsFeed?.()
   stopSavedSync?.()
+  stopJourneySync?.()
   document.removeEventListener('visibilitychange', onVisibility)
   if (Capacitor.isNativePlatform()) void CapApp.removeAllListeners()
 })

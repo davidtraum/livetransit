@@ -342,6 +342,17 @@ describe('merging and checking saved connections', () => {
     expect(cleanSavedState(JSON.parse(JSON.stringify(state)))).toEqual(state)
   })
 
+  it('keeps the stop ids of a ride where it has them', () => {
+    const j = ride(now + 600, now + 2400)
+    const leg = j.legs[1] as JourneyTransitLeg
+    const withIds: Journey = { ...j, legs: [j.legs[0], { ...leg, from: { ...leg.from, id: 'de:05111:18235' }, to: { ...leg.to, id: null } }] }
+    const cleaned = cleanJourney(JSON.parse(JSON.stringify(withIds)))!
+    const ride1 = cleaned.legs[1] as JourneyTransitLeg
+    expect(ride1.from.id).toBe('de:05111:18235')
+    // none known: left out, as in data from before
+    expect(ride1.to).not.toHaveProperty('id')
+  })
+
   it('leaves out what is broken, and works the key out itself', () => {
     const j = ride(now + 600, now + 2400)
     const broken = [

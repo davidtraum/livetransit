@@ -72,6 +72,32 @@ describe('buildJourneyPlan', () => {
     })
   })
 
+  it('gives the stops where a ride is boarded and left their ids, so the app can plan on from there', () => {
+    const plan = buildJourneyPlan({
+      itineraries: [
+        {
+          startTime: iso(1000),
+          endTime: iso(5000),
+          transfers: 0,
+          legs: [
+            ride({
+              dep: 1000,
+              arr: 5000,
+              from: place('Frankfurt Hbf', { stopId: 'de:6412:10', departure: iso(1000), scheduledDeparture: iso(1000) }),
+              to: place('Köln Hbf', { arrival: iso(5000), scheduledArrival: iso(5000) }),
+              intermediateStops: [place('Siegburg/Bonn', { stopId: 'de:5382:1', arrival: iso(3000), scheduledArrival: iso(3000) })],
+            }),
+          ],
+        },
+      ],
+    })
+    const leg = plan.journeys[0].legs[0]
+    if (leg.kind !== 'transit') throw new Error('ride expected')
+    expect(leg.from.id).toBe('de:6412:10')
+    expect(leg.to.id).toBeNull()
+    expect(leg.intermediate[0]).not.toHaveProperty('id')
+  })
+
   it('takes the timetable ends of a connection from its rides, not from walks shifted by a delay', () => {
     // train planned 2940 → 4680, running 29 min late (1740 s); walks of 120 s on both ends
     const late = ride({

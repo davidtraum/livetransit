@@ -23,9 +23,13 @@ const props = defineProps<{
   saved?: boolean
   /** starts open, e.g. in the list of saved connections */
   open?: boolean
+  /** no "Verbindung merken" (e.g. among the alternatives of a journey) */
+  hideSave?: boolean
+  /** a main action below the details, e.g. "Fahrt starten" */
+  pickLabel?: string
 }>()
 
-const emit = defineEmits<{ live: [tripId: string]; save: [] }>()
+const emit = defineEmits<{ live: [tripId: string]; save: []; pick: [] }>()
 const { t } = useI18n()
 
 const expanded = ref(props.open ?? false)
@@ -274,12 +278,18 @@ const walkText = (w: JourneyWalkLeg) => {
           </span>
         </li>
       </template>
-      <li class="save-row">
-        <button class="save-btn" :class="{ on: saved }" type="button" :aria-pressed="!!saved" @click="emit('save')">
-          <Icon name="bookmark" />
-          {{ saved ? t('journey.unsave') : t('journey.save') }}
+      <li v-if="!hideSave || pickLabel" class="save-row">
+        <button v-if="pickLabel" class="btn btn-primary pick-btn" type="button" @click="emit('pick')">
+          <Icon name="journey" />
+          {{ pickLabel }}
         </button>
-        <span class="save-hint">{{ saveHint }}</span>
+        <template v-if="!hideSave">
+          <button class="save-btn" :class="{ on: saved }" type="button" :aria-pressed="!!saved" @click="emit('save')">
+            <Icon name="bookmark" />
+            {{ saved ? t('journey.unsave') : t('journey.save') }}
+          </button>
+          <span class="save-hint">{{ saveHint }}</span>
+        </template>
       </li>
     </ol>
   </article>
@@ -821,6 +831,17 @@ const walkText = (w: JourneyWalkLeg) => {
 
 .save-btn.on svg {
   fill: currentColor;
+}
+
+.pick-btn {
+  min-height: 42px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.pick-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 .save-hint {

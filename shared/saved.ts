@@ -99,7 +99,10 @@ const list = (v: unknown, max: number) => (Array.isArray(v) && v.length <= max ?
 
 function cleanStop(raw: unknown): JourneyStop {
   const s = record(raw)
+  const id = textOrNull(s.id, 300)
   return {
+    // only where it is known, so older data keeps its shape
+    ...(id !== null ? { id } : {}),
     name: text(s.name),
     time: numOrNull(s.time),
     scheduled: numOrNull(s.scheduled),
