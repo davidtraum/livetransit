@@ -232,6 +232,13 @@ describe('replanPoint', () => {
     expect(p.keep.map((l) => l.kind)).toEqual(['transit'])
   })
 
+  it('plans from a change ahead (its own button) while still on the ride before, keeping that ride whole', () => {
+    const p = replanPoint(plan(), { kind: 'change', leg: 2 }, { ice: iceTrip() }, min(10))!
+    expect(p).toMatchObject({ param: 'M1', name: 'Mannheim Hbf', time: min(40) })
+    expect(p.keep).toHaveLength(1)
+    expect(p.keep[0]).toMatchObject({ tripId: 'ice', from: { name: 'Frankfurt Hbf' }, to: { name: 'Mannheim Hbf' } })
+  })
+
   it('plans from the first stop a little before the start', () => {
     const p = replanPoint(plan(), { kind: 'before', leg: 0 }, {}, min(-60))!
     expect(p).toMatchObject({ param: 'F', time: min(-10), keep: [] })

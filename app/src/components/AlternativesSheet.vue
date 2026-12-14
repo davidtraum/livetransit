@@ -19,8 +19,11 @@ import ActionSheet from './ActionSheet.vue'
 import Icon from './Icon.vue'
 import JourneyCard from './JourneyCard.vue'
 
-/** Other ways for the rest of the journey: from the next place you can get off (or change) to its goal. */
-const props = defineProps<{ open: boolean }>()
+/**
+ * Other ways for the rest of the journey: from the next place you can get off (or change) to its goal,
+ * or, with `at`, from the change before the ride `at` (where the ride before it ends).
+ */
+const props = defineProps<{ open: boolean; at?: number | null }>()
 const emit = defineEmits<{ close: []; live: [tripId: string] }>()
 const { t } = useI18n()
 
@@ -45,7 +48,8 @@ async function load() {
   query = null
   const j = currentJourney.value
   const pos = journeyPos.value
-  point.value = j && pos ? replanPoint(j, pos, journeyTrips.value, serverNow(), activeJourney.value?.incomplete) : null
+  const from = props.at != null ? { kind: 'change' as const, leg: props.at } : pos
+  point.value = j && from ? replanPoint(j, from, journeyTrips.value, serverNow(), activeJourney.value?.incomplete) : null
   const p = point.value
   if (!p) return
   loading.value = true

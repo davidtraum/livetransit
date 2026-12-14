@@ -464,6 +464,7 @@ const en: Messages = {
     },
     map: 'Show on the map',
     alternatives: 'Alternatives',
+    findAlternative: 'Find alternative',
     end: 'End trip',
     ended: 'Trip ended.',
     adapted: 'Trip updated: on with {line}.',

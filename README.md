@@ -32,7 +32,9 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   in 20 min in …“ bzw. „Ankunft in … voraussichtlich in …“, am Ende der Fußweg zur Adresse; dazu das nächste Fahrzeug mit
   Zeit und Gleis. Ab 3 min vor der Abfahrt und während der Fahrt fragt es „Sitzt du schon in RB 44?“ mit „Einchecken“
   (Ausstieg der Fahrt markiert), eingecheckt heißt es „Du bist eingecheckt“. Darunter der Verlauf:
-  Fahrten mit Gleisen und Live-Zeiten, Umstiege mit Umsteigezeit, Fußwege, „Jetzt“ dort, wo man gerade ist (nächster
+  Fahrten mit Gleisen und Live-Zeiten; Umstiege wie Fahrten mit einem Balken daneben (gepunktet, wenn man zu Fuß geht,
+  orange/rot bei knappem oder gefährdetem Anschluss), mit Umsteigezeit, Fußweg und „Alternative finden“ (plant den Rest
+  ab dem Ausstieg vor diesem Umstieg neu); Fußwege, „Jetzt“ dort, wo man gerade ist (nächster
   Halt, Abfahrt in …), Erledigtes blass; ein Kartensymbol öffnet ein fahrendes Fahrzeug live auf der Karte. Probleme
   (`app/src/lib/journey.ts`): Fahrt fällt aus oder hält nicht, Anschluss gefährdet (Umsteigezeit kürzer als der
   Fußweg), Umstieg wird knapp (weniger als 2 min Luft und kürzer als geplant), Gleiswechsel, 5 min und mehr zu spät

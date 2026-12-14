@@ -93,7 +93,19 @@ const status = computed(() => {
 type Row =
   | { kind: 'walk'; key: string; leg: JourneyWalkLeg; place: string | null; to: boolean; past: boolean }
   | { kind: 'ride'; key: string; index: number; leg: JourneyTransitLeg; past: boolean; current: boolean; issue: JourneyIssue | null }
-  | { kind: 'change'; key: string; index: number; seconds: number; walk: number; at: string; past: boolean; current: boolean; issue: JourneyIssue | null }
+  | {
+      kind: 'change'
+      key: string
+      index: number
+      seconds: number
+      /** on foot to the next ride, and how far if known */
+      walk: number
+      distance: number | null
+      at: string
+      past: boolean
+      current: boolean
+      issue: JourneyIssue | null
+    }
 
 const departed = (s: JourneyStop) => (s.time ?? s.scheduled ?? 0) <= now.value
 const issueAt = (leg: number, kinds: JourneyIssue['kind'][]) => journeyProblems.value.find((i) => i.leg === leg && kinds.includes(i.kind)) ?? null
@@ -121,12 +133,14 @@ const rows = computed<Row[]>(() => {
     } else {
       const c = changeTimes(jj, prev, i)
       const at = (jj.legs[prev] as JourneyTransitLeg).to.name
+      const distance = walks.length && walks.every((w) => w.leg.distance != null) ? walks.reduce((m, w) => m + w.leg.distance!, 0) : null
       out.push({
         kind: 'change',
         key: `c${i}`,
         index: i,
         seconds: c.available,
         walk: c.needed,
+        distance,
         at,
         past: behind(i) || departed(leg.from),
         current: pos.kind === 'change' && pos.leg === i,
@@ -231,9 +245,11 @@ function times(s: JourneyStop) {
   return { scheduled: formatTime(s.scheduled ?? s.time), actual: late && late !== 'ontime' ? formatTime(s.time) : null, cls: late }
 }
 
-const walkText = (w: JourneyWalkLeg) => {
-  const duration = formatDuration(w.arr - w.dep)
-  return w.distance ? t('journey.walkDistance', { duration, distance: formatDistance(w.distance) }) : t('journey.walk', { duration })
+const walkText = (w: JourneyWalkLeg) => walkFor(w.arr - w.dep, w.distance)
+
+function walkFor(seconds: number, distance: number | null): string {
+  const duration = formatDuration(seconds)
+  return distance ? t('journey.walkDistance', { duration, distance: formatDistance(distance) }) : t('journey.walk', { duration })
 }
 
 const openStops = reactive(new Set<number>())
@@ -252,10 +268,13 @@ const altAfter = computed(() => {
 })
 
 const altOpen = ref(false)
+/** the ride a change leads to, when the alternatives are asked for at that change; null = from where you are */
+const altAt = ref<number | null>(null)
 let altOpener: HTMLElement | null = null
 
-function openAlternatives(e: MouseEvent) {
+function openAlternatives(e: MouseEvent, at: number | null = null) {
   altOpener = e.currentTarget as HTMLElement
+  altAt.value = at
   altOpen.value = true
 }
 
@@ -450,19 +469,26 @@ async function startCheckin() {
               </span>
             </li>
 
+            <!-- a change looks like a ride: a bar beside it (dotted while on foot), the time to change and the way on foot -->
             <li
               v-else-if="r.kind === 'change'"
-              class="step"
-              :class="[{ past: r.past, current: r.current }, r.issue?.severity]"
+              class="change"
+              :class="[{ past: r.past, current: r.current, walking: r.walk > 0 }, r.issue?.severity]"
             >
-              <Icon :name="r.issue ? 'alert' : r.walk ? 'walk' : 'clock'" />
-              <span class="step-text">
+              <p class="change-title">
+                <Icon v-if="r.issue" name="alert" />
                 <span>
                   <b>{{ r.issue ? issueText(r.issue) : viaNames.has(normalize(r.at)) ? t('journey.stayAt', { place: r.at }) : t('journey.transfer') }}</b>
                   <template v-if="r.seconds > 0"> · {{ formatDuration(r.seconds) }}</template>
-                  <template v-if="r.walk"> · {{ t('journey.walk', { duration: formatDuration(r.walk) }) }}</template>
                 </span>
-              </span>
+              </p>
+              <p v-if="r.walk" class="change-walk">
+                <Icon name="walk" />
+                {{ walkFor(r.walk, r.distance) }}
+              </p>
+              <button v-if="!r.past" class="find-alt" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
+                {{ t('current.findAlternative') }}
+              </button>
             </li>
 
             <li
@@ -588,7 +614,7 @@ async function startCheckin() {
 
             <!-- how the rest is going, and the way to other connections for it -->
             <li v-if="r.kind === 'ride' && r.index === altAfter" class="alt">
-              <button class="status" :class="status.cls" type="button" aria-haspopup="dialog" @click="openAlternatives">
+              <button class="status" :class="status.cls" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">
                 <Icon :name="status.icon" class="status-icon" />
                 <span class="status-text">{{ status.text }}</span>
                 <span v-if="status.more" class="more">{{ t('current.more', { n: status.more }) }}</span>
@@ -605,7 +631,7 @@ async function startCheckin() {
             <span class="step-text">
               <b>{{ issueText(gap) }}</b>
             </span>
-            <button class="link" type="button" aria-haspopup="dialog" @click="openAlternatives">{{ t('current.alternatives') }}</button>
+            <button class="link" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">{{ t('current.alternatives') }}</button>
           </li>
 
           <li v-if="showGoal" class="goal" :class="{ reached: ended }">
@@ -624,7 +650,7 @@ async function startCheckin() {
 
         <button class="end-btn" type="button" @click="end">{{ t('current.end') }}</button>
 
-        <AlternativesSheet :open="altOpen" @close="closeAlternatives" @live="showOnMap" />
+        <AlternativesSheet :open="altOpen" :at="altAt" @close="closeAlternatives" @live="showOnMap" />
         <AlightSheet
           v-if="checkinPick"
           :open="pickOpen"
@@ -844,6 +870,8 @@ h1 {
 
 /* ---- course ---- */
 .course {
+  --time-w: 50px;
+  --rail-x: calc(var(--time-w) + 12px);
   list-style: none;
   margin: 0;
   padding: 8px 16px 12px;
@@ -857,8 +885,6 @@ h1 {
 }
 
 .ride {
-  --time-w: 50px;
-  --rail-x: calc(var(--time-w) + 12px);
   position: relative;
   padding: 6px 0;
 }
@@ -1363,7 +1389,135 @@ h1 {
   font-weight: 500;
 }
 
-/* changes and walks between the rides */
+/* a change between two rides: like a ride, with a bar beside it */
+.change {
+  --bar: var(--line-dark);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 0 12px calc(var(--rail-x) + 28px);
+}
+
+.change::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--rail-x) + 5px);
+  top: 2px;
+  bottom: 2px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--bar);
+}
+
+/* up close to the stops of the rides around it (not into the box of the ride you are on, nor the status line) */
+.ride:not(.current) + .change:not(.current)::before {
+  top: -10px;
+}
+
+.change:not(.current)::before {
+  bottom: -10px;
+}
+
+/* on foot: dotted */
+.change.walking {
+  --bar: var(--ink-mute);
+}
+
+.change.walking::before {
+  border-radius: 0;
+  background: radial-gradient(circle, var(--bar) 2.5px, transparent 3px) center top / 6px 10px repeat-y;
+}
+
+.change.warning {
+  --bar: var(--orange);
+}
+
+.change.problem {
+  --bar: var(--red);
+}
+
+.change p {
+  margin: 0;
+}
+
+.change-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.change-title b {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.change.warning .change-title,
+.change.warning .change-title b {
+  color: var(--orange-dark);
+}
+
+.change.problem .change-title,
+.change.problem .change-title b {
+  color: var(--red-dark);
+}
+
+.change-title svg,
+.change-walk svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.change-walk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+/* plain: the rest of the journey from this change on */
+.find-alt {
+  margin-top: 2px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-dark);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.find-alt:hover {
+  background: var(--surface-soft);
+}
+
+.find-alt:active {
+  transform: translateY(1px);
+}
+
+/* changing right now: tinted like the ride you are on */
+.change.current {
+  margin: 4px -10px;
+  padding-right: 10px;
+  padding-left: calc(var(--rail-x) + 38px);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.change.current::before {
+  left: calc(var(--rail-x) + 15px);
+  top: 8px;
+  bottom: 8px;
+}
+
+/* walks to the first and from the last ride, and the missing way on */
 .step {
   display: flex;
   align-items: center;
@@ -1396,21 +1550,11 @@ h1 {
   min-width: 0;
 }
 
-.step.current {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--green) 50%, transparent);
-}
-
-.step.warning {
-  background: var(--orange-soft);
-  color: var(--orange-dark);
-}
-
 .step.problem {
   background: var(--red-soft);
   color: var(--red-dark);
 }
 
-.step.warning b,
 .step.problem b {
   color: inherit;
 }
