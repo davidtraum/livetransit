@@ -255,12 +255,18 @@ async function handleCheckin(req: Request, env: Env, ctx: ExecutionContext): Pro
 
 /**
  * POST /api/checkin/claim: a signed-in device is checked in (also without GPS,
- * when it reports no positions). `elsewhere`: another device of the account took over.
+ * when it reports no positions). With the ride's details the time on board
+ * counts for the account's history and statistics, not for its points.
+ * `elsewhere`: another device of the account took over.
  */
 async function handleCheckinClaim(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const claim = parseClaim(await readJson(req))
+  const body = await readJson(req)
+  const claim = parseClaim(body)
   if (!claim) return error(400, 'invalid request')
-  const held = await claimCheckin(sessionOf(req, env), claim, env, ctx)
+  const session = sessionOf(req, env)
+  const held = await claimCheckin(session, claim, env, ctx)
+  const ride = parseRideInfo(body)
+  if (held && ride && ride.trip === claim.trip) ctx.waitUntil(session!.account.ride(session!.secret, ride, false).catch((e: unknown) => console.error(e)))
   return json(JSON.stringify({ ok: true, elsewhere: held === false }))
 }
 

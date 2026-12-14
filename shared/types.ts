@@ -331,9 +331,9 @@ export interface RideRecord {
   startedAt: number
   /** last report from on board */
   endedAt: number
-  /** seconds on board that count */
+  /** seconds on board, also while no position was shared (checked in without GPS) */
   seconds: number
-  /** points this ride brought */
+  /** points this ride brought: only the time the position was shared counts */
   points: number
   /** seconds late leaving the boarding stop (realtime data, negative = early); null = unknown */
   depDelay: number | null

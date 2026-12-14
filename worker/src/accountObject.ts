@@ -78,11 +78,14 @@ export class Account extends DurableObject<Env> {
     return this.store.picture()
   }
 
-  /** An accepted check-in report while signed in: time on board, for the points and the history. */
-  async ride(secret: string, info: RideInfo): Promise<void> {
+  /**
+   * Signed in and on board: an accepted check-in report (`shared`, time for the
+   * points and the history) or a claim without a shared position (history only).
+   */
+  async ride(secret: string, info: RideInfo, shared = true): Promise<void> {
     // the time the report came in, not the time it is through the checks
     const t = now()
-    if (await this.store.authenticate(secret, t)) await this.store.recordRide(info, t)
+    if (await this.store.authenticate(secret, t)) await this.store.recordRide(info, t, shared)
   }
 
   /**

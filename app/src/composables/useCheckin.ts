@@ -19,8 +19,9 @@ import { toast } from './useToast'
  * a new check-in replaces the old one (also across tabs). Signed in, one
  * vehicle per account: a check-in on another device of the account ends this one.
  * Without a usable position (refused, unavailable) the check-in still runs, so
- * the chat on board works; nothing is shared then, and only shared positions
- * count for the points of an account.
+ * the chat on board works; nothing is shared then. Signed in, such a ride
+ * still goes into the account's history and statistics, but only shared
+ * positions count for its points.
  */
 
 export interface ActiveCheckin {
@@ -192,7 +193,7 @@ async function startLocation(gen: number) {
   }
 }
 
-/** No usable position: the check-in (and the chat) goes on, but nothing is shared and no points are counted. */
+/** No usable position: the check-in (and the chat) goes on, but nothing is shared and no points are counted (the ride is). */
 function noGps() {
   lastFix = null
   checkinState.value = 'no-gps'
@@ -328,6 +329,7 @@ function rideFields(c: ActiveCheckin): RideFields {
 /**
  * Signed in, one check-in per account: tells the account that this device is
  * checked in, also while it shares no position (reports do this as well).
+ * The ride's details go along, so a ride without GPS counts for the history.
  */
 async function claim() {
   const c = checkin.value
@@ -335,7 +337,7 @@ async function claim() {
   lastClaimAt = serverNow()
   const gen = generation
   try {
-    heard(await sendCheckinClaim(c.tripId, deviceId(), c.startedAt), gen)
+    heard(await sendCheckinClaim(c.tripId, deviceId(), c.startedAt, { line: c.line, mode: c.mode, color: c.color, ...rideFields(c) }), gen)
   } catch {
     // offline for a moment: the next tick tries again
   }

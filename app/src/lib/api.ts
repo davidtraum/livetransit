@@ -182,9 +182,12 @@ export function sendCheckin(report: CheckinReport & { started: number } & Partia
   return postForJson('/api/checkin', report)
 }
 
+/** What a claim tells the account about the ride, so a ride without GPS still goes into its history. */
+export type ClaimRide = Pick<CheckinReport, 'line' | 'mode' | 'color'> & RideFields
+
 /** Signed in: tells the account that this device is checked in, also while it shares no position. */
-export function sendCheckinClaim(trip: string, device: string, started: number): Promise<CheckinAnswer> {
-  return postForJson('/api/checkin/claim', { trip, device, started })
+export function sendCheckinClaim(trip: string, device: string, started: number, ride?: ClaimRide): Promise<CheckinAnswer> {
+  return postForJson('/api/checkin/claim', { trip, device, started, ...ride })
 }
 
 export function sendCheckout(trip: string, device: string): Promise<void> {
