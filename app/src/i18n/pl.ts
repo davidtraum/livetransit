@@ -348,8 +348,13 @@ const pl: Messages = {
     retry: 'Spróbuj ponownie',
     refresh: 'Odśwież',
     empty: 'Nie znaleziono połączenia. Spróbuj innej godziny lub przystanku.',
+    tabs: {
+      search: 'Szukaj',
+      saved: 'Zapamiętane',
+    },
     saved: {
-      title: 'Zapamiętane połączenia',
+      empty: 'Nic jeszcze nie zapamiętano. Otwórz połączenie w wyszukiwarce i dotknij {action} – zostanie tu do 24 godzin po przyjeździe.',
+      toSearch: 'Do wyszukiwania',
     },
     recentSearches: 'Ostatnie wyszukiwania',
     removeSearch: 'Usuń wyszukiwanie {from} → {to}',

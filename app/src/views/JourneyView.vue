@@ -18,6 +18,7 @@ import {
   journeyProblems,
   journeyViewOpen,
 } from '@/composables/useJourney'
+import { plannerTab } from '@/composables/usePlanner'
 import { savedJourneys, type SavedJourney } from '@/composables/useSavedJourneys'
 import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
@@ -222,6 +223,12 @@ function startSaved(s: SavedJourney) {
 }
 
 const rideLines = (jj: Journey) => jj.legs.filter(isRide)
+
+/** to the planner's search, even if it was left on the saved connections */
+function searchConnection() {
+  plannerTab.value = 'search'
+  void router.push({ name: 'planner' })
+}
 
 const loadingCheckin = ref(false)
 async function startCheckin() {
@@ -447,7 +454,7 @@ async function startCheckin() {
           </ul>
         </template>
 
-        <button class="btn btn-primary search-btn" type="button" @click="router.push({ name: 'planner' })">
+        <button class="btn btn-primary search-btn" type="button" @click="searchConnection">
           <Icon name="search" />
           {{ t('current.search') }}
         </button>

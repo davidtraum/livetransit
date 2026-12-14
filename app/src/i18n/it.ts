@@ -344,8 +344,13 @@ const it: Messages = {
     retry: 'Riprova',
     refresh: 'Aggiorna',
     empty: 'Nessun collegamento trovato. Prova un altro orario o un’altra fermata.',
+    tabs: {
+      search: 'Cerca',
+      saved: 'Salvati',
+    },
     saved: {
-      title: 'Collegamenti salvati',
+      empty: 'Ancora niente di salvato. Apri un collegamento nella ricerca e tocca {action}: resta qui fino a 24 ore dopo l’arrivo.',
+      toSearch: 'Vai alla ricerca',
     },
     recentSearches: 'Ricerche recenti',
     removeSearch: 'Rimuovi la ricerca da {from} a {to}',

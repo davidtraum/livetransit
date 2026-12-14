@@ -338,8 +338,13 @@ const en: Messages = {
     retry: 'Try again',
     refresh: 'Refresh',
     empty: 'No journey found. Try a different time or stop.',
+    tabs: {
+      search: 'Search',
+      saved: 'Saved',
+    },
     saved: {
-      title: 'Saved connections',
+      empty: 'Nothing saved yet. Open a connection in the search and tap {action} – it stays here until 24 hours after arrival.',
+      toSearch: 'Go to search',
     },
     recentSearches: 'Recent searches',
     removeSearch: 'Remove search {from} to {to}',
