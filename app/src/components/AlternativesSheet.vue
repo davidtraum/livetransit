@@ -95,19 +95,27 @@ watch(
 /** The journey as it stands now; nothing to compare with while the way to the goal is missing. */
 const own = computed(() => (activeJourney.value?.incomplete ? null : currentJourney.value))
 
-function compare(alt: Journey): { cls: string; text: string; own: boolean } | null {
-  const p = point.value
-  const mine = own.value
-  if (!p || !mine) return null
-  const whole = continueWith(p, alt)
-  if (sameWay(whole.legs, mine.legs)) return { cls: 'own', text: t('current.alt.current'), own: true }
+type Delta = { cls: 'earlier' | 'later' | 'late' | 'same'; label: string; text: string }
+
+/** At the goal compared with the journey as it stands: "+14 min", in red from 5 min on (like delays). */
+function delta(whole: Journey, mine: Journey): Delta {
   const d = whole.arr - mine.arr
-  if (Math.abs(d) < 60) return { cls: 'same', text: t('current.alt.same'), own: false }
+  if (Math.abs(d) < 60) return { cls: 'same', label: t('current.alt.delta.same'), text: t('current.alt.same') }
   const duration = formatDuration(Math.abs(d))
-  return d < 0 ? { cls: 'earlier', text: t('current.alt.earlier', { duration }), own: false } : { cls: 'later', text: t('current.alt.later', { duration }), own: false }
+  if (d < 0) return { cls: 'earlier', label: t('current.alt.delta.earlier', { duration }), text: t('current.alt.earlier', { duration }) }
+  return { cls: d >= 5 * 60 ? 'late' : 'later', label: t('current.alt.delta.later', { duration }), text: t('current.alt.later', { duration }) }
 }
 
-const rows = computed(() => list.value.map((alt) => ({ alt, c: compare(alt), key: `${alt.dep}|${alt.legs.length}|${rideKey(alt.legs)}` })))
+/** The alternatives, without the connection the journey already takes. */
+const rows = computed(() => {
+  const p = point.value
+  const mine = own.value
+  return list.value.flatMap((alt) => {
+    const whole = p ? continueWith(p, alt) : null
+    if (whole && mine && sameWay(whole.legs, mine.legs)) return []
+    return [{ alt, delta: whole && mine ? delta(whole, mine) : null, key: `${alt.dep}|${alt.legs.length}|${rideKey(alt.legs)}` }]
+  })
+})
 
 function take(alt: Journey) {
   if (!point.value) return
@@ -125,15 +133,18 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
 
     <p v-if="!point && !loading" class="info">{{ t('current.alt.none') }}</p>
     <p v-else-if="loading" class="info"><Icon name="spinner" /> {{ t('current.alt.loading') }}</p>
-    <p v-else-if="failed && !list.length" class="error">
+    <p v-else-if="failed && !rows.length" class="error">
       {{ t('current.alt.failed') }}
       <button type="button" class="link" @click="load">{{ t('planner.retry') }}</button>
     </p>
-    <p v-else-if="!list.length" class="info">{{ t('current.alt.empty') }}</p>
+    <p v-else-if="!rows.length" class="info">{{ t('current.alt.empty') }}</p>
 
-    <div v-if="point && list.length" class="list">
+    <div v-if="point && !loading && (rows.length || later)" class="list" :class="{ badges: own }">
       <div v-for="r in rows" :key="r.key" class="alt">
-        <p v-if="r.c" class="delta" :class="r.c.cls">{{ r.c.text }}</p>
+        <p v-if="r.delta" class="delta" :class="r.delta.cls" :title="r.delta.text">
+          <span aria-hidden="true">{{ r.delta.label }}</span>
+          <span class="sr-only">{{ r.delta.text }}</span>
+        </p>
         <JourneyCard
           :journey="r.alt"
           :now="journeyNow"
@@ -141,7 +152,7 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
           :to-label="goalName"
           hide-save
           hide-live-chips
-          :pick-label="r.c?.own ? undefined : t('current.alt.take')"
+          :pick-label="t('current.alt.take')"
           @pick="take(r.alt)"
           @live="emit('live', $event)"
         />
@@ -206,29 +217,61 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
   gap: 12px;
 }
 
-.alt {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* room for the badges sitting on the top edge of the cards */
+.list.badges {
+  gap: 24px;
+  padding-top: 10px;
 }
 
+.alt {
+  position: relative;
+}
+
+/* how much earlier or later at the goal, on the top edge of the card */
 .delta {
-  margin: 0 4px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--ink-mute);
+  position: absolute;
+  top: -13px;
+  right: 14px;
+  z-index: 1;
+  margin: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 3px solid var(--surface);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .delta.earlier {
-  color: var(--green-dark);
+  background: var(--green);
+  color: #fff;
 }
 
 .delta.later {
-  color: var(--orange-dark);
+  background: var(--orange);
+  color: #fff;
 }
 
-.delta.own {
-  color: var(--blue-dark);
+.delta.late {
+  background: var(--red);
+  color: #fff;
+}
+
+.delta.same {
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .more {

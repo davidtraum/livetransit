@@ -31,8 +31,9 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   am Ziel, keine Weiterfahrt. Bei einem Problem bekommt der Tab einen roten Punkt, sonst einen grünen.
   **Alternativen** (Dialog) planen den Rest neu: im Fahrzeug ab dessen nächstem Halt (Sitzenbleiben ist eine der
   Antworten), beim Umsteigen ab dem Ausstieg, vor der Fahrt ab dem ersten Halt (ab 10 min vor der geplanten Abfahrt),
-  jeweils bis zum Ausstieg der letzten Fahrt; der Fußweg zur gesuchten Adresse bleibt. Jede Alternative sagt, um wie viel
-  früher oder später sie ankommt; „Diese nehmen“ ersetzt den Rest. **Check-in in ein anderes Fahrzeug** (oder bis zu
+  jeweils bis zum Ausstieg der letzten Fahrt; der Fußweg zur gesuchten Adresse bleibt. Die Verbindung, die die Fahrt
+  schon nimmt, steht nicht in der Liste. Ein Label am Rand jeder Alternative zeigt, wie viel früher oder später sie am
+  Ziel ist („−5 min“ grün, „+3 min“ orange, ab 5 min rot); „Diese nehmen“ ersetzt den Rest. **Check-in in ein anderes Fahrzeug** (oder bis zu
   einem anderen Halt) passt die Fahrt an: was erledigt ist, bleibt (eine Fahrt, die dort endet, wo man jetzt einsteigt,
   zählt als erledigt, eine, die dort nur durchfährt, endet da), dann die neue Fahrt und ab ihrem Ausstieg die schnellste
   Verbindung zum Ziel; findet sich keine, steht „Keine Weiterfahrt ab …“ im Verlauf. Das gilt für Check-ins nach der
