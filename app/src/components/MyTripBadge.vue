@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { chatUnread } from '@/composables/useChat'
-import { checkin, checkinState, checkinStateText, endCheckin } from '@/composables/useCheckin'
+import { checkin, checkinState, checkinStateText } from '@/composables/useCheckin'
 import { serverNow } from '@/lib/clock'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
@@ -87,9 +87,6 @@ const chatLabel = computed(() =>
     >
       <Icon name="chat" />
       <span v-if="chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
-    </button>
-    <button class="end" type="button" :aria-label="t('trip.checkOut')" :title="t('trip.checkOut')" @click="endCheckin('user')">
-      <Icon name="close" />
     </button>
   </div>
 </template>
@@ -214,6 +211,7 @@ const chatLabel = computed(() =>
   flex-shrink: 0;
   border: 0;
   border-left: 1px solid var(--line);
+  border-radius: 0 999px 999px 0;
   background: none;
   color: var(--blue-dark);
 }
@@ -238,22 +236,5 @@ const chatLabel = computed(() =>
   font-weight: 700;
   line-height: 14px;
   text-align: center;
-}
-
-.end {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  flex-shrink: 0;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0 999px 999px 0;
-  background: none;
-  color: var(--ink-soft);
-}
-
-.end svg {
-  width: 16px;
-  height: 16px;
 }
 </style>
