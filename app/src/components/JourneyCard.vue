@@ -18,12 +18,16 @@ const props = defineProps<{
   toLabel: string
   /** names of the via stops the search asked for */
   via?: string[]
+  /** the user saved this connection ("Verbindung merken") */
+  saved?: boolean
+  /** starts open, e.g. in the list of saved connections */
+  open?: boolean
 }>()
 
-const emit = defineEmits<{ live: [tripId: string] }>()
+const emit = defineEmits<{ live: [tripId: string]; save: [] }>()
 const { t } = useI18n()
 
-const expanded = ref(false)
+const expanded = ref(props.open ?? false)
 const openStops = reactive(new Set<number>())
 
 /** A vehicle counts as on its way shortly before it leaves its first stop. */
@@ -169,6 +173,7 @@ const walkText = (w: JourneyWalkLeg) => {
       </div>
 
       <div class="info">
+        <span v-if="saved" class="saved-mark" :title="t('journey.saved')"><Icon name="bookmark" /></span>
         <span v-if="cancelled" class="warn">{{ t('journey.cancelled') }}</span>
         <span v-else-if="broken" class="warn">{{ t('journey.atRisk') }}</span>
         <span v-if="firstRide" class="first">
@@ -265,6 +270,13 @@ const walkText = (w: JourneyWalkLeg) => {
           </span>
         </li>
       </template>
+      <li class="save-row">
+        <button class="save-btn" :class="{ on: saved }" type="button" :aria-pressed="!!saved" @click="emit('save')">
+          <Icon name="bookmark" />
+          {{ saved ? t('journey.unsave') : t('journey.save') }}
+        </button>
+        <span class="save-hint">{{ saved ? t('journey.savedHint') : t('journey.saveHint') }}</span>
+      </li>
     </ol>
   </article>
 </template>
@@ -760,5 +772,63 @@ const walkText = (w: JourneyWalkLeg) => {
 
 .walk-to {
   font-weight: 600;
+}
+
+/* ---- remember the connection ---- */
+.saved-mark {
+  display: inline-grid;
+  flex-shrink: 0;
+  color: var(--blue-dark);
+}
+
+.saved-mark svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px solid var(--line);
+}
+
+.save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--blue-dark);
+}
+
+.save-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.save-btn.on {
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+}
+
+.save-btn.on svg {
+  fill: currentColor;
+}
+
+.save-hint {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-mute);
 }
 </style>

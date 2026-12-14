@@ -29,6 +29,7 @@ defineProps<{
     | 'check'
     | 'image'
     | 'plus'
+    | 'bookmark'
 }>()
 </script>
 
@@ -138,6 +139,9 @@ defineProps<{
     </template>
     <template v-else-if="name === 'plus'">
       <path d="M12 5v14M5 12h14" />
+    </template>
+    <template v-else-if="name === 'bookmark'">
+      <path d="M6.5 4h11v16.5L12 16.5l-5.5 4z" />
     </template>
   </svg>
 </template>

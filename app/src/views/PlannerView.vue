@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Journey } from '@shared/types'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
@@ -38,6 +38,7 @@ import {
   type PlannerPlace,
   type PlannerVia,
 } from '@/composables/usePlanner'
+import { dropExpiredSaved, isSaved, refreshSaved, savedJourneys, toggleSaved } from '@/composables/useSavedJourneys'
 import { following } from '@/composables/useTrip'
 import { formatDay, formatDuration, sameDay, serverNow } from '@/lib/clock'
 
@@ -45,7 +46,11 @@ import { formatDay, formatDuration, sameDay, serverNow } from '@/lib/clock'
 const { t } = useI18n()
 const router = useRouter()
 const now = ref(serverNow())
-const nowTimer = setInterval(() => (now.value = serverNow()), 15_000)
+const nowTimer = setInterval(() => {
+  now.value = serverNow()
+  dropExpiredSaved(now.value)
+}, 15_000)
+dropExpiredSaved(now.value)
 onBeforeUnmount(() => clearInterval(nowTimer))
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -108,6 +113,21 @@ const rows = computed(() => {
   }
   return out
 })
+
+/* ---- saved connections ---- */
+
+// fresh search results bring new delays and tracks for saved connections
+watch(journeys, (list) => refreshSaved(list))
+
+function toggleResult(j: Journey) {
+  const places = resultPlaces.value
+  if (!places) return
+  toggleSaved(j, { fromLabel: places.from.name, toLabel: places.to.name, via: places.via.map((v) => v.place.name) })
+}
+
+const savedRows = computed(() =>
+  savedJourneys.value.map((s) => ({ ...s, day: sameDay(s.journey.dep, now.value) ? null : formatDay(s.journey.dep, now.value) })),
+)
 
 const showSkeleton = computed(() => searching.value && journeys.value.length === 0)
 </script>
@@ -201,6 +221,26 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
         </button>
       </form>
 
+      <section v-if="savedRows.length" class="saved" :aria-label="t('planner.saved.title')">
+        <h2 class="day">{{ t('planner.saved.title') }}</h2>
+        <template v-for="s in savedRows" :key="s.key">
+          <p class="saved-route">
+            <span class="saved-place">{{ s.fromLabel }} → {{ s.toLabel }}</span>
+            <span v-if="s.day" class="saved-day">{{ s.day }}</span>
+          </p>
+          <JourneyCard
+            :journey="s.journey"
+            :now="now"
+            :from-label="s.fromLabel"
+            :to-label="s.toLabel"
+            :via="s.via"
+            saved
+            @live="openLive"
+            @save="toggleSaved(s.journey, s)"
+          />
+        </template>
+      </section>
+
       <div class="results" aria-live="polite">
         <p v-if="planError" class="error">
           {{ planError }}
@@ -237,7 +277,9 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
                 :from-label="resultPlaces.from.name"
                 :to-label="resultPlaces.to.name"
                 :via="resultPlaces.via.map((v) => v.place.name)"
+                :saved="isSaved(r.journey)"
                 @live="openLive"
+                @save="toggleResult(r.journey)"
               />
             </template>
 
@@ -602,6 +644,43 @@ h1 {
   filter: grayscale(0.6) opacity(0.6);
   cursor: default;
   transform: none;
+}
+
+/* ---- saved connections ---- */
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.saved .day {
+  margin-top: 0;
+}
+
+.saved-route {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 4px 0;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.saved-place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-day {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-mute);
 }
 
 /* ---- results ---- */

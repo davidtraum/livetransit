@@ -297,6 +297,9 @@ const de = {
     retry: 'Erneut versuchen',
     refresh: 'Aktualisieren',
     empty: 'Keine Verbindung gefunden. Versuch eine andere Zeit oder Haltestelle.',
+    saved: {
+      title: 'Gemerkte Verbindungen',
+    },
     recentSearches: 'Letzte Suchen',
     removeSearch: 'Suche {from} nach {to} entfernen',
     intro: 'Start und Ziel eingeben – Züge, die schon unterwegs sind, kannst du direkt {live} verfolgen.',
@@ -328,6 +331,11 @@ const de = {
     walkDistance: '{duration} Fußweg ({distance})',
     walkFrom: 'von {place}',
     walkTo: 'nach {place}',
+    save: 'Verbindung merken',
+    unsave: 'Nicht mehr merken',
+    saved: 'Gemerkt',
+    saveHint: 'Bleibt bis 24 Stunden nach Ankunft sichtbar.',
+    savedHint: 'Gemerkt bis 24 Stunden nach Ankunft.',
   },
   onboarding: {
     label: 'Einführung',

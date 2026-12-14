@@ -303,6 +303,9 @@ const pl: Messages = {
     retry: 'Spróbuj ponownie',
     refresh: 'Odśwież',
     empty: 'Nie znaleziono połączenia. Spróbuj innej godziny lub przystanku.',
+    saved: {
+      title: 'Zapamiętane połączenia',
+    },
     recentSearches: 'Ostatnie wyszukiwania',
     removeSearch: 'Usuń wyszukiwanie {from} → {to}',
     intro: 'Wpisz start i cel – pociągi, które już są w drodze, możesz śledzić {live}.',
@@ -334,6 +337,11 @@ const pl: Messages = {
     walkDistance: '{duration} pieszo ({distance})',
     walkFrom: 'od: {place}',
     walkTo: 'do: {place}',
+    save: 'Zapamiętaj połączenie',
+    unsave: 'Nie zapamiętuj',
+    saved: 'Zapamiętane',
+    saveHint: 'Pozostaje widoczne do 24 godzin po przyjeździe.',
+    savedHint: 'Zapamiętane do 24 godzin po przyjeździe.',
   },
   onboarding: {
     label: 'Wprowadzenie',

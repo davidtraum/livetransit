@@ -293,6 +293,9 @@ const en: Messages = {
     retry: 'Try again',
     refresh: 'Refresh',
     empty: 'No journey found. Try a different time or stop.',
+    saved: {
+      title: 'Saved connections',
+    },
     recentSearches: 'Recent searches',
     removeSearch: 'Remove search {from} to {to}',
     intro: 'Enter start and destination – trains that are already on their way can be followed {live}.',
@@ -324,6 +327,11 @@ const en: Messages = {
     walkDistance: '{duration} walk ({distance})',
     walkFrom: 'from {place}',
     walkTo: 'to {place}',
+    save: 'Save connection',
+    unsave: 'Remove from saved',
+    saved: 'Saved',
+    saveHint: 'Stays visible until 24 hours after arrival.',
+    savedHint: 'Saved until 24 hours after arrival.',
   },
   onboarding: {
     label: 'Introduction',

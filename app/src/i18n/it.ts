@@ -299,6 +299,9 @@ const it: Messages = {
     retry: 'Riprova',
     refresh: 'Aggiorna',
     empty: 'Nessun collegamento trovato. Prova un altro orario o un’altra fermata.',
+    saved: {
+      title: 'Collegamenti salvati',
+    },
     recentSearches: 'Ricerche recenti',
     removeSearch: 'Rimuovi la ricerca da {from} a {to}',
     intro: 'Inserisci partenza e destinazione – i treni già in viaggio puoi seguirli {live}.',
@@ -330,6 +333,11 @@ const it: Messages = {
     walkDistance: '{duration} a piedi ({distance})',
     walkFrom: 'da {place}',
     walkTo: 'fino a {place}',
+    save: 'Salva collegamento',
+    unsave: 'Rimuovi dai salvati',
+    saved: 'Salvato',
+    saveHint: 'Resta visibile fino a 24 ore dopo l’arrivo.',
+    savedHint: 'Salvato fino a 24 ore dopo l’arrivo.',
   },
   onboarding: {
     label: 'Introduzione',
