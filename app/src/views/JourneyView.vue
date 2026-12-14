@@ -28,7 +28,7 @@ import { following, tripProgress } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
-import { changeTimes, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
+import { changeTimes, findStop, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
@@ -293,7 +293,10 @@ const pickOpen = ref(false)
 const loadingTrip = ref<string | null>(null)
 let checkinButton: HTMLElement | null = null
 
-/** Checked in: checks out. Else asks where to get off, the journey's stop marked (like on the map). */
+/**
+ * Checked in: checks out. Else checks in up to where the journey gets off; only
+ * if that stop is not ahead of the vehicle (any more) it asks where to get off.
+ */
 async function onCheckin(leg: JourneyTransitLeg, e: MouseEvent) {
   if (checkedIn(leg)) {
     void endCheckin('user')
@@ -316,6 +319,14 @@ async function onCheckin(leg: JourneyTransitLeg, e: MouseEvent) {
   const options = progress.finished
     ? []
     : trip.stops.map((stop, index) => ({ stop, index })).filter(({ stop, index }) => index >= from && !stop.cancelled)
+  // where the vehicle is or was last; not yet at the stop the journey boards it: from there
+  const boarding = findStop(trip.stops, leg.from, 'dep')
+  const board = Math.max(from - 1, boarding)
+  const alight = findStop(trip.stops, leg.to, 'arr', board + 1)
+  if (options.some((o) => o.index === alight)) {
+    await checkInTo(trip, alight, board)
+    return
+  }
   const suggested = a.value && j.value ? suggestedAlights(j.value, a.value.goal, trip.id, options, now.value) : []
   checkinPick.value = { trip, board: from - 1, options, suggested }
   pickOpen.value = true
@@ -421,7 +432,6 @@ async function startCheckin() {
               <button
                 class="btn btn-blue guide-checkin"
                 type="button"
-                aria-haspopup="dialog"
                 :disabled="loadingTrip === guideView.checkin.tripId"
                 @click="onCheckin(guideView.checkin, $event)"
               >
@@ -484,7 +494,6 @@ async function startCheckin() {
                     type="button"
                     :title="checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn')"
                     :aria-label="checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn')"
-                    :aria-haspopup="checkedIn(r.leg) ? undefined : 'dialog'"
                     :disabled="loadingTrip === r.leg.tripId"
                     @click="onCheckin(r.leg, $event)"
                   >
