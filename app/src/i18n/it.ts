@@ -423,6 +423,7 @@ const it: Messages = {
     saved: 'Collegamenti salvati',
     search: 'Cerca un collegamento',
     arrival: 'Arrivo {time}',
+    heading: 'Per {place}',
     remaining: 'ancora {duration}',
     ok: 'Tutto secondo i piani',
     noRealtime: 'Solo dati d’orario',

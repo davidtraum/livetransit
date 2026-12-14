@@ -421,6 +421,7 @@ const de = {
     saved: 'Gemerkte Verbindungen',
     search: 'Verbindung suchen',
     arrival: 'Ankunft {time}',
+    heading: 'Nach {place}',
     remaining: 'noch {duration}',
     ok: 'Alles im Plan',
     noRealtime: 'Nur Fahrplandaten',

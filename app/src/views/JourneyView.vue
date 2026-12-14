@@ -97,6 +97,9 @@ type Row =
 const departed = (s: JourneyStop) => (s.time ?? s.scheduled ?? 0) <= now.value
 const issueAt = (leg: number, kinds: JourneyIssue['kind'][]) => journeyProblems.value.find((i) => i.leg === leg && kinds.includes(i.kind)) ?? null
 
+// the goal gets its own row only when it is not already the last ride's stop
+const showGoal = computed(() => !!gap.value || rows.value[rows.value.length - 1]?.kind !== 'ride')
+
 const rows = computed<Row[]>(() => {
   const jj = j.value
   const pos = journeyPos.value
@@ -389,7 +392,7 @@ async function startCheckin() {
     <div class="inner">
       <template v-if="a && j">
         <header class="head">
-          <h1>{{ a.toLabel }}</h1>
+          <h1>{{ t('current.heading', { place: a.toLabel }) }}</h1>
           <p v-if="arrival" class="sub">
             <i18n-t keypath="current.arrival" tag="span" scope="global" class="nowrap">
               <template #time>
@@ -575,7 +578,7 @@ async function startCheckin() {
             <button class="link" type="button" aria-haspopup="dialog" @click="openAlternatives">{{ t('current.alternatives') }}</button>
           </li>
 
-          <li class="goal" :class="{ reached: ended }">
+          <li v-if="showGoal" class="goal" :class="{ reached: ended }">
             <span class="t">
               <template v-if="arrival">
                 <span>{{ formatTime(arrival.scheduled) }}</span>

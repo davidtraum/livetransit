@@ -427,6 +427,7 @@ const pl: Messages = {
     saved: 'Zapamiętane połączenia',
     search: 'Szukaj połączenia',
     arrival: 'Przyjazd {time}',
+    heading: 'Do {place}',
     remaining: 'jeszcze {duration}',
     ok: 'Wszystko zgodnie z planem',
     noRealtime: 'Tylko dane rozkładowe',

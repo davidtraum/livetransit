@@ -417,6 +417,7 @@ const en: Messages = {
     saved: 'Saved connections',
     search: 'Find a connection',
     arrival: 'Arrival {time}',
+    heading: 'To {place}',
     remaining: '{duration} to go',
     ok: 'All on track',
     noRealtime: 'Timetable data only',
