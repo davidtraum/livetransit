@@ -34,7 +34,7 @@ async function load(id: string, initial: boolean) {
     prepared = details.segments.map((s) => prepareSegment(s, details.precision))
     setDetailedVehicle(prepared.length ? id : null)
     // the trip details are newer than the map data (and than the last refresh) and can put the
-    // vehicle a bit elsewhere, mostly further back: it glides over, or waits where it is for them
+    // vehicle a bit elsewhere, mostly further back: it stays where it is drawn (see shared/glide)
     if (before) redrawVehicle(id, before.pos, routeOf(id, prepared))
     tripError.value = null
   } catch (e) {
@@ -45,7 +45,7 @@ async function load(id: string, initial: boolean) {
   }
 }
 
-/** The selection ends: the vehicle goes back to the map data and glides (or waits) there from where it was drawn. */
+/** The selection ends: the vehicle goes back to the map data, from where it is drawn. */
 function handBack(id: string) {
   const before = rawPosition(id, prepared, drawTime(id))
   setDetailedVehicle(null)
@@ -85,8 +85,8 @@ function rawPosition(id: string, segs: readonly PreparedSegment[], at: number): 
 
 /**
  * Live position of the selected vehicle: shared GPS first, then the detailed trip shape, then the map data.
- * `pos` is where it is drawn: still gliding for a moment when newer data has moved it, and a bit ahead
- * of its data while it waits for newer data that has it further back.
+ * `pos` is where it is drawn: a bit ahead of (or behind) its data while that catches up with where it
+ * was drawn when newer data arrived, or still gliding for a moment.
  */
 export function selectedPosition(): VehiclePosition | null {
   const id = selectedId.value

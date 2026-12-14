@@ -44,7 +44,7 @@ export const NO_ROUTE: readonly PreparedSegment[] = []
 const OWN_ECHO_METERS = 300
 
 type MoveListener = (id: string, before: LonLat, after: LonLat) => void
-/** The moment a vehicle is drawn for, given the current time (see shared/glide: a bit ahead while it waits for its data). */
+/** The moment a vehicle is drawn for, given the current time (see shared/glide: a bit off while its data catches up). */
 type DrawTime = (id: string, now: number) => number
 let onMove: MoveListener = () => undefined
 let drawTimeOf: DrawTime = (_, now) => now

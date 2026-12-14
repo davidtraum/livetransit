@@ -85,16 +85,16 @@ function lagAt(segs: readonly PreparedSegment[], i: number, along: number, t: nu
   return 0
 }
 
-/** For `secondsUntil`: only the closest pass by a place counts, and a stop only at the stop itself. */
+/** For `secondsAhead`: only the closest pass by a place counts, and a stop only at the stop itself. */
 const EXACT: MatchOptions = { slack: 5, atStop: 1 }
 
 /**
- * Seconds until a vehicle that keeps to the segments' times from `t` on gets to
- * `p`: 0 when it is there or past it already, null when `p` lies farther than
- * `maxDistance` meters from the route.
+ * How many seconds of its run `p` lies ahead of where a vehicle that keeps to
+ * the segments' times is at `t` (negative: behind it; 0 while it is there),
+ * null when `p` is farther than `maxDistance` meters from the route.
  */
-export function secondsUntil(segs: readonly PreparedSegment[], p: LonLat, t: number, maxDistance: number): number | null {
+export function secondsAhead(segs: readonly PreparedSegment[], p: LonLat, t: number, maxDistance: number): number | null {
   const m = matchToRoute(segs, p, t, EXACT)
   if (!m || m.distance > maxDistance) return null
-  return Math.max(0, -m.lag)
+  return m.lag === 0 ? 0 : -m.lag
 }
