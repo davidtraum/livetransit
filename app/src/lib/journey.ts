@@ -326,6 +326,20 @@ export function journeyIssues(j: Journey, now: number, incomplete = false): Jour
 
 /* ---- planning the rest anew ---- */
 
+/**
+ * After which ride the course offers other ways for the rest: the one you are
+ * on (or, before the start and while changing, the one you take next). None
+ * once all rides are done, none while the way to the goal is missing (the gap
+ * offers them there), and none checked in to the last ride to the goal.
+ */
+export function alternativesAfter(j: Journey, pos: JourneyPosition, checkedInTrip: string | null, incomplete = false): number | null {
+  if (pos.kind === 'end' || incomplete) return null
+  const rides = j.legs.filter(isRide)
+  const last = rides[rides.length - 1]
+  if (last && checkedInTrip === last.tripId) return null
+  return pos.leg
+}
+
 /** Where the rest of a journey can be planned from: the legs that stay, then a stop and the time you are there. */
 export interface ReplanPoint {
   /** stop id, or "lat,lon" for a stop without one */
