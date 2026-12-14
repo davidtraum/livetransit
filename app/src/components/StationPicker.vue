@@ -345,7 +345,9 @@ onBeforeUnmount(() => {
                 </button>
               </div>
               <button v-for="p in recents" :key="p.id" class="row" type="button" @click="pick(p)">
-                <span class="place-icon"><Icon name="history" /></span>
+                <span class="place-icon" :class="{ stop: p.type === 'STOP' }">
+                  <Icon :name="p.type === 'STOP' ? 'stop' : 'pin'" />
+                </span>
                 <span class="row-text">
                   <span class="row-title">{{ p.name }}</span>
                   <span v-if="p.area" class="row-sub">{{ p.area }}</span>
