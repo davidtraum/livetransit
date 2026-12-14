@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { NearbyStop } from '@shared/nearby'
+import { stationsFirst, type NearbyStop } from '@shared/nearby'
+import { orderPlaces } from '@shared/places'
 import type { PlaceMatch, StopMarker } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -67,7 +68,8 @@ watch(query, (q) => {
 const searching = computed(() => query.value.length >= 2)
 const allowed = (p: { type: PlaceMatch['type'] }) => !props.stopsOnly || p.type === 'STOP'
 const recents = computed(() => recentPlaces.value.filter((r) => r.id !== props.current?.id && allowed(r)))
-const matches = computed(() => results.value.filter(allowed))
+/** stations first, then bus and tram stops, addresses and places last */
+const matches = computed(() => orderPlaces(results.value.filter(allowed)))
 /** recent stations that fit the typed text, listed above the search results */
 const recentMatches = computed(() => (searching.value ? matchRecents(recents.value, query.value).slice(0, 3) : []))
 const otherResults = computed(() => matches.value.filter((r) => !recentMatches.value.some((m) => m.id === r.id)))
@@ -141,7 +143,8 @@ async function loadNearby() {
   nearbyState.value = 'loading'
   nearbyFrom.value = { lat: pos.lat, lon: pos.lon }
   try {
-    nearby.value = await findNearbyStops(pos, NEARBY_RADIUS, NEARBY_LIMIT, ctl.signal)
+    // the nearest ones, stations listed before bus and tram stops
+    nearby.value = stationsFirst(await findNearbyStops(pos, NEARBY_RADIUS, NEARBY_LIMIT, ctl.signal))
     nearbyState.value = 'list'
   } catch {
     if (!ctl.signal.aborted) nearbyState.value = 'failed'

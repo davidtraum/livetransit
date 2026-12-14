@@ -1,7 +1,7 @@
-import { RAIL_MODE_GROUPS } from '@shared/modes'
+import { isRailStop } from '@shared/modes'
 import { nearestStops, type NearbyStop } from '@shared/nearby'
 import { lonLatToTile, MIN_STOP_ZOOM, STOP_TILE_ZOOM, tilesAround } from '@shared/tiles'
-import type { ModeGroup, StopMarker } from '@shared/types'
+import type { StopMarker } from '@shared/types'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { watch } from 'vue'
 import { ApiError, fetchStopTile } from '@/lib/api'
@@ -67,8 +67,6 @@ export async function findNearbyStops(
     limit,
   )
 }
-
-export const isRailStop = (modes: readonly ModeGroup[]) => modes.some((m) => RAIL_MODE_GROUPS.has(m))
 
 export interface StopFeatureProps {
   id: string

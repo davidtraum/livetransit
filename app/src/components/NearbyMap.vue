@@ -89,7 +89,7 @@ function addLayers(m: MapLibreMap) {
     type: 'circle',
     source: 'nearby-stops',
     filter: ['!', SELECTED],
-    // the nearest ones on top
+    // in list order on top: stations first, then the nearest ones
     layout: { 'circle-sort-key': ['-', 0, ['get', 'rank']] },
     paint: {
       'circle-radius': 7,
@@ -153,7 +153,7 @@ function addLayers(m: MapLibreMap) {
       'text-anchor': 'top',
       'text-offset': [0, 0.9],
       'text-max-width': 10,
-      // where names collide, the nearer station keeps its name
+      // where names collide, the one higher up in the list keeps its name
       'symbol-sort-key': ['get', 'rank'],
     },
     paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2 },

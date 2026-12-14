@@ -60,3 +60,6 @@ export const ALL_MODE_GROUPS: ModeGroup[] = [
 
 /** Vehicle classes on their own track: their stations are stations ("Gl."), not stops ("Steig"). */
 export const RAIL_MODE_GROUPS: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban', 'subway', 'monorail'])
+
+/** A station with trains, S-Bahn, U-Bahn or the like, as opposed to a bus or tram stop. */
+export const isRailStop = (modes: readonly ModeGroup[]) => modes.some((m) => RAIL_MODE_GROUPS.has(m))
