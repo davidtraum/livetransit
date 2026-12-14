@@ -1,4 +1,5 @@
 import { distance } from './geo'
+import { placeRank } from './places'
 import type { StopMarker } from './types'
 
 export interface NearbyStop {
@@ -26,6 +27,12 @@ export function nearestStops(
   return [...best.values()]
     .sort((a, b) => a.distance - b.distance || b.stop.importance - a.stop.importance)
     .slice(0, limit)
+}
+
+/** Stations first, then bus and tram stops; within each, in the order given (nearest first). */
+export function stationsFirst(stops: readonly NearbyStop[]): NearbyStop[] {
+  const rank = (n: NearbyStop) => placeRank({ type: 'STOP', modes: n.stop.modes })
+  return [...stops].sort((a, b) => rank(a) - rank(b))
 }
 
 /**

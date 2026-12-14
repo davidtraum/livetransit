@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { distance } from '../shared/geo'
-import { nearbyBounds, nearestStops } from '../shared/nearby'
+import { nearbyBounds, nearestStops, stationsFirst } from '../shared/nearby'
 import { lonLatToTile, STOP_TILE_ZOOM, tileBounds, tilesAround } from '../shared/tiles'
-import type { StopMarker } from '../shared/types'
+import type { ModeGroup, StopMarker } from '../shared/types'
 
 const z = STOP_TILE_ZOOM
 
@@ -78,6 +78,31 @@ describe('nearestStops', () => {
   it('puts the busier one first at the same distance', () => {
     const list = nearestStops([stop('quiet', 0.002, 1), stop('busy', 0.002, 5)], here, 2000, 10)
     expect(list.map((n) => n.stop.id)).toEqual(['busy', 'quiet'])
+  })
+})
+
+describe('stationsFirst', () => {
+  const at = (id: string, distance: number, modes: ModeGroup[]) => ({
+    stop: { id, name: id, lat: 50.11, lon: 8.68, modes, importance: 1 } satisfies StopMarker,
+    distance,
+  })
+
+  it('lists stations before bus and tram stops, each nearest first', () => {
+    const list = stationsFirst([
+      at('bus', 100, ['bus']),
+      at('tram', 200, ['tram', 'bus']),
+      at('s-bahn', 300, ['suburban', 'bus']),
+      at('u-bahn', 400, ['subway']),
+      at('none', 500, []),
+      at('hbf', 900, ['longdistance', 'regional']),
+    ])
+    expect(list.map((n) => n.stop.id)).toEqual(['s-bahn', 'u-bahn', 'hbf', 'bus', 'tram', 'none'])
+  })
+
+  it('leaves the list it was given alone', () => {
+    const list = [at('bus', 100, ['bus']), at('hbf', 900, ['regional'])]
+    stationsFirst(list)
+    expect(list.map((n) => n.stop.id)).toEqual(['bus', 'hbf'])
   })
 })
 

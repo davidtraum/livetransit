@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { distance } from '@shared/geo'
-import { RAIL_MODE_GROUPS } from '@shared/modes'
+import { isRailStop, RAIL_MODE_GROUPS } from '@shared/modes'
 import type { ModeGroup, StopEvent } from '@shared/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -19,7 +19,7 @@ import {
   selectedStopId,
   stopInfo,
 } from '@/composables/useStation'
-import { getStop, isRailStop } from '@/composables/useStops'
+import { getStop } from '@/composables/useStops'
 import { formatDistance, modeLabel } from '@/i18n'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
 import { MODE_STYLE } from '@/lib/theme'
