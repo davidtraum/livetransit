@@ -337,6 +337,7 @@ const pl: Messages = {
     stopSearch: 'Szukaj przystanku',
     history: 'Historia',
     clearHistory: 'Wyczyść historię',
+    recentlySearched: 'Ostatnio wyszukiwane',
     nearby: {
       title: 'Przystanki w pobliżu',
       locating: 'Szukam twojej lokalizacji …',
