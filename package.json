@@ -1,5 +1,5 @@
 {
-  "name": "livetransit",
+  "name": "bahnpilot",
   "private": true,
   "type": "module",
   "workspaces": [

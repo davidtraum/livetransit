@@ -519,7 +519,7 @@ const it: Messages = {
     demo: 'Esempio da provare',
     great: 'Ottimo!',
     welcome: {
-      title: 'Ti diamo il benvenuto in livetransit',
+      title: 'Ti diamo il benvenuto in Bahnpilot',
       text: 'Autobus e treni in tempo reale sulla mappa, più check-in e chat a bordo. In quattro brevi passi ti mostriamo come funziona tutto.',
     },
     find: {
@@ -579,7 +579,7 @@ const it: Messages = {
   privacy: {
     title: 'Informativa sulla privacy',
     updated: 'Aggiornata al 14 dicembre 2026',
-    intro: 'livetransit mostra autobus e treni in tempo reale sulla mappa. Qui trovi quali dati vengono trattati, a che scopo e per quanto tempo. Niente pubblicità, niente tracciamento e nessuno strumento di analisi.',
+    intro: 'Bahnpilot mostra autobus e treni in tempo reale sulla mappa. Qui trovi quali dati vengono trattati, a che scopo e per quanto tempo. Niente pubblicità, niente tracciamento e nessuno strumento di analisi.',
     controllerTitle: 'Titolare del trattamento',
     controller: 'David Traum, e-mail: {email}',
     hostingTitle: 'Server e hosting',

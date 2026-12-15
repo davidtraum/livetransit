@@ -4,7 +4,7 @@
 interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	UPSTREAM_BASE: "https://api.transitous.org";
-	USER_AGENT: "livetransit/0.1 (open-source live transit map)";
+	USER_AGENT: "Bahnpilot/0.1 (+https://bahnpilot.com)";
 	GOOGLE_CLIENT_ID: "";
 	GOOGLE_IOS_CLIENT_ID: "";
 	CHECKIN_HUB: DurableObjectNamespace<import("./src/index").CheckinHub>;

@@ -523,7 +523,7 @@ const pl: Messages = {
     demo: 'Przykład do wypróbowania',
     great: 'Świetnie!',
     welcome: {
-      title: 'Witaj w livetransit',
+      title: 'Witaj w aplikacji Bahnpilot',
       text: 'Autobusy i pociągi na żywo na mapie oraz meldowanie się i czat na pokładzie. W czterech krótkich krokach pokażemy ci, jak to wszystko działa.',
     },
     find: {
@@ -583,7 +583,7 @@ const pl: Messages = {
   privacy: {
     title: 'Polityka prywatności',
     updated: 'Stan na: 14 grudnia 2026',
-    intro: 'livetransit pokazuje autobusy i pociągi na żywo na mapie. Tutaj opisujemy, jakie dane przy tym powstają, w jakim celu i jak długo są przechowywane. Nie ma reklam, śledzenia ani narzędzi analitycznych.',
+    intro: 'Bahnpilot pokazuje autobusy i pociągi na żywo na mapie. Tutaj opisujemy, jakie dane przy tym powstają, w jakim celu i jak długo są przechowywane. Nie ma reklam, śledzenia ani narzędzi analitycznych.',
     controllerTitle: 'Administrator',
     controller: 'David Traum, e-mail: {email}',
     hostingTitle: 'Serwery i hosting',

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">livetransit</string>
-    <string name="title_activity_main">livetransit</string>
+    <string name="app_name">Bahnpilot</string>
+    <string name="title_activity_main">Bahnpilot</string>
     <string name="package_name">app.livetransit</string>
     <string name="custom_url_scheme">app.livetransit</string>
 </resources>

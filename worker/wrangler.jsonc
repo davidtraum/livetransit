@@ -4,6 +4,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
+  // Public address of the app; needs the zone bahnpilot.com in the same Cloudflare account.
+  // The workers.dev address stays on: app builds from before the rename still call it.
+  "routes": [{ "pattern": "bahnpilot.com", "custom_domain": true }],
+  "workers_dev": true,
   // The worker also serves the web app (run `npm run build` first).
   // Only /api/* reaches the worker code, everything else comes straight from the app build.
   "assets": {
@@ -30,8 +34,8 @@
   "vars": {
     // Public MOTIS instance with Europe-wide timetable + realtime data.
     "UPSTREAM_BASE": "https://api.transitous.org",
-    // Transitous asks API users to identify themselves. Put a contact URL here before deploying.
-    "USER_AGENT": "livetransit/0.1 (open-source live transit map)",
+    // Transitous asks API users to identify themselves, with a contact URL.
+    "USER_AGENT": "Bahnpilot/0.1 (+https://bahnpilot.com)",
     // Sign-in with Google (profile tab): OAuth client ids from the Google Cloud Console. They are public,
     // the app reads them from /api/auth/config. Empty = no sign-in. The web client id is also the one
     // the Android app signs in with; the iOS app has a client id of its own.

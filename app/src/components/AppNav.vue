@@ -60,7 +60,7 @@ function go(to: string, here: boolean) {
 
 <template>
   <nav class="nav" :aria-label="t('nav.main')">
-    <span class="brand">livetransit</span>
+    <span class="brand">Bahnpilot</span>
     <div class="tabs" role="tablist">
       <button
         v-for="t in tabs"

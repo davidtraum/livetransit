@@ -194,7 +194,7 @@ onBeforeUnmount(() => observer?.disconnect())
             <circle cx="40" cy="34" r="2.5" fill="#58CC02" />
             <path d="M22 42 l-4 7 M42 42 l4 7" stroke="#fff" stroke-width="4" stroke-linecap="round" />
           </svg>
-          <span class="app-name">livetransit</span>
+          <span class="app-name">Bahnpilot</span>
           <span class="when">· {{ t('onboarding.live.now') }}</span>
           <Icon name="chevron" class="expand" />
         </div>
