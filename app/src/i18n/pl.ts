@@ -83,6 +83,7 @@ const pl: Messages = {
     label: 'Szczegóły pojazdu',
     loading: 'Ładowanie kursu …',
     loadFailed: 'Nie udało się załadować szczegółów kursu.',
+    live: 'Dane na żywo',
     position: {
       gps: 'GPS',
       estimated: 'Szacowana',

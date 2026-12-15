@@ -82,6 +82,7 @@ const de = {
     label: 'Fahrzeugdetails',
     loading: 'Lade Fahrt …',
     loadFailed: 'Fahrtdetails konnten nicht geladen werden.',
+    live: 'Live-Daten',
     position: {
       gps: 'GPS',
       estimated: 'Geschätzt',
