@@ -625,7 +625,7 @@ async function startCheckin() {
                   {{ checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn') }}
                 </button>
                 <button class="act map" type="button" :disabled="!isLive(r.leg)" @click="showOnMap(r.leg.tripId)">
-                  <Icon name="map" />
+                  <Icon name="follow" />
                   {{ t('nav.map') }}
                 </button>
                 <button
@@ -654,7 +654,7 @@ async function startCheckin() {
                   {{ checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn') }}
                 </button>
                 <button class="act map" type="button" :disabled="!isLive(r.leg)" @click="showOnMap(r.leg.tripId)">
-                  <Icon name="map" />
+                  <Icon name="follow" />
                   {{ t('nav.map') }}
                 </button>
                 <button v-if="!r.past" class="act alt-act" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
@@ -1361,10 +1361,17 @@ button.ride-head:focus-visible {
   flex-shrink: 0;
 }
 
-.act.checkin.on {
-  border-color: var(--blue-dark);
-  background: var(--blue);
+/* the main action, green like the check-in on the vehicle; light while checked in (then it checks out) */
+.act.checkin {
+  border-color: var(--green);
+  background: var(--green);
   color: #fff;
+}
+
+.act.checkin.on {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green-dark);
 }
 
 .act:disabled {
