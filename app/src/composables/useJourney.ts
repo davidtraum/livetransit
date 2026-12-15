@@ -60,6 +60,8 @@ export const journeyNow = ref(serverNow())
 export const journeyViewOpen = ref(false)
 /** what was stored on the device has been read: no journey from then on means there is none */
 export const journeyRestored = ref(false)
+/** when the live data of the journey was last loaded (server seconds); null until it was */
+export const journeyUpdatedAt = ref<number | null>(null)
 
 /** The journey with the live data of its vehicles. */
 export const currentJourney = computed(() => (activeJourney.value ? liveJourney(activeJourney.value.journey, journeyTrips.value) : null))
@@ -103,6 +105,7 @@ function store(a: ActiveJourney | null, replaced = true) {
   activeJourney.value = a
   saveJson(STORAGE_KEY, a)
   if (replaced) {
+    journeyUpdatedAt.value = null
     // only the vehicles of this journey
     const ids = new Set(a?.journey.legs.filter(isRide).map((l) => l.tripId))
     journeyTrips.value = Object.fromEntries(Object.entries(journeyTrips.value).filter(([id]) => ids.has(id)))
@@ -181,47 +184,69 @@ export async function goalParam(): Promise<string | null> {
 /* ---- live data ---- */
 
 let lastRefresh = 0
-let refreshing: Promise<void> | null = null
-/** the journey changed while loading: load again for the new one */
-let again = false
+let refreshing: Promise<boolean> | null = null
+/** the journey changed while loading: load again for the new one (`'force'`: as asked for) */
+let again: boolean | 'force' = false
 
-/** Loads the live data of the rides still ahead. */
-function refreshTrips(): Promise<void> {
+/**
+ * Loads the live data of the rides still ahead; `force` also for a journey far ahead that was loaded once.
+ * False when nothing could be loaded.
+ */
+function refreshTrips(force = false): Promise<boolean> {
   if (refreshing) {
-    again = true
+    again = force ? 'force' : again || true
     return refreshing
   }
-  refreshing = loadTrips().finally(() => {
+  refreshing = loadTrips(force).finally(() => {
     refreshing = null
     if (again) {
+      const f = again === 'force'
       again = false
-      void refreshTrips()
+      void refreshTrips(f)
     }
   })
   return refreshing
 }
 
-async function loadTrips() {
+/** Pulled down to refresh: loads the live data now, also of a journey far ahead. False when it failed. */
+export async function reloadJourney(): Promise<boolean> {
+  journeyNow.value = serverNow()
+  const ok = await refreshTrips(true)
+  journeyNow.value = serverNow()
+  return ok
+}
+
+async function loadTrips(force: boolean): Promise<boolean> {
   const a = activeJourney.value
-  if (!a) return
+  if (!a) return true
   const gen = generation
   const now = serverNow()
   lastRefresh = now
   const have = journeyTrips.value
   // a journey far ahead is loaded once, then again when it comes close
-  if (!journeyCurrent(a, now) && Object.keys(have).length) return
+  if (!force && !journeyCurrent(a, now) && Object.keys(have).length) return true
   const ids = liveJourney(a.journey, have)
     .legs.filter(isRide)
     .filter((l) => (l.to.time ?? l.to.scheduled ?? 0) + AFTER_RIDE_SECONDS > now)
     .map((l) => l.tripId)
-  if (!ids.length) return
+  // nothing ahead to load: what there is, is up to date
+  if (!ids.length) {
+    journeyUpdatedAt.value = now
+    return true
+  }
   const results = await Promise.allSettled(ids.map((id) => fetchTrip(id)))
-  if (gen !== generation) return
+  if (gen !== generation) return true
   const next: Record<string, TripDetails> = { ...journeyTrips.value }
+  let loaded = false
   results.forEach((r, i) => {
-    if (r.status === 'fulfilled') next[ids[i]] = r.value
+    if (r.status === 'fulfilled') {
+      next[ids[i]] = r.value
+      loaded = true
+    }
   })
   journeyTrips.value = next
+  if (loaded) journeyUpdatedAt.value = serverNow()
+  return loaded
 }
 
 /* ---- checking in to another vehicle ---- */
