@@ -987,6 +987,10 @@ h1 {
 
 /* ---- on top: what is going on now ---- */
 .info {
+  /* stays at the top while the course scrolls below it */
+  position: sticky;
+  top: calc(var(--safe-top) + 8px);
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -994,6 +998,19 @@ h1 {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.25);
+}
+
+/* covers the strip above the stuck card, so the course does not show through there */
+.info::before {
+  content: '';
+  position: absolute;
+  left: -13px;
+  right: -13px;
+  bottom: 100%;
+  height: 9px;
+  background: var(--surface-soft);
+  pointer-events: none;
 }
 
 .status {
