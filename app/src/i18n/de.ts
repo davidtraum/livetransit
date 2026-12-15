@@ -477,6 +477,8 @@ const de = {
       departure: 'Abfahrt',
       trackChanged: 'Neues Gleis',
       bayChanged: 'Neuer Steig',
+      sameTrack: 'Gleiches Gleis',
+      sameBay: 'Gleicher Steig',
       navigate: 'Navi',
       navigateTitle: 'Weg zu {stop} in Google Maps',
     },

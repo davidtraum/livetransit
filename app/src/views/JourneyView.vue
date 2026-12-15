@@ -31,7 +31,7 @@ import { following, tripProgress } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { formatDuration, formatTime, serverNow } from '@/lib/clock'
-import { alternativesAfter, changeTimes, findStop, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
+import { alternativesAfter, changeTimes, findStop, isRide, journeyGuide, sameTrack, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
 import { mapsNavLink } from '@/lib/navigation'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
@@ -114,6 +114,8 @@ type Row =
       fromChanged: boolean
       to: string | null
       toChanged: boolean
+      /** "Gleiches Gleis" instead of "Gl. 1 → Gl. 1" */
+      same: string | null
       past: boolean
       issue: JourneyIssue | null
     }
@@ -124,6 +126,10 @@ const issueAt = (leg: number, kinds: JourneyIssue['kind'][]) => journeyProblems.
 /** "Gl. 5" for trains, "Steig A" for buses and the like; null without a track */
 const trackOf = (leg: JourneyTransitLeg, s: JourneyStop) =>
   s.track ? t(RAIL_MODE_GROUPS.has(leg.mode) ? 'common.track' : 'common.bay', { track: s.track }) : null
+
+/** "Gleiches Gleis" or "Gleicher Steig" when the change from `a` to `b` stays at one track, else null */
+const sameTrackText = (a: JourneyTransitLeg, b: JourneyTransitLeg) =>
+  sameTrack(a, b) ? t(RAIL_MODE_GROUPS.has(b.mode) ? 'current.guide.sameTrack' : 'current.guide.sameBay') : null
 
 const rows = computed<Row[]>(() => {
   const jj = j.value
@@ -163,6 +169,7 @@ const rows = computed<Row[]>(() => {
         fromChanged: before.to.trackChanged,
         to: trackOf(leg, leg.from),
         toChanged: leg.from.trackChanged,
+        same: sameTrackText(before, leg),
         past: behind(i) || departed(leg.from),
         issue: issueAt(i, ['missed', 'tight']),
       })
@@ -290,6 +297,7 @@ function changeView(prev: number, next: number) {
     fromChanged: a.to.trackChanged,
     to: trackOf(b, b.from),
     toChanged: b.from.trackChanged,
+    same: sameTrackText(a, b),
     time:
       issue?.kind === 'missed'
         ? t('current.guide.changeMissed')
@@ -564,7 +572,10 @@ function searchConnection() {
             <p class="guide-text">{{ guideView.text }}</p>
             <p v-if="guideView.change" class="guide-ride guide-change">
               <span class="guide-then">{{ t('current.guide.then') }}</span>
-              <template v-if="guideView.change.from || guideView.change.to">
+              <span v-if="guideView.change.same" class="track" :class="{ changed: guideView.change.fromChanged || guideView.change.toChanged }">
+                {{ guideView.change.same }}
+              </span>
+              <template v-else-if="guideView.change.from || guideView.change.to">
                 <span class="track" :class="{ changed: guideView.change.fromChanged }">{{ guideView.change.from ?? '?' }}</span>
                 <span class="guide-arrow" aria-hidden="true">→</span>
                 <span class="track" :class="{ changed: guideView.change.toChanged }">{{ guideView.change.to ?? '?' }}</span>
@@ -664,7 +675,10 @@ function searchConnection() {
                   <b>{{ r.issue ? issueText(r.issue) : viaNames.has(normalize(r.at)) ? t('journey.stayAt', { place: r.at }) : t('journey.transfer') }}</b>
                   <template v-if="r.seconds > 0"> · {{ formatDuration(r.seconds) }}</template>
                 </span>
-                <span v-if="r.from || r.to" class="line-end tracks">
+                <span v-if="r.same" class="line-end tracks">
+                  <span class="track" :class="{ changed: r.fromChanged || r.toChanged }">{{ r.same }}</span>
+                </span>
+                <span v-else-if="r.from || r.to" class="line-end tracks">
                   <span class="track" :class="{ changed: r.fromChanged }">{{ r.from ?? '?' }}</span>
                   <span aria-hidden="true">→</span>
                   <span class="track" :class="{ changed: r.toChanged }">{{ r.to ?? '?' }}</span>

@@ -1,3 +1,4 @@
+import { RAIL_MODE_GROUPS } from '@shared/modes'
 import type { Journey, JourneyLeg, JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
 import { normalize } from './recents'
 
@@ -293,6 +294,22 @@ export function changeTimes(j: Journey, prev: number, next: number) {
     planned: (b.from.scheduled ?? 0) - (a.to.scheduled ?? 0),
     needed: walkSeconds(j.legs.slice(prev + 1, next)),
   }
+}
+
+/**
+ * The change from ride `a` to ride `b` stays at one track: the same station and the same track
+ * (or bay: a train's track 1 is not a bus's bay 1). False while either track is unknown.
+ */
+export function sameTrack(a: JourneyTransitLeg, b: JourneyTransitLeg): boolean {
+  const x = a.to.track
+  const y = b.from.track
+  return (
+    !!x &&
+    !!y &&
+    normalize(x) === normalize(y) &&
+    RAIL_MODE_GROUPS.has(a.mode) === RAIL_MODE_GROUPS.has(b.mode) &&
+    sameStop(a.to, b.from)
+  )
 }
 
 /**
