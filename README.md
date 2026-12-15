@@ -95,7 +95,7 @@ tests/    Vitest-Tests für shared/ und die Worker-Transformationen
 | Was | Woher |
 | --- | --- |
 | Fahrzeuge, Fahrten, Haltestellen, Abfahrten/Ankünfte, Suche | [Transitous](https://transitous.org) (öffentliche MOTIS-Instanz, europaweit, GTFS + Echtzeit) |
-| Gleise von Regionalzügen und S-Bahnen in Deutschland | [DB Timetables API](https://developers.deutschebahn.com/db-api-marketplace/apis/product/timetables) (DB API Marketplace), nur wo Transitous keins hat |
+| Gleise von Regionalzügen und S-Bahnen in Deutschland | [DB OpenBoards](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards) (DB API Marketplace), nur wo Transitous keins hat |
 | Kartenkacheln | [OpenFreeMap](https://openfreemap.org) (OpenStreetMap), Style „Positron“, zur Laufzeit aufgehellt |
 
 Wichtig: Die Positionen sind **aus Fahrplan- und Echtzeitdaten interpoliert** (Abfahrt/Ankunft je Halt inkl. Verspätung,
@@ -143,19 +143,21 @@ Die App bekommt pro Fahrzeug die Streckenstücke der nächsten Minuten und rechn
 So bewegen sich die Fahrzeuge flüssig, obwohl nur einmal pro Minute geladen wird.
 
 **Gleise von der DB:** Im deutschen Fahrplan (DELFI), den Transitous nutzt, haben nur Fahrten von DB Fernverkehr ein
-Gleis; Regionalzüge und S-Bahnen sind nur dem Bahnhof zugeordnet. Fehlt ein Gleis, ergänzt der Worker es aus der DB
-Timetables API (`worker/src/dbTracks.ts`, `worker/src/timetables.ts`): Die Haltestelle wird über ihre Position zum
-DB-Bahnhof (höchstens 300 m, Bahnhofsliste mit EVA-Nummern in `worker/src/dbStationData.ts`, erzeugt mit
-`worker/scripts/db-stations.mjs` aus dem npm-Paket `db-stations`), der Zug über Zugnummer (`tripShortName`, z. B.
-`028514`, sonst „RE5 (28514)“) und Planzeit (±1 min) zum Halt im DB-Fahrplan. Passt nichts, bleibt das Gleis leer, ein
-falsches kommt so nicht zustande. Geplantes Gleis aus `plan` (pro Bahnhof und Stunde, 6 h gecacht), geändertes aus
-`fchg` (pro Bahnhof, 90 s gecacht, nur für Züge in den nächsten 6 h); ein geändertes Gleis zählt als Gleiswechsel.
-Ergänzt werden Ein- und Ausstiege in `/api/plan` (höchstens 10 EVA-Nummern pro Suche), die Tafeln in `/api/stoptimes`
-und in `/api/trip` die nächsten 5 Halte einer Fahrt (für weiter entfernte behält die Fahrt im Tab „Fahrt“ das Gleis
-aus der Verbindung). Der kostenlose Zugang erlaubt 60 Aufrufe pro Minute: Der Worker macht pro Isolate höchstens 40,
-4 gleichzeitig, pausiert nach einem 429 und liefert bei Fehlern einfach ohne diese Gleise aus. Ohne die Secrets
-`DB_CLIENT_ID` und `DB_API_KEY` (Anwendung im DB API Marketplace mit der Timetables API) bleibt alles wie bei
-Transitous:
+Gleis; Regionalzüge und S-Bahnen sind nur dem Bahnhof zugeordnet. Fehlt ein Gleis, ergänzt der Worker es aus
+[DB OpenBoards](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards) (`worker/src/dbTracks.ts`,
+`worker/src/openBoards.ts`, Schema in `worker/open_api_schemas/`): Abgefragt wird die Tafel (`POST /departures` bzw.
+`/arrivals`) der Haltestelle über ihre DHID, die schon in der Transitous-ID steckt (`de-DELFI_de:05315:11201` →
+`de:05315:11201`, bei Steigen die des Bahnhofs), inkl. der anderen Haltestellen desselben Bahnhofs
+(`boardConfigurations: DIRECT`). Der Zug wird über Zugnummer (`tripShortName`, z. B. `028514`, sonst „RE5 (28514)“)
+und Planzeit (±1 min) zum Eintrag der Tafel; passt nichts, bleibt das Gleis leer, ein falsches kommt so nicht zustande.
+Gleis ist `platform` (bester Stand), Plangleis `platformSchedule`; weichen sie ab, ist das ein Gleiswechsel. Gefragt
+wird in 30-Minuten-Fenstern pro Haltestelle und Richtung (das Fenster der Planzeit und der erwarteten Zeit, nahe am Rand
+auch das daneben), gecacht 90 s, ab 3 h voraus 15 min. Ergänzt werden Ein- und Ausstiege in `/api/plan` (höchstens 10
+Haltestellen pro Suche), die Tafeln in `/api/stoptimes` und in `/api/trip` die nächsten 5 Halte einer Fahrt (für weiter
+entfernte behält die Fahrt im Tab „Fahrt“ das Gleis aus der Verbindung). Der Worker macht pro Isolate höchstens 40
+Aufrufe pro Minute, 4 gleichzeitig, pausiert nach einem 429 und liefert bei Fehlern einfach ohne diese Gleise aus;
+andere Fehler (z. B. falsche Zugangsdaten) loggt er als `db open boards …`. Ohne die Secrets `DB_CLIENT_ID` und
+`DB_API_KEY` (Anwendung im DB API Marketplace mit OpenBoards) bleibt alles wie bei Transitous:
 
 ```bash
 cd worker && npx wrangler secret put DB_CLIENT_ID && npx wrangler secret put DB_API_KEY

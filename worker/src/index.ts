@@ -16,7 +16,7 @@ import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
 import { buildTripDetails } from './trip'
 import { jevAsk, moderate } from './moderation'
-import { Timetables, timetablesAuth } from './timetables'
+import { OpenBoards, openBoardsAuth } from './openBoards'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
 import { loadTile } from './vehicles'
 
@@ -76,16 +76,16 @@ async function handleTile(z: number, x: number, y: number, env: Env, ctx: Execut
 
 /* ---- tracks from DB where Transitous has none (see dbTracks.ts) ---- */
 
-/** EVA numbers one response may look up at most (each costs calls to the DB API). */
+/** Stop places one response may look up at most (each costs calls to the DB API). */
 const BOARD_DB_STATIONS = 4
 const PLAN_DB_STATIONS = 10
 const TRIP_DB_STATIONS = 8
 
 /** null without the DB credentials: then there are only the tracks Transitous has. */
 function dbTracks(env: Env, ctx: ExecutionContext): DbTracks | null {
-  const auth = timetablesAuth(env)
+  const auth = openBoardsAuth(env)
   if (!auth) return null
-  return new DbTracks(new Timetables(auth), async (key, ttl, produce) => (await cached(`v${CACHE_VERSION}:${key}`, ttl, ctx, produce, 60)).body)
+  return new DbTracks(new OpenBoards(auth), async (key, ttl, produce) => (await cached(`v${CACHE_VERSION}:${key}`, ttl, ctx, produce, 60)).body)
 }
 
 /** Fills in missing tracks; the response goes out without them when DB fails. */
