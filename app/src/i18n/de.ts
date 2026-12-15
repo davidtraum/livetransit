@@ -462,6 +462,8 @@ const de = {
       checkedIn: 'Du bist eingecheckt',
       sitIn: 'Sitzt du schon in {line}?',
       changeIn: 'Nächster Umstieg voraussichtlich in {duration} in {stop}.',
+      changeTime: '{duration} zum Umsteigen',
+      changeMissed: 'Anschluss kaum zu schaffen',
       arriveIn: 'Ankunft in {stop} voraussichtlich in {duration}.',
       thenWalk: 'Dann {walk} nach {place}.',
       then: 'Danach',

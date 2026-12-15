@@ -468,6 +468,8 @@ const pl: Messages = {
       checkedIn: 'Zameldowano',
       sitIn: 'Siedzisz już w: {line}?',
       changeIn: 'Następna przesiadka za ok. {duration} w: {stop}.',
+      changeTime: '{duration} na przesiadkę',
+      changeMissed: 'Przesiadka raczej niemożliwa',
       arriveIn: 'Przyjazd do: {stop} za ok. {duration}.',
       thenWalk: 'Potem {walk} do: {place}.',
       then: 'Potem',

@@ -464,6 +464,8 @@ const it: Messages = {
       checkedIn: 'Check-in effettuato',
       sitIn: 'Sei già su {line}?',
       changeIn: 'Prossimo cambio previsto tra {duration} a {stop}.',
+      changeTime: '{duration} per il cambio',
+      changeMissed: 'Coincidenza a rischio',
       arriveIn: 'Arrivo a {stop} previsto tra {duration}.',
       thenWalk: 'Poi {walk} fino a {place}.',
       then: 'Poi',

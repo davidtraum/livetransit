@@ -458,6 +458,8 @@ const en: Messages = {
       checkedIn: 'You are checked in',
       sitIn: 'Already on {line}?',
       changeIn: 'Next change expected in {duration} at {stop}.',
+      changeTime: '{duration} to change',
+      changeMissed: 'Connection unlikely',
       arriveIn: 'Arriving at {stop} in about {duration}.',
       thenWalk: 'Then {walk} to {place}.',
       then: 'Then',

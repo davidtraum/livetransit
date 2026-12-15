@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { firstAlightIndex } from '@shared/checkin'
+import { RAIL_MODE_GROUPS } from '@shared/modes'
 import type { Journey, JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -186,7 +187,7 @@ const guideView = computed(() => {
   const g = guide.value
   if (!g) return null
   if (g.kind === 'walk') {
-    return { title: t('current.guide.almost'), text: t('current.guide.walkLeft', { walk: walkText(tail.value!), place: a.value?.toLabel ?? '' }), ride: null, then: false, checkin: null, ask: false }
+    return { title: t('current.guide.almost'), text: t('current.guide.walkLeft', { walk: walkText(tail.value!), place: a.value?.toLabel ?? '' }), ride: null, change: null, checkin: null, ask: false }
   }
   const leg = rideAt(g.ride)
   const line = lineName(leg.line)
@@ -203,13 +204,14 @@ const guideView = computed(() => {
       : g.setOff
         ? t('current.guide.setOff', { stop })
         : t('current.guide.from', { stop })
-    return { title, text, ride: leg, then: false, checkin: g.boarding ? leg : null, ask: true, line }
+    return { title, text, ride: leg, change: null, checkin: g.boarding ? leg : null, ask: true, line }
   }
   if (g.kind === 'change') {
     const text = g.departsIn >= 60 ? t('current.guide.nextIn', { duration: formatDuration(g.departsIn) }) : t('current.now.departsNow')
-    return { title: t('current.guide.change', { stop: g.at }), text, ride: leg, then: false, checkin: g.boarding ? leg : null, ask: true, line }
+    return { title: t('current.guide.change', { stop: g.at }), text, ride: leg, change: null, checkin: g.boarding ? leg : null, ask: true, line }
   }
   const next = g.next === null ? null : rideAt(g.next)
+  const change = next ? changeView(g.ride, g.next!) : null
   const text = next
     ? t('current.guide.changeIn', { duration: inTime(g.in), stop: g.at })
     : t('current.guide.arriveIn', { duration: inTime(g.in), stop: g.at })
@@ -217,13 +219,33 @@ const guideView = computed(() => {
   return {
     title: g.checkedIn ? t('current.guide.checkedIn') : t('current.guide.sitIn', { line }),
     text: after ? `${text} ${after}` : text,
-    ride: next,
-    then: true,
+    ride: null,
+    change,
     checkin: g.checkedIn || leg.cancelled ? null : leg,
     ask: false,
     line,
   }
 })
+
+/** The change after the ride you are on: from which track to which, and how long you have. */
+function changeView(prev: number, next: number) {
+  const a = rideAt(prev)
+  const b = rideAt(next)
+  const track = (leg: JourneyTransitLeg, s: JourneyStop) =>
+    s.track ? t(RAIL_MODE_GROUPS.has(leg.mode) ? 'common.track' : 'common.bay', { track: s.track }) : null
+  const issue = issueAt(next, ['missed', 'tight'])
+  return {
+    from: track(a, a.to),
+    fromChanged: a.to.trackChanged,
+    to: track(b, b.from),
+    toChanged: b.from.trackChanged,
+    time:
+      issue?.kind === 'missed'
+        ? t('current.guide.changeMissed')
+        : t('current.guide.changeTime', { duration: formatDuration(Math.max(0, changeTimes(j.value!, prev, next).available)) }),
+    issue: issue?.kind ?? null,
+  }
+}
 
 function departsText(s: JourneyStop): string {
   const left = (s.time ?? s.scheduled ?? now.value) - now.value
@@ -482,8 +504,16 @@ async function startCheckin() {
           <li v-if="guideView" class="guide">
             <p class="guide-title"><span class="pulse" />{{ guideView.title }}</p>
             <p class="guide-text">{{ guideView.text }}</p>
+            <p v-if="guideView.change" class="guide-ride guide-change">
+              <span class="guide-then">{{ t('current.guide.then') }}</span>
+              <template v-if="guideView.change.from || guideView.change.to">
+                <span class="track" :class="{ changed: guideView.change.fromChanged }">{{ guideView.change.from ?? '?' }}</span>
+                <span class="guide-arrow" aria-hidden="true">→</span>
+                <span class="track" :class="{ changed: guideView.change.toChanged }">{{ guideView.change.to ?? '?' }}</span>
+              </template>
+              <b class="guide-time" :class="{ late: guideView.change.issue }">{{ guideView.change.time }}</b>
+            </p>
             <p v-if="guideView.ride" class="guide-ride">
-              <span v-if="guideView.then" class="guide-then">{{ t('current.guide.then') }}</span>
               <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
               <span class="guide-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
               <b class="guide-time" :class="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled)">{{ formatTime(guideView.ride.from.time ?? guideView.ride.from.scheduled) }}</b>
@@ -1242,6 +1272,15 @@ button.ride-head:focus-visible {
 .guide-then {
   flex-shrink: 0;
   color: var(--ink-mute);
+}
+
+.guide-arrow {
+  flex-shrink: 0;
+  color: var(--ink-mute);
+}
+
+.guide-change .guide-time {
+  margin-left: auto;
 }
 
 .guide-headsign {
