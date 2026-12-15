@@ -494,7 +494,7 @@ function changeTitle(r: ChangeRow): string {
   return viaNames.value.has(normalize(r.at)) ? t('journey.stayAt', { place }) : t('current.change.at', { place })
 }
 
-/** How it stands with a change, after its head: "Knapp" when it is tight, "4 min zu knapp" when it cannot be made. */
+/** How it stands with a change, on a line below: "Knapp" when it is tight, "4 min zu knapp" when it cannot be made. */
 function changeTag(r: ChangeRow): string | null {
   if (r.issue?.kind === 'missed') return t('current.change.short', { duration: formatDuration(Math.max(60, r.walk - r.seconds)) })
   return r.issue?.kind === 'tight' ? t('current.change.tight') : null
@@ -856,7 +856,7 @@ function searchConnection() {
               <b v-if="here === r.key" class="line-end">{{ inTime((r.leg.from.time ?? r.leg.from.scheduled ?? now) - now) }}</b>
             </p>
 
-            <!-- a change: where (and how it stands), then the time there and the walk; on the right from which track to which;
+            <!-- a change: where, then the time there and the walk, below how it stands; on the right from which track to which;
                  when it does not work out, the line leads to other ways from there -->
             <component
               :is="r.issue ? 'button' : 'p'"
@@ -866,11 +866,13 @@ function searchConnection() {
               @click="r.issue && openAlternatives($event, r.index)"
             >
               <span class="line-text">
-                <b class="change-at"><Icon v-if="r.issue" name="alert" />{{ changeTitle(r) }}<span v-if="changeTag(r)" class="change-tag">{{ changeTag(r) }}</span></b>
+                <b class="change-at">{{ changeTitle(r) }}</b>
                 <span v-if="r.seconds > 0 || r.walk" class="change-meta">
                   <span v-if="r.seconds > 0" class="change-part"><Icon name="clock" />{{ formatDuration(r.seconds) }}</span><template v-if="r.seconds > 0 && r.walk">, </template>
                   <span v-if="r.walk" class="change-part"><Icon name="walk" />{{ changeWalk(r) }}<span class="sr-only"> {{ t('journey.walkOnly') }}</span></span>
                 </span>
+                <!-- how it stands, only when it is tight or cannot be made: a line of its own below -->
+                <span v-if="changeTag(r)" class="change-state"><Icon name="alert" />{{ changeTag(r) }}</span>
               </span>
               <span v-if="r.same" class="line-end tracks">
                 <span class="track" :class="{ changed: r.fromChanged || r.toChanged }">{{ r.same }}</span>
@@ -1411,36 +1413,28 @@ button.change:focus-visible {
   color: inherit;
 }
 
-/* a change in two lines: where, then the time there and the walk, each after its icon */
+/* a change in lines: where, then the time there and the walk, each after its icon; below, if at all, how it stands */
 .change-at {
   display: block;
 }
 
-.change-at > svg {
+.change-state > svg {
   display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-right: 4px;
-  vertical-align: -3px;
-}
-
-/* how it stands, as a small tag after the head, in the colour of the line */
-.change-tag {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 20px;
-  vertical-align: 1px;
-  white-space: nowrap;
+  width: 15px;
+  height: 15px;
+  margin-right: 3px;
+  vertical-align: -2px;
 }
 
 .change-meta {
   display: block;
   font-size: 14px;
+}
+
+.change-state {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .change-part {
