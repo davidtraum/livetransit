@@ -11,10 +11,12 @@ import type { PostResult } from './chatRoom'
 import { parseClaim, parseEnd, parseReport, parseStarted } from './checkins'
 import { searchOrigin, toPlaceMatches } from './geocode'
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
+import { boardRequests, DbTracks, planRequests, tripRequests, type TrackRequest } from './dbTracks'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
 import { buildTripDetails } from './trip'
 import { jevAsk, moderate } from './moderation'
+import { Timetables, timetablesAuth } from './timetables'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
 import { loadTile } from './vehicles'
 
@@ -72,6 +74,31 @@ async function handleTile(z: number, x: number, y: number, env: Env, ctx: Execut
   }
 }
 
+/* ---- tracks from DB where Transitous has none (see dbTracks.ts) ---- */
+
+/** EVA numbers one response may look up at most (each costs calls to the DB API). */
+const BOARD_DB_STATIONS = 4
+const PLAN_DB_STATIONS = 10
+const TRIP_DB_STATIONS = 8
+
+/** null without the DB credentials: then there are only the tracks Transitous has. */
+function dbTracks(env: Env, ctx: ExecutionContext): DbTracks | null {
+  const auth = timetablesAuth(env)
+  if (!auth) return null
+  return new DbTracks(new Timetables(auth), async (key, ttl, produce) => (await cached(`v${CACHE_VERSION}:${key}`, ttl, ctx, produce, 60)).body)
+}
+
+/** Fills in missing tracks; the response goes out without them when DB fails. */
+async function fillTracks(env: Env, ctx: ExecutionContext, requests: () => TrackRequest[], maxStations: number): Promise<void> {
+  const tracks = dbTracks(env, ctx)
+  if (!tracks) return
+  try {
+    await tracks.fill(requests(), maxStations)
+  } catch (e) {
+    console.error('db tracks', e)
+  }
+}
+
 /** A fallback tile must still cover at least this much of the future to be worth serving. */
 const STALE_MARGIN_SECONDS = 30
 
@@ -80,7 +107,9 @@ async function handleTrip(id: string | null, env: Env, ctx: ExecutionContext): P
   const bucket = nowSeconds() - (nowSeconds() % 15)
   try {
     const { body, source } = await cached(`v${CACHE_VERSION}:trip:${id}@${bucket}`, 30, ctx, async () => {
-      const details = buildTripDetails(id, await new Upstream(env).trip(id))
+      const run = await new Upstream(env).trip(id)
+      await fillTracks(env, ctx, () => tripRequests(run, nowSeconds()), TRIP_DB_STATIONS)
+      const details = buildTripDetails(id, run)
       if (!details) throw new UpstreamError(404, 'trip has no transit leg')
       return JSON.stringify(details)
     })
@@ -139,6 +168,7 @@ async function handleStopTimes(url: URL, env: Env, ctx: ExecutionContext): Promi
   try {
     const { body, source } = await cached(`v${CACHE_VERSION}:board:${kind}:${id}:${cursor}@${bucket}`, BOARD_BUCKET_SECONDS, ctx, async () => {
       const res = await new Upstream(env).stopTimes(id, kind === 'arrivals', BOARD_PAGE_SIZE, cursor || undefined)
+      await fillTracks(env, ctx, () => boardRequests(res, kind), BOARD_DB_STATIONS)
       return JSON.stringify(buildStopBoard(id, kind, res, now))
     })
     return json(body, { maxAge: Math.max(1, bucket + BOARD_BUCKET_SECONDS - now), source })
@@ -185,9 +215,11 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   const viaKey = via.length ? `|via:${via.map((v) => v.id).join(',')}@${via.map((v) => v.stay).join(',')}` : ''
   const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}`
   try {
-    const { body, source } = await cached(key, 60, ctx, async () =>
-      JSON.stringify(buildJourneyPlan(await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via }))),
-    )
+    const { body, source } = await cached(key, 60, ctx, async () => {
+      const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via })
+      await fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)
+      return JSON.stringify(buildJourneyPlan(plan))
+    })
     return json(body, { maxAge: 30, source })
   } catch (e) {
     // unknown place, time outside the timetable, …

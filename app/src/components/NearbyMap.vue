@@ -220,7 +220,7 @@ onMounted(() => {
     touchPitch: false,
     attributionControl: {
       compact: true,
-      customAttribution: `${t('map.timetableData')}: <a href="https://transitous.org" target="_blank">Transitous</a>`,
+      customAttribution: `${t('map.timetableData')}: <a href="https://transitous.org" target="_blank">Transitous</a>, <a href="https://developers.deutschebahn.com/db-api-marketplace/apis/product/timetables" target="_blank">Deutsche Bahn</a>`,
     },
   })
   map = m

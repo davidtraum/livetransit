@@ -45,4 +45,8 @@
   // Secret (not in this file): TYPESAFE_API_KEY, for checking chat names and messages with Jev.
   //   npx wrangler secret put TYPESAFE_API_KEY      (locally: TYPESAFE_API_KEY=… in worker/.dev.vars)
   // Without it (or when Jev does not answer) names and messages go through unchecked.
+  // Secrets (not in this file): DB_CLIENT_ID and DB_API_KEY, an application of the DB API Marketplace with the
+  // Timetables API, for tracks of regional trains and S-Bahn where Transitous has none (worker/src/dbTracks.ts).
+  //   npx wrangler secret put DB_CLIENT_ID && npx wrangler secret put DB_API_KEY   (locally: worker/.dev.vars)
+  // Without them there are only the tracks Transitous has.
 }

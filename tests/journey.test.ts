@@ -156,6 +156,13 @@ describe('live data', () => {
     expect(live.to).toMatchObject({ track: '9', trackChanged: true })
   })
 
+  it('keeps the journey’s track where the live data has none', () => {
+    // the plan knows track 7 in Frankfurt (e.g. from DB), the run of the vehicle does not
+    const live = applyTrip(plan({ ice: { from: stop('Frankfurt Hbf', min(0), { id: 'F', track: '7', trackChanged: true }) } }).legs[0] as JourneyTransitLeg, iceTrip())
+    expect(live.from).toMatchObject({ id: 'F', track: '7', trackChanged: true })
+    expect(live.to).toMatchObject({ track: '3', trackChanged: false })
+  })
+
   it('updates the whole journey', () => {
     const j = liveJourney(plan(), { ice: iceTrip(12) })
     expect((j.legs[0] as JourneyTransitLeg).to.time).toBe(min(52))

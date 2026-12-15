@@ -115,9 +115,11 @@ export function rideOnTrip(trip: TripDetails, board: number, alight: number): Jo
 /**
  * The track as the live data has it. Moved away from the one in the journey
  * counts as changed too; where the live data cannot tell (older data), a
- * change the journey knew of stays.
+ * change the journey knew of stays. Live data without a track keeps the
+ * journey's: the server fills in tracks from DB only for the next stops of a run.
  */
 function withTrack(fresh: JourneyStop, old: JourneyStop, known: boolean): JourneyStop {
+  if (!fresh.track && old.track) return { ...fresh, id: fresh.id ?? old.id ?? null, track: old.track, trackChanged: old.trackChanged ?? false }
   const moved = !!fresh.track && !!old.track && fresh.track !== old.track
   return { ...fresh, id: fresh.id ?? old.id ?? null, trackChanged: moved || (known ? fresh.trackChanged : old.trackChanged) }
 }

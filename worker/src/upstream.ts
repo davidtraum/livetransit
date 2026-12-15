@@ -51,6 +51,8 @@ export interface UpLeg {
   tripId?: string
   displayName?: string
   routeShortName?: string
+  /** the train number in the German timetable, e.g. "028514" */
+  tripShortName?: string
   realTime?: boolean
   cancelled?: boolean
 }
