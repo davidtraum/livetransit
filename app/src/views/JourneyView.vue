@@ -1855,9 +1855,13 @@ h1 {
 }
 
 .guide-checkin {
-  min-height: 42px;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
   padding: 0 14px;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .guide-checkin svg {
