@@ -516,7 +516,9 @@ const en: Messages = {
     editRide: 'Alternatives to {line}',
     change: {
       short: 'Short by {duration}',
-      tight: 'Only {duration} to change',
+      at: 'Change at {place}',
+      only: 'only {duration}',
+      walk: 'approx. {duration} on foot',
     },
     here: 'You are here',
     wait: {

@@ -520,7 +520,9 @@ const de = {
     editRide: 'Alternativen zu {line}',
     change: {
       short: '{duration} zu knapp',
-      tight: 'Nur {duration} zum Umsteigen',
+      at: 'Umstieg in {place}',
+      only: 'nur {duration}',
+      walk: 'ca. {duration} zu Fuß',
     },
     here: 'Du bist hier',
     wait: {

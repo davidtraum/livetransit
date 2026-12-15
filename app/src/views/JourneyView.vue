@@ -488,18 +488,18 @@ function waitText(leg: JourneyTransitLeg): string {
 type RideRow = Extract<Row, { kind: 'ride' }>
 type ChangeRow = Extract<Row, { kind: 'change' }>
 
-/**
- * What a change comes to, short: "12 min zu knapp" when it cannot be made, "Nur 4 min zum Umsteigen" when it is tight,
- * else the time there ("7 min zum Umsteigen", "Aufenthalt in Mainz · 30 min" at a stop picked as a via).
- */
-function changeText(r: ChangeRow): string {
+/** The head of a change: "Umstieg in Erfurt Hbf", or "Aufenthalt in Mainz" at a stop picked as a via. */
+function changeTitle(r: ChangeRow): string {
+  const place = shortStation(r.at)
+  return viaNames.value.has(normalize(r.at)) ? t('journey.stayAt', { place }) : t('current.change.at', { place })
+}
+
+/** The time there, short: "7 min", "nur 4 min" when it is tight, "12 min zu knapp" when it cannot be made; null when none. */
+function changeTime(r: ChangeRow): string | null {
   if (r.issue?.kind === 'missed') return t('current.change.short', { duration: formatDuration(Math.max(60, r.walk - r.seconds)) })
-  if (r.issue?.kind === 'tight') return t('current.change.tight', { duration: formatDuration(r.seconds) })
-  if (viaNames.value.has(normalize(r.at))) {
-    const stay = t('journey.stayAt', { place: shortStation(r.at) })
-    return r.seconds > 0 ? `${stay} · ${formatDuration(r.seconds)}` : stay
-  }
-  return r.seconds > 0 ? t('current.guide.changeTime', { duration: formatDuration(r.seconds) }) : t('journey.transfer')
+  if (r.seconds <= 0) return null
+  const duration = formatDuration(r.seconds)
+  return r.issue?.kind === 'tight' ? t('current.change.only', { duration }) : duration
 }
 
 const openStops = reactive(new Set<number>())
@@ -860,8 +860,11 @@ function searchConnection() {
               @click="r.issue && openAlternatives($event, r.index)"
             >
               <span class="line-text">
-                <Icon v-if="r.issue" name="alert" />
-                <b>{{ changeText(r) }}</b> <span v-if="r.walk" class="change-walk"><Icon name="walk" />{{ walkFor(r.walk, r.distance) }}</span>
+                <b class="change-at"><Icon v-if="r.issue" name="alert" />{{ changeTitle(r) }}</b>
+                <span v-if="changeTime(r) || r.walk" class="change-meta">
+                  <span v-if="changeTime(r)" class="change-part"><Icon name="clock" />{{ changeTime(r) }}</span><template v-if="changeTime(r) && r.walk">, </template>
+                  <span v-if="r.walk" class="change-part"><Icon name="walk" />{{ t('current.change.walk', { duration: formatDuration(r.walk) }) }}</span>
+                </span>
               </span>
               <span v-if="r.same" class="line-end tracks">
                 <span class="track" :class="{ changed: r.fromChanged || r.toChanged }">{{ r.same }}</span>
@@ -1423,18 +1426,34 @@ button.change:focus-visible {
   color: inherit;
 }
 
-/* the walk of a change after its time, its icon as the divider; on a narrow screen on a line of its own */
-.change-walk {
-  margin-left: 2px;
-  white-space: nowrap;
+/* a change in two lines: where, then the time there and the walk, each after its icon */
+.change-at {
+  display: block;
 }
 
-.change-walk > svg {
+.change-at > svg {
   display: inline-block;
   width: 16px;
   height: 16px;
-  margin-right: 3px;
+  margin-right: 4px;
   vertical-align: -3px;
+}
+
+.change-meta {
+  display: block;
+  font-size: 14px;
+}
+
+.change-part {
+  white-space: nowrap;
+}
+
+.change-part > svg {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 3px;
+  vertical-align: -2px;
 }
 
 .line b {

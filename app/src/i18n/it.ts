@@ -522,7 +522,9 @@ const it: Messages = {
     editRide: 'Alternative a {line}',
     change: {
       short: '{duration} troppo tardi',
-      tight: 'Solo {duration} per il cambio',
+      at: 'Cambio a {place}',
+      only: 'solo {duration}',
+      walk: 'circa {duration} a piedi',
     },
     here: 'Sei qui',
     wait: {
