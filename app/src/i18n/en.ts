@@ -29,7 +29,7 @@ const en: Messages = {
     tram: 'Tram',
     bus: 'Bus',
     coach: 'Coach',
-    other: 'Unknown vehicle',
+    other: 'Unknown',
   },
   time: {
     today: 'Today',

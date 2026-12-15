@@ -33,7 +33,7 @@ const de = {
     tram: 'Tram',
     bus: 'Bus',
     coach: 'Fernbus',
-    other: 'Unbekanntes Verkehrsmittel',
+    other: 'Unbekannt',
   },
   time: {
     today: 'Heute',
