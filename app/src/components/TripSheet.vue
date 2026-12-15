@@ -296,7 +296,8 @@ onBeforeUnmount(() => {
         <Icon name="pin" class="position-icon" />
         {{ positionLabel }}
       </button>
-      <span v-if="speed !== null && !trip?.cancelled" class="speed" :title="t('trip.speedTitle')">
+      <span v-if="speed !== null && !trip?.cancelled" class="position-chip speed" :title="t('trip.speedTitle')">
+        <Icon name="speed" class="position-icon" />
         {{ speed }} km/h
       </span>
       <span v-if="nextStop" class="next">
@@ -463,14 +464,7 @@ header {
 }
 
 .speed {
-  flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  font-size: 13px;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* a line of its own below the chips, so it does not jump when a chip comes or goes */

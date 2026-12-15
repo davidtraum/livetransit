@@ -34,6 +34,7 @@ defineProps<{
     | 'journey'
     | 'alert'
     | 'list'
+    | 'speed'
 }>()
 </script>
 
@@ -75,6 +76,11 @@ defineProps<{
     <template v-else-if="name === 'map'">
       <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" />
       <path d="M9 4v14M15 6v14" />
+    </template>
+    <template v-else-if="name === 'speed'">
+      <path d="M4.5 17.5a8.5 8.5 0 1 1 15 0" />
+      <path d="m12 14 4-5" />
+      <circle cx="12" cy="14" r="1.2" fill="currentColor" />
     </template>
     <template v-else-if="name === 'clock'">
       <circle cx="12" cy="12" r="8.5" />
