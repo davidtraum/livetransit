@@ -24,23 +24,19 @@ watch(
   { immediate: true },
 )
 
+// the journey tab: the journey you are on, else the planner to pick one
+const journeyPage = computed(() => (activeJourney.value ? 'journey' : 'planner'))
+
 const tabs = computed(() => [
   { id: 'map', label: t('nav.map'), icon: 'map' as const, active: onMap.value, here: onMap.value, to: lastMapPath.value },
   {
-    id: 'planner',
-    label: t('nav.planner'),
-    icon: 'route' as const,
-    active: tab.value === 'planner',
-    here: route.name === 'planner',
-    to: TAB_PATH.planner,
-  },
-  {
     id: 'journey',
     label: t('nav.journey'),
-    icon: 'journey' as const,
+    icon: 'route' as const,
+    // the planner and the journey on the map belong to it; the tab leads to the journey while there is one
     active: tab.value === 'journey',
-    here: route.name === 'journey',
-    to: TAB_PATH.journey,
+    here: route.name === journeyPage.value,
+    to: journeyPage.value === 'journey' ? TAB_PATH.journey : '/connections',
   },
   {
     id: 'profile',
@@ -111,7 +107,7 @@ function go(to: string, here: boolean) {
   gap: 8px;
 }
 
-/* four tabs on a narrow phone: icon above the label; a long label ("Verbindungen") gets more room */
+/* on a phone: icon above the label; a long label gets more room */
 .tab {
   flex: 1 1 auto;
   min-width: 0;

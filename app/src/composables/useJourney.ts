@@ -23,15 +23,17 @@ import {
   sameStop,
   type ActiveJourney,
   type JourneyGoal,
+  type JourneyIssue,
   type ReplanPoint,
   type TripsById,
 } from '@/lib/journey'
 import { loadJson, saveJson } from '@/lib/storage'
+import { splitLineName } from '@/lib/theme'
 import { checkin, type ActiveCheckin } from './useCheckin'
 import { toast } from './useToast'
 
 /*
- * The journey you are on ("Fahrt" tab): picked from the planner, a saved
+ * The journey you are on (the journey tab, with the planner): picked from the planner, a saved
  * connection or a check-in (checking in with no journey on makes that ride
  * the journey), kept on the device. While there is one, the live
  * data of its vehicles is loaded now and then, so delays, changed tracks and
@@ -54,7 +56,7 @@ export const activeJourney = shallowRef<ActiveJourney | null>(null)
 export const journeyTrips = shallowRef<TripsById>({})
 /** server time, ticks while there is a journey */
 export const journeyNow = ref(serverNow())
-/** the tab is open: its data is loaded more often */
+/** the journey is open (its page or its map): its data is loaded more often */
 export const journeyViewOpen = ref(false)
 /** what was stored on the device has been read: no journey from then on means there is none */
 export const journeyRestored = ref(false)
@@ -72,6 +74,24 @@ export const journeyProblems = computed(() =>
 
 /** Something on the rest of the journey does not work as planned. */
 export const journeyBroken = computed(() => journeyProblems.value.some((i) => i.severity === 'problem'))
+
+/** Some ride of the journey has live data (else it goes by the timetable only). */
+export const journeyRealtime = computed(() => !!currentJourney.value?.legs.some((l) => isRide(l) && l.realtime))
+
+/** At the goal, with the walk to it: live and as planned. Unknown while the way there is missing. */
+export const journeyArrival = computed(() => {
+  const j = currentJourney.value
+  const a = activeJourney.value
+  if (!j || !a || a.incomplete) return null
+  const walk = a.tail ? a.tail.arr - a.tail.dep : 0
+  return { time: j.arr + walk, scheduled: j.scheduledArr + walk }
+})
+
+/** A problem on the journey in words. */
+export function issueText(i: JourneyIssue): string {
+  const line = i.line ? splitLineName(i.line).line : ''
+  return t(`current.issue.${i.kind}`, { line, place: i.place ?? '', track: i.track ?? '', n: i.minutes ?? 0 })
+}
 
 /** Bumped whenever the journey is replaced, so late answers for an old one are dropped. */
 let generation = 0

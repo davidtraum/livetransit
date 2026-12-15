@@ -11,7 +11,12 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   wählen) → Sheet mit Verkehrsmitteln, Linien und den nächsten Abfahrten/Ankünften inkl. Verspätung und Gleis; eine Zeile
   antippen öffnet die Fahrt
 - **Filter:** Verkehrsmittel ein-/ausblenden (wird gespeichert)
-- **Verbindungen (zweiter Tab):** Start und Ziel eingeben wie in der Bahn-App, Verbindungen mit Echtzeit, Gleisen und
+- **Reise (zweiter Tab):** Verbindungen und Fahrt in einem Tab. Ohne laufende Fahrt öffnet er die Verbindungssuche, mit
+  laufender Fahrt direkt die Fahrt (grüner oder roter Punkt am Tab). Ist die Fahrt vorbei oder beendet, zeigt er wieder die
+  Suche. Wer sich zuletzt in einem der beiden früheren Tabs befand, landet beim nächsten Start hier
+- **Verbindungen (im Tab Reise):** Läuft eine Fahrt, steht sie oben als Karte („Deine Fahrt“: Ziel, Ankunft, wie es läuft –
+  grün, orange oder rot); antippen öffnet sie, auf Android führt auch „Zurück“ dorthin. Ohne Fahrt, aber eingecheckt,
+  steht dort „Als Fahrt verfolgen“. Start und Ziel eingeben wie in der Bahn-App, Verbindungen mit Echtzeit, Gleisen und
   Umstiegen; Züge, die schon unterwegs sind, öffnen mit einem Tipp die Live-Ansicht auf der Karte; bei der Stationswahl gibt es
   neben „Mein Standort“ auch „Haltestellen in der Nähe“ (bis 2 km, nach Entfernung sortiert, aus denselben
   Stations-Kacheln wie die Karte), in zwei Tabs: „Liste“ und „Karte“ (eigener Standort und dieselben Haltestellen,
@@ -26,10 +31,11 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Abgleich beim Anmelden (was vorher nur auf dem Gerät lag, kommt dazu), nach jeder Änderung, wenn die App wieder in den
   Vordergrund kommt und jede Minute bei offenem Planer. Beim Abgleich gewinnt das spätere von Merken und Entfernen, bei
   Verspätungen und Gleisen der neueste Stand (`shared/saved.ts`)
-- **Fahrt (dritter Tab):** die Fahrt, auf der man gerade ist. Auswählen mit „Fahrt starten“ an einer Verbindung im
-  Planer (auch an gemerkten), im leeren Tab aus den gemerkten Verbindungen oder „Als Fahrt verfolgen“ für den laufenden
-  Check-in. Wer ohne Fahrt direkt in ein Fahrzeug eincheckt, hat diese Fahrt (Einstieg bis Ausstieg) gleich als Fahrt.
-  Oben Ziel und Ankunft (mit Verspätung, noch wie lange). Nach der aktuellen Fahrt eine Zeile, wie es läuft („Alles im
+- **Fahrt (im Tab Reise):** die Fahrt, auf der man gerade ist. Auswählen mit „Fahrt starten“ an einer Verbindung im
+  Planer (auch an gemerkten unter „Gemerkt“) oder „Als Fahrt verfolgen“ über dem Planer für den laufenden Check-in. Wer
+  ohne Fahrt direkt in ein Fahrzeug eincheckt, hat diese Fahrt (Einstieg bis Ausstieg) gleich als Fahrt.
+  Oben Ziel und Ankunft (mit Verspätung, noch wie lange), daneben „Andere Verbindung suchen“ (die Suche im selben Tab,
+  etwa für die Rückfahrt) und die Karte. Nach der aktuellen Fahrt eine Zeile, wie es läuft („Alles im
   Plan“, sonst das schlimmste Problem zuerst, rot oder orange) mit dem Weg zu den Alternativen – aber nur, wenn danach kein
   Umstieg mit eigenem „Alternative finden“ kommt oder die Fahrt selbst ausfällt bzw. nicht hält. Oben im Verlauf steht,
   was jetzt zu tun ist (`journeyGuide`): „Deine Fahrt startet in 19 min“ mit „Mach dich auf den Weg zu …“ (ab 30 min vor
@@ -66,11 +72,11 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Verbindung zum Ziel; findet sich keine, steht „Keine Weiterfahrt ab …“ im Verlauf. Das gilt für Check-ins nach der
   Auswahl, solange die Fahrt höchstens 2 Stunden voraus liegt oder läuft. Beim Einchecken markiert die Ausstiegsliste
   die Halte, die zur Fahrt passen („Deine Fahrt“). Live-Daten kommen über `/api/trip` je Fahrzeug, alle 30 s bei
-  offenem Tab, sonst alle 90 s, nur für Fahrten, die noch nicht vorbei sind. Gespeichert wird die Fahrt nur auf dem
+  offener Fahrt (oder ihrer Karte), sonst alle 90 s, nur für Fahrten, die noch nicht vorbei sind. Gespeichert wird die Fahrt nur auf dem
   Gerät (`livetransit.journey`), eine Stunde nach der Ankunft verschwindet sie
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
-- **Profil (vierter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
+- **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
   im Fahrzeug), die letzten eingecheckten Fahrten, Statistik, Sprache wählen, Account löschen. Angemeldet zeigt der Chat
   an Bord Bild, Name und Level
 - **Statistik (im Profil):** Fahrten, Zeit an Bord, Strecke, Ø Verspätung bei Ankunft, Pünktlichkeit und Punkte für die
@@ -111,7 +117,7 @@ berechnete Position.
 | Endpoint | Inhalt | Cache |
 | --- | --- | --- |
 | `GET /api/vehicles/{z}/{x}/{y}` | Fahrzeuge einer Kachel (z = 5, 7 oder 10) für die nächsten 4 Minuten | 60-s-Zeitfenster |
-| `GET /api/trip?id=…` | Eine Fahrt mit allen Halten (inkl. Gleiswechsel) und Streckenabschnitten (Live-Tracking, Tab „Fahrt“ und seine Karte) | 15–30 s |
+| `GET /api/trip?id=…` | Eine Fahrt mit allen Halten (inkl. Gleiswechsel) und Streckenabschnitten (Live-Tracking, die Fahrt und ihre Karte) | 15–30 s |
 | `GET /api/geocode?q=…&lat=…&lon=…` | Haltestellen/Orte, Haltestellen zuerst, Dubletten entfernt | 1 Tag |
 | `GET /api/stops/12/{x}/{y}` | Bahnhöfe/Haltestellen einer z12-Kachel, Steige und Feeds je Station zusammengefasst | 1 Tag |
 | `GET /api/stop?id=…` | Station mit Verkehrsmitteln und Linien | 1 Tag |
@@ -156,7 +162,7 @@ Gleis ist `platform` (bester Stand), Plangleis `platformSchedule`; weichen sie a
 wird in 30-Minuten-Fenstern pro Haltestelle und Richtung (das Fenster der Planzeit und der erwarteten Zeit, nahe am Rand
 auch das daneben), gecacht 90 s, ab 3 h voraus 15 min. Ergänzt werden Ein- und Ausstiege in `/api/plan` (höchstens 10
 Haltestellen pro Suche), die Tafeln in `/api/stoptimes` und in `/api/trip` die nächsten 5 Halte einer Fahrt (für weiter
-entfernte behält die Fahrt im Tab „Fahrt“ das Gleis aus der Verbindung). Der Worker macht pro Isolate höchstens 40
+entfernte behält die Fahrt (Tab „Reise“) das Gleis aus der Verbindung). Der Worker macht pro Isolate höchstens 40
 Aufrufe pro Minute, 4 gleichzeitig, pausiert nach einem 429 und liefert bei Fehlern einfach ohne diese Gleise aus;
 andere Fehler (z. B. falsche Zugangsdaten) loggt er als `db open boards …`. Ohne die Secrets `DB_CLIENT_ID` und
 `DB_API_KEY` (Anwendung im DB API Marketplace mit OpenBoards) bleibt alles wie bei Transitous:
@@ -198,7 +204,7 @@ cd worker && npx wrangler secret put TYPESAFE_API_KEY
 
 ### Profil & Anmeldung mit Google
 
-Der vierte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
+Der dritte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
 
 - **Anmelden:** Im Browser zeichnet Google Identity Services den „Weiter mit Google“-Button, in den Apps übernimmt das
   native Google-SDK ([`@capgo/capacitor-social-login`](https://github.com/Cap-go/capacitor-social-login), Google lässt
@@ -294,7 +300,7 @@ Rahmen mit Überschrift auf Bahnpilot-Grün und einem iPhone, iPad oder Android-
 | --- | ------ | -------------------------------------------------- | ------------------------------------------------------- |
 | 1   | `find` | Wo ist dein Zug?                                   | Karte von Köln mit allen Fahrzeugen                     |
 | 2   | `chat` | Geteiltes Leid ist halbes Leid                     | Chat an Bord der verspäteten S-Bahn                     |
-| 3   | `live` | Check-in mit Live-Updates                          | Fahrt-Tab: eingecheckt, Verspätung, Umstieg             |
+| 3   | `live` | Check-in mit Live-Updates                          | Fahrt (Tab Reise): eingecheckt, Verspätung, Umstieg     |
 | 4   | `gps`  | Verbesserte Positionsdaten über GPS                | Fahrt-Sheet mit „GPS“-Plakette, Kamera folgt dem Zug    |
 
 Formate (`app/src/screenshots/formats.ts`): App Store iPhone 6,9" (1320×2868) und iPad 13" (2064×2752), Google Play

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { firstAlightIndex } from '@shared/checkin'
 import { RAIL_MODE_GROUPS } from '@shared/modes'
-import type { Journey, JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
+import type { JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AlightSheet from '@/components/AlightSheet.vue'
@@ -15,27 +15,31 @@ import {
   activeJourney,
   currentJourney,
   endJourney,
-  followCheckin,
-  followJourney,
+  issueText,
+  journeyArrival,
   journeyNow,
   journeyPos,
   journeyProblems,
+  journeyRealtime,
+  journeyRestored,
   journeyTrips,
   journeyViewOpen,
 } from '@/composables/useJourney'
 import { plannerTab } from '@/composables/usePlanner'
-import { savedJourneys, type SavedJourney } from '@/composables/useSavedJourneys'
 import { toast } from '@/composables/useToast'
 import { following, tripProgress } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
-import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
+import { formatDuration, formatTime, serverNow } from '@/lib/clock'
 import { alternativesAfter, changeTimes, findStop, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
 import { mapsNavLink } from '@/lib/navigation'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
-/** Third tab: the journey you are on, live – changes, where you are and what goes wrong. */
+/**
+ * The journey tab while you are on a journey: the journey, live – changes, where you are and what
+ * goes wrong. With none, the tab is the planner (`PlannerView`), which shows the journey on top.
+ */
 const { t } = useI18n()
 const router = useRouter()
 
@@ -46,19 +50,21 @@ const a = activeJourney
 const j = currentJourney
 const now = journeyNow
 
+// no journey (any more, e.g. ended): the planner, to pick one; right after the start it may still be loading
+watch(
+  [a, journeyRestored],
+  ([v, restored]) => restored && !v && void router.replace({ name: 'planner' }),
+  { immediate: true },
+)
+
 const tail = computed(() => (j.value && a.value ? shiftedTail(j.value, a.value.tail) : null))
-const tailSeconds = computed(() => (a.value?.tail ? a.value.tail.arr - a.value.tail.dep : 0))
 const ended = computed(() => journeyPos.value?.kind === 'end' && !a.value?.incomplete)
-const realtime = computed(() => !!j.value?.legs.some((l) => isRide(l) && l.realtime))
+const realtime = journeyRealtime
 
 /* ---- header: where to, when ---- */
 
 /** at the goal; unknown while the way there is missing */
-const arrival = computed(() => {
-  const jj = j.value
-  if (!jj || a.value?.incomplete) return null
-  return { time: jj.arr + tailSeconds.value, scheduled: jj.scheduledArr + tailSeconds.value }
-})
+const arrival = journeyArrival
 
 function delayClass(actual: number | null, scheduled: number | null): string {
   if (actual == null || scheduled == null || !realtime.value) return ''
@@ -74,10 +80,6 @@ const remaining = computed(() => {
 /* ---- status: one line, the worst first ---- */
 
 const lineName = (line: string | null) => (line ? splitLineName(line).line : '')
-
-function issueText(i: JourneyIssue): string {
-  return t(`current.issue.${i.kind}`, { line: lineName(i.line), place: i.place ?? '', track: i.track ?? '', n: i.minutes ?? 0 })
-}
 
 /** the way on from the last ride to the goal is missing (no connection found after a change) */
 const gap = computed(() => journeyProblems.value.find((i) => i.kind === 'gap') ?? null)
@@ -449,32 +451,12 @@ async function pickAlight(index: number) {
   await checkInTo(p.trip, index, p.board)
 }
 
-/* ---- no journey yet: pick one ---- */
-
-const pickable = computed(() =>
-  savedJourneys.value.filter((s) => s.journey.legs.some(isRide) && Math.max(s.journey.arr, s.journey.scheduledArr) > now.value),
-)
-
-function startSaved(s: SavedJourney) {
-  followJourney(s.journey, s)
-}
-
-const rideLines = (jj: Journey) => jj.legs.filter(isRide)
+/* ---- another connection: the planner, in the same tab ---- */
 
 /** to the planner's search, even if it was left on the saved connections */
 function searchConnection() {
   plannerTab.value = 'search'
   void router.push({ name: 'planner' })
-}
-
-const loadingCheckin = ref(false)
-async function startCheckin() {
-  const c = checkin.value
-  if (!c || loadingCheckin.value) return
-  loadingCheckin.value = true
-  const ok = await followCheckin(c)
-  loadingCheckin.value = false
-  if (!ok) toast(t('current.followFailed'))
 }
 </script>
 
@@ -495,16 +477,28 @@ async function startCheckin() {
               <span v-if="remaining" class="nowrap"> · {{ t('current.remaining', { duration: remaining }) }}</span>
             </p>
           </div>
-          <!-- the whole journey with its stations and changes on the map -->
-          <button
-            class="map-open"
-            type="button"
-            :title="t('journeyMap.openTitle')"
-            :aria-label="t('journeyMap.openTitle')"
-            @click="router.push({ name: 'journeyMap' })"
-          >
-            <Icon name="map" />
-          </button>
+          <div class="head-actions">
+            <!-- another connection (the way back, say): the planner, in this tab -->
+            <button
+              class="head-btn"
+              type="button"
+              :title="t('current.searchOther')"
+              :aria-label="t('current.searchOther')"
+              @click="searchConnection"
+            >
+              <Icon name="search" />
+            </button>
+            <!-- the whole journey with its stations and changes on the map -->
+            <button
+              class="head-btn"
+              type="button"
+              :title="t('journeyMap.openTitle')"
+              :aria-label="t('journeyMap.openTitle')"
+              @click="router.push({ name: 'journeyMap' })"
+            >
+              <Icon name="map" />
+            </button>
+          </div>
         </header>
 
         <button v-if="otherCheckin" class="checked-other" type="button" @click="showOnMap(otherCheckin.tripId)">
@@ -798,52 +792,6 @@ async function startCheckin() {
           @close="closeCheckinPick"
         />
       </template>
-
-      <template v-else>
-        <h1 class="title">{{ t('current.title') }}</h1>
-        <div class="intro">
-          <span class="intro-icon"><Icon name="journey" /></span>
-          <p>{{ t('current.intro') }}</p>
-        </div>
-
-        <button v-if="checkin" class="pick" type="button" :disabled="loadingCheckin" @click="startCheckin">
-          <LineBadge :mode="checkin.mode" :line="checkin.line" size="sm" />
-          <span class="pick-text">
-            <b>{{ checkin.headsign ? `→ ${checkin.headsign}` : modeLabel(checkin.mode) }}</b>
-            <span>{{ t('current.checkedIn', { stop: checkin.alightName }) }}</span>
-          </span>
-          <span class="pick-action">
-            <Icon v-if="loadingCheckin" name="spinner" />
-            {{ t('current.followCheckin') }}
-          </span>
-        </button>
-
-        <template v-if="pickable.length">
-          <h2 class="section">{{ t('current.saved') }}</h2>
-          <ul class="picks">
-            <li v-for="s in pickable" :key="s.key">
-              <button class="pick" type="button" @click="startSaved(s)">
-                <span class="pick-text">
-                  <b class="pick-times">
-                    {{ formatTime(s.journey.scheduledDep) }} – {{ formatTime(s.journey.scheduledArr) }}
-                    <span v-if="!sameDay(s.journey.dep, now)" class="pick-day">{{ formatDay(s.journey.dep, now) }}</span>
-                  </b>
-                  <span>{{ s.fromLabel }} → {{ s.toLabel }}</span>
-                  <span class="pick-lines">
-                    <LineBadge v-for="(l, li) in rideLines(s.journey)" :key="li" :mode="l.mode" :line="l.line" size="sm" />
-                  </span>
-                </span>
-                <Icon name="chevron" class="chev" />
-              </button>
-            </li>
-          </ul>
-        </template>
-
-        <button class="btn btn-primary search-btn" type="button" @click="searchConnection">
-          <Icon name="search" />
-          {{ t('current.search') }}
-        </button>
-      </template>
     </div>
   </section>
 </template>
@@ -877,7 +825,13 @@ async function startCheckin() {
   min-width: 0;
 }
 
-.map-open {
+.head-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.head-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -892,11 +846,11 @@ async function startCheckin() {
   color: var(--ink);
 }
 
-.map-open:hover {
+.head-btn:hover {
   background: var(--surface-soft);
 }
 
-.map-open svg {
+.head-btn svg {
   width: 18px;
   height: 18px;
 }
@@ -917,10 +871,6 @@ h1 {
   overflow: hidden;
   font-size: 24px;
   overflow-wrap: anywhere;
-}
-
-.title {
-  margin: 6px 4px 12px;
 }
 
 .nowrap {
@@ -1939,145 +1889,11 @@ button.bar-title:focus-visible {
   background: var(--surface);
 }
 
-/* ---- nothing picked yet ---- */
-.intro {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 6px 12px;
-  color: var(--ink-soft);
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.intro p {
-  margin: 0;
-}
-
-.intro-icon {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  border-radius: 16px;
-  background: var(--green-soft);
-  color: var(--green-dark);
-}
-
-.intro-icon svg {
-  width: 26px;
-  height: 26px;
-}
-
-.section {
-  margin: 14px 4px 8px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-mute);
-}
-
-.picks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-}
-
-.pick {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin-bottom: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  text-align: left;
-}
-
-.picks .pick {
-  margin: 0;
-}
-
-.pick:hover {
-  background: var(--surface-soft);
-}
-
-.pick-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-
-.pick-text > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pick-text b {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.pick-times {
-  font-variant-numeric: tabular-nums;
-}
-
-.pick-day {
-  margin-left: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-mute);
-}
-
-.pick-lines {
-  display: flex;
-  gap: 4px;
-  margin-top: 4px;
-}
-
-.pick-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--green-dark);
-}
-
-.pick-action svg {
-  width: 16px;
-  height: 16px;
-}
-
 .chev {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
   color: var(--ink-mute);
-}
-
-.search-btn {
-  width: 100%;
-}
-
-.search-btn svg {
-  width: 20px;
-  height: 20px;
 }
 
 @media (min-width: 768px) {

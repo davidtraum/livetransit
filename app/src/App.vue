@@ -16,7 +16,7 @@ import Toast from './components/Toast.vue'
 import { loadAccount } from './composables/useAccount'
 import { loadChat } from './composables/useChat'
 import { checkin, resumeCheckin } from './composables/useCheckin'
-import { startJourneySync } from './composables/useJourney'
+import { activeJourney, startJourneySync } from './composables/useJourney'
 import { startGpsFeed } from './composables/useGps'
 import { loadOnboarding } from './composables/useOnboarding'
 import { startSavedSync } from './composables/useSavedJourneys'
@@ -65,7 +65,7 @@ onMounted(async () => {
   // the tutorial comes once, on the first start
   void loadOnboarding()
   resumeCheckin()
-  // the journey you are on ("Fahrt" tab): live data, and changes when you check in elsewhere
+  // the journey you are on (journey tab): live data, and changes when you check in elsewhere
   stopJourneySync = startJourneySync()
   document.addEventListener('visibilitychange', onVisibility)
   if (!Capacitor.isNativePlatform()) return
@@ -73,7 +73,8 @@ onMounted(async () => {
   await CapApp.addListener('backButton', () => {
     if (handleBack()) return
     if (route.name === 'stats' || route.name === 'rides') void router.push({ name: 'profile' })
-    else if (route.name === 'journeyMap') void router.push({ name: 'journey' })
+    // the planner shares its tab with the journey: back to the journey you are on
+    else if (route.name === 'journeyMap' || (route.name === 'planner' && activeJourney.value)) void router.push({ name: 'journey' })
     else if (route.name !== 'home') void router.push({ name: 'home' })
     else void CapApp.exitApp()
   })

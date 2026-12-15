@@ -8,8 +8,7 @@ const de = {
   nav: {
     main: 'Hauptnavigation',
     map: 'Karte',
-    planner: 'Verbindungen',
-    journey: 'Fahrt',
+    journey: 'Reise',
     profile: 'Profil',
   },
   common: {
@@ -321,6 +320,7 @@ const de = {
   },
   planner: {
     title: 'Verbindungen',
+    journey: 'Deine Fahrt',
     from: 'Von',
     to: 'Nach',
     clearField: '{field} leeren',
@@ -422,13 +422,11 @@ const de = {
   },
   current: {
     title: 'Fahrt',
-    intro: 'Wähl eine Verbindung und behalte deine Fahrt im Blick: Umstiege, wo du gerade bist und was schiefgeht.',
     checkedIn: 'Eingecheckt · Ausstieg {stop}',
     checkedInLeg: 'Eingecheckt',
     followCheckin: 'Als Fahrt verfolgen',
     followFailed: 'Die Fahrt konnte nicht geladen werden. Bist du online?',
-    saved: 'Gemerkte Verbindungen',
-    search: 'Verbindung suchen',
+    searchOther: 'Andere Verbindung suchen',
     arrival: 'Ankunft {time}',
     heading: 'Nach {place}',
     remaining: 'noch {duration}',

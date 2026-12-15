@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
+import JourneyBanner from '@/components/JourneyBanner.vue'
 import JourneyCard from '@/components/JourneyCard.vue'
 import StationInput from '@/components/StationInput.vue'
 import StationPicker from '@/components/StationPicker.vue'
@@ -61,7 +62,11 @@ import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
 
-/** Second tab: connection search from A to B, like a railway app, and the connections and searches the user saved. */
+/**
+ * The journey tab while you are on no journey (else it opens the journey, `JourneyView`): connection search
+ * from A to B, like a railway app, and the connections and searches the user saved. The journey you are on
+ * shows on top.
+ */
 const { t } = useI18n()
 const router = useRouter()
 const pageEl = ref<HTMLElement>()
@@ -124,7 +129,7 @@ const viaNames = (via: PlannerVia[] | undefined) => (via ?? []).map((v) => v.pla
 /** "Mein Standort" in the current language, also when saved on a device in another one. */
 const placeName = (p: { name: string; mine?: boolean }) => (p.mine ? t('common.myLocation') : p.name)
 
-/** A connection can be followed in the "Fahrt" tab while it is not over (and has a ride). */
+/** A connection can be followed as the journey you are on while it is not over (and has a ride). */
 const startable = (j: Journey) => j.legs.some((l) => l.kind === 'transit') && Math.max(j.arr, j.scheduledArr) > now.value
 
 function start(j: Journey, labels: SavedLabels) {
@@ -218,6 +223,8 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
   <section ref="pageEl" class="page" :aria-label="t('planner.title')">
     <div class="inner">
       <h1>{{ t('planner.title') }}</h1>
+
+      <JourneyBanner />
 
       <div class="tabs" role="tablist" :aria-label="t('planner.title')">
         <button

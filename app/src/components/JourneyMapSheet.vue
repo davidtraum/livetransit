@@ -6,9 +6,11 @@ import { useRouter } from 'vue-router'
 import {
   activeJourney,
   currentJourney,
+  journeyArrival,
   journeyNow,
   journeyPos,
   journeyProblems,
+  journeyRealtime,
   journeyRestored,
   journeyViewOpen,
 } from '@/composables/useJourney'
@@ -23,13 +25,13 @@ import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
 import MapSheet from './MapSheet.vue'
 
-/** "Fahrt" › "Karte": the journey on the map, with its stations and changes listed below it. */
+/** The journey › "Karte": the journey on the map, with its stations and changes listed below it. */
 const { t } = useI18n()
 const router = useRouter()
 const expanded = ref(false)
 const list = ref<HTMLElement>()
 
-// part of the "Fahrt" tab: its live data is loaded as often as there
+// part of the journey: its live data is loaded as often as on its page
 onMounted(() => {
   journeyMapOpen.value = true
   journeyViewOpen.value = true
@@ -44,24 +46,19 @@ const j = currentJourney
 const now = journeyNow
 const shape = journeyMapShape
 
-// no journey (any more): back to the tab, which offers one; right after the start it may still be loading
+// no journey (any more): the planner, to pick one; right after the start it may still be loading
 watch(
   [a, journeyRestored],
-  ([v, restored]) => restored && !v && void router.replace({ name: 'journey' }),
+  ([v, restored]) => restored && !v && void router.replace({ name: 'planner' }),
   { immediate: true },
 )
 
-const realtime = computed(() => !!j.value?.legs.some((l) => isRide(l) && l.realtime))
+const realtime = journeyRealtime
 const tail = computed(() => (j.value && a.value ? shiftedTail(j.value, a.value.tail) : null))
 
 /* ---- header ---- */
 
-const arrival = computed(() => {
-  const jj = j.value
-  if (!jj || a.value?.incomplete) return null
-  const walk = a.value?.tail ? a.value.tail.arr - a.value.tail.dep : 0
-  return { time: jj.arr + walk, scheduled: jj.scheduledArr + walk }
-})
+const arrival = journeyArrival
 
 const remaining = computed(() => {
   const arr = arrival.value?.time

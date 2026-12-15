@@ -9,7 +9,6 @@ const it: Messages = {
   nav: {
     main: 'Navigazione principale',
     map: 'Mappa',
-    planner: 'Collegamenti',
     journey: 'Viaggio',
     profile: 'Profilo',
   },
@@ -323,6 +322,7 @@ const it: Messages = {
   },
   planner: {
     title: 'Collegamenti',
+    journey: 'Il tuo viaggio',
     from: 'Da',
     to: 'A',
     clearField: 'Cancella il campo “{field}”',
@@ -424,13 +424,11 @@ const it: Messages = {
   },
   current: {
     title: 'Viaggio',
-    intro: 'Scegli un collegamento e tieni d’occhio il tuo viaggio: cambi, dove ti trovi adesso e cosa va storto.',
     checkedIn: 'Check-in fatto · discesa a {stop}',
     checkedInLeg: 'Check-in fatto',
     followCheckin: 'Segui come viaggio',
     followFailed: 'Non è stato possibile caricare il viaggio. Sei online?',
-    saved: 'Collegamenti salvati',
-    search: 'Cerca un collegamento',
+    searchOther: 'Cerca un altro collegamento',
     arrival: 'Arrivo {time}',
     heading: 'Per {place}',
     remaining: 'ancora {duration}',

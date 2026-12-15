@@ -9,7 +9,6 @@ const pl: Messages = {
   nav: {
     main: 'Nawigacja główna',
     map: 'Mapa',
-    planner: 'Połączenia',
     journey: 'Podróż',
     profile: 'Profil',
   },
@@ -327,6 +326,7 @@ const pl: Messages = {
   },
   planner: {
     title: 'Połączenia',
+    journey: 'Twoja podróż',
     from: 'Skąd',
     to: 'Dokąd',
     clearField: 'Wyczyść pole „{field}”',
@@ -428,13 +428,11 @@ const pl: Messages = {
   },
   current: {
     title: 'Podróż',
-    intro: 'Wybierz połączenie i miej podróż na oku: przesiadki, gdzie właśnie jesteś i co idzie nie tak.',
     checkedIn: 'Zameldowano · wysiadka: {stop}',
     checkedInLeg: 'Zameldowano',
     followCheckin: 'Śledź jako podróż',
     followFailed: 'Nie udało się wczytać podróży. Czy masz internet?',
-    saved: 'Zapamiętane połączenia',
-    search: 'Szukaj połączenia',
+    searchOther: 'Szukaj innego połączenia',
     arrival: 'Przyjazd {time}',
     heading: 'Do {place}',
     remaining: 'jeszcze {duration}',

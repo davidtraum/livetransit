@@ -44,9 +44,9 @@ function startingAt(path: string) {
 describe('tabs', () => {
   it('knows which tab a page belongs to', () => {
     expect(['home', 'trip', 'stop'].map(tabOf)).toEqual(['map', 'map', 'map'])
-    expect(tabOf('planner')).toBe('planner')
+    // the planner and the journey share a tab, with the journey on the map
+    expect(tabOf('planner')).toBe('journey')
     expect(tabOf('journey')).toBe('journey')
-    // the journey on the map
     expect(tabOf('journeyMap')).toBe('journey')
     expect(['profile', 'stats', 'rides'].map(tabOf)).toEqual(['profile', 'profile', 'profile'])
     expect(tabOf('chat')).toBeNull()
@@ -70,10 +70,28 @@ describe('the tab looked at last', () => {
   })
 
   it('opens again at the next start', async () => {
+    stored.set(KEY, 'journey')
+    const router = makeRouter()
+    await restoreTab(router)
+    expect(router.currentRoute.value.name).toBe('journey')
+  })
+
+  it('opens the planner, which had a tab of its own before, as the journey tab', async () => {
     stored.set(KEY, 'planner')
     const router = makeRouter()
     await restoreTab(router)
-    expect(router.currentRoute.value.name).toBe('planner')
+    expect(router.currentRoute.value.name).toBe('journey')
+  })
+
+  it('counts the planner and the journey as one tab', async () => {
+    const router = makeRouter()
+    await restoreTab(router)
+    await router.push('/connections')
+    expect(stored.get(KEY)).toBe('journey')
+    await router.push('/journey')
+    await router.push('/journey/map')
+    await router.push('/connections')
+    expect(saveJson).toHaveBeenCalledTimes(1)
   })
 
   it('opens a profile page as the profile', async () => {
