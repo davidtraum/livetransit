@@ -24,7 +24,7 @@ const props = defineProps<{
   open?: boolean
   /** no "Verbindung merken" (e.g. among the alternatives of a journey) */
   hideSave?: boolean
-  /** a main action below the details, e.g. "Fahrt starten" */
+  /** a main action above the details, e.g. "Fahrt starten" */
   pickLabel?: string
 }>()
 
@@ -189,6 +189,18 @@ const walkText = (w: JourneyWalkLeg) => {
     </button>
 
     <ol v-if="expanded" class="details">
+      <li v-if="!hideSave || pickLabel" class="save-row">
+        <button v-if="pickLabel" class="btn btn-primary pick-btn" type="button" @click="emit('pick')">
+          <Icon name="journey" />
+          {{ pickLabel }}
+        </button>
+        <template v-if="!hideSave">
+          <button class="save-btn" :class="{ on: saved }" type="button" :aria-pressed="!!saved" @click="emit('save')">
+            <Icon name="bookmark" />
+            {{ saved ? t('journey.unsave') : t('journey.save') }}
+          </button>
+        </template>
+      </li>
       <template v-for="(s, si) in steps" :key="s.key">
         <li v-if="s.kind === 'ride'" class="ride" :style="{ '--accent': MODE_STYLE[s.leg.mode].color }">
           <div class="stop-row">
@@ -266,18 +278,6 @@ const walkText = (w: JourneyWalkLeg) => {
           </span>
         </li>
       </template>
-      <li v-if="!hideSave || pickLabel" class="save-row">
-        <button v-if="pickLabel" class="btn btn-primary pick-btn" type="button" @click="emit('pick')">
-          <Icon name="journey" />
-          {{ pickLabel }}
-        </button>
-        <template v-if="!hideSave">
-          <button class="save-btn" :class="{ on: saved }" type="button" :aria-pressed="!!saved" @click="emit('save')">
-            <Icon name="bookmark" />
-            {{ saved ? t('journey.unsave') : t('journey.save') }}
-          </button>
-        </template>
-      </li>
     </ol>
   </article>
 </template>
@@ -755,9 +755,9 @@ const walkText = (w: JourneyWalkLeg) => {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  margin: 8px 0 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 .save-btn {
