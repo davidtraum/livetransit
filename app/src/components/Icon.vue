@@ -10,6 +10,7 @@ defineProps<{
     | 'refresh'
     | 'stop'
     | 'pin'
+    | 'pin-off'
     | 'chevron'
     | 'follow'
     | 'map'
@@ -70,6 +71,10 @@ defineProps<{
     <template v-else-if="name === 'pin'">
       <path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1 1 13 0c0 5.2-6.5 11-6.5 11Z" />
       <circle cx="12" cy="10" r="2.2" />
+    </template>
+    <template v-else-if="name === 'pin-off'">
+      <path d="M8.2 5.2A6.5 6.5 0 0 1 18.5 10c0 1.7-.7 3.4-1.6 4.9M14.6 17.9c-1.4 1.7-2.6 3.1-2.6 3.1s-6.5-5.8-6.5-11c0-.6.1-1.2.2-1.7" />
+      <path d="m3.5 3.5 17 17" />
     </template>
     <template v-else-if="name === 'chevron'">
       <path d="m9 6 6 6-6 6" />

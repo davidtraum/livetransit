@@ -3,7 +3,7 @@ import type { StopEventKind, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { ACCOUNT } from '../../shared/account'
 import { cleanSavedState, SAVED } from '../../shared/saved'
-import type { AccountView, AuthConfig, RideHistory, SignInResult } from '../../shared/types'
+import type { AccountView, AuthConfig, ChatFeed, RideHistory, SignInResult } from '../../shared/types'
 import { parseRideInfo, parseToken, pictureType } from './account'
 import type { AccountResult } from './accountObject'
 import { authorTag, parseAfter, parseChatPost, parseNameCheck, RateLimiter } from './chat'
@@ -343,13 +343,32 @@ function retryLater(status: number, message: string, seconds: number): Response 
   return res
 }
 
-/** GET /api/chat?trip=…&after=…: the messages of a vehicle's chat after message `after`. */
-async function handleChatFeed(url: URL, env: Env): Promise<Response> {
+/** Who on a vehicle shares their position is looked up this often; everybody in a colo shares the answer. */
+const CHAT_GPS_BUCKET_SECONDS = 5
+
+/** Author tags (as in the vehicle's chat) of everybody sharing their GPS position on `trip` right now. */
+async function gpsAuthors(env: Env, ctx: ExecutionContext, trip: string): Promise<string[]> {
+  const now = nowSeconds()
+  const bucket = now - (now % CHAT_GPS_BUCKET_SECONDS)
+  const { body } = await cached(`v${CACHE_VERSION}:chat-gps:${trip}@${bucket}`, CHAT_GPS_BUCKET_SECONDS, ctx, async () => {
+    const devices = await hub(env).sharing(trip)
+    return JSON.stringify(await Promise.all(devices.map((d) => authorTag(trip, d))))
+  })
+  return JSON.parse(body) as string[]
+}
+
+/** GET /api/chat?trip=…&after=…: the messages of a vehicle's chat after message `after`, and who shares GPS. */
+async function handleChatFeed(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const trip = url.searchParams.get('trip')
   if (!trip || trip.length > 300) return error(400, 'missing trip id')
   const after = parseAfter(url.searchParams.get('after'))
   if (after === null) return error(400, 'invalid after')
-  return json(JSON.stringify(await chatRoom(env, trip).feed(trip, after)))
+  const [feed, gps] = await Promise.all([
+    chatRoom(env, trip).feed(trip, after),
+    // the chat works without it: nobody is marked then
+    gpsAuthors(env, ctx, trip).catch((e: unknown) => (console.error(e), [])),
+  ])
+  return json(JSON.stringify({ ...feed, gps } satisfies ChatFeed))
 }
 
 /**
@@ -576,7 +595,7 @@ export default {
       if (path === '/api/stoptimes') return await handleStopTimes(url, env, ctx)
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
       if (path === '/api/gps') return await handleGps(env, ctx)
-      if (path === '/api/chat') return await handleChatFeed(url, env)
+      if (path === '/api/chat') return await handleChatFeed(url, env, ctx)
       if (path === '/api/auth/config') return handleAuthConfig(env)
       const picture = path.match(/^\/api\/picture\/([0-9a-f]{64})$/)
       if (picture) return await handlePicture(picture[1], url, env)

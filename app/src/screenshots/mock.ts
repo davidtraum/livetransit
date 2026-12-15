@@ -89,7 +89,9 @@ export function installApi(scene: SceneData, chat: ChatLine[]) {
       time: Math.floor(t - m.ago),
       ...(m.level ? { level: m.level } : {}),
     }))
-    return { trip: trip.id, messages: messages.filter((m) => m.seq > after), latest: messages.length }
+    // the others in the chat are the ones sharing their GPS (see `gps`)
+    const sharing = [...new Set(messages.map((m) => m.author).filter((a) => a !== ME))]
+    return { trip: trip.id, messages: messages.filter((m) => m.seq > after), latest: messages.length, gps: sharing }
   }
 
   function answer(url: URL, method: string): unknown {

@@ -312,6 +312,17 @@ describe('check-in store', () => {
     expect(store.snapshot(1200).vehicles).toHaveLength(0)
   })
 
+  it('tells which devices share a fresh position on a vehicle', () => {
+    const store = new CheckinStore()
+    store.report(report({ device: 'device-0001' }), 1000)
+    store.report(report({ device: 'device-0002', age: 50 }), 1000)
+    store.report(report({ device: 'device-0003', trip: 'trip-2' }), 1000)
+    expect(store.sharing('trip-1', 1020, 60).sort()).toEqual(['device-0001'])
+    expect(store.sharing('trip-1', 1005, 60).sort()).toEqual(['device-0001', 'device-0002'])
+    store.end('device-0001', 'trip-1')
+    expect(store.sharing('trip-1', 1020, 60)).toEqual([])
+  })
+
   it('ignores inaccurate and too frequent reports', () => {
     const store = new CheckinStore()
     expect(store.report(report({ acc: 400 }), 1000)).toBe(false)

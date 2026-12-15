@@ -219,12 +219,18 @@ describe('chat API', () => {
     return state
   }
 
+  /** devices sharing their GPS position, per trip */
+  const sharing = new Map<string, string[]>()
   const rooms = new Map<string, ChatRoom>()
   const states = new Map<string, ReturnType<typeof fakeState>>()
   const env = {
     UPSTREAM_BASE: 'https://upstream.test',
     USER_AGENT: 'test',
     TYPESAFE_API_KEY: 'ts-test-key',
+    CHECKIN_HUB: {
+      idFromName: () => 'global',
+      get: () => ({ sharing: async (trip: string) => sharing.get(trip) ?? [] }),
+    },
     CHAT_ROOMS: {
       idFromName: (name: string) => name,
       get: (id: string) => {
@@ -302,10 +308,22 @@ describe('chat API', () => {
     expect(all.latest).toBe(1)
     expect(all.messages).toEqual([message])
     expect(JSON.stringify(all)).not.toContain(device)
-    expect(await feed('trip-ok', 1)).toEqual({ trip: 'trip-ok', latest: 1, messages: [] })
+    expect(await feed('trip-ok', 1)).toEqual({ trip: 'trip-ok', latest: 1, messages: [], gps: [] })
     // stored, and forgotten a day after the last message
     expect(states.get('trip-ok')?.data.get('chat')).toMatchObject({ seq: 1 })
     expect(states.get('trip-ok')?.alarm).toBeGreaterThan(Date.now() + (CHAT.idleSeconds - 60) * 1000)
+  })
+
+  it('tells who in the chat shares their GPS position, without device ids', async () => {
+    const onBoard = nextDevice()
+    const noGps = nextDevice()
+    sharing.set('trip-gps', [onBoard])
+    await post('/api/chat', { trip: 'trip-gps', device: onBoard, name: 'Anna', text: 'Bin im Zug' })
+    await post('/api/chat', { trip: 'trip-gps', device: noGps, name: 'Jonas', text: 'Ich auch' })
+    const all = await feed('trip-gps')
+    expect(all.gps).toEqual([await authorTag('trip-gps', onBoard)])
+    expect(all.gps).not.toContain(await authorTag('trip-gps', noGps))
+    expect(JSON.stringify(all)).not.toContain(onBoard)
   })
 
   it('turns down offensive messages and names, and posts nothing', async () => {

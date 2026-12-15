@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { GPS_MAX_AGE } from '../../shared/checkin'
 import type { CheckinReport, GpsFeed } from '../../shared/types'
 import { CheckinStore } from './checkins'
 
@@ -17,6 +18,11 @@ export class CheckinHub extends DurableObject<Env> {
 
   end(device: string, trip: string): void {
     this.store.end(device, trip)
+  }
+
+  /** Devices sharing their position on `trip` right now (never leaves the worker: devices are secret). */
+  sharing(trip: string): string[] {
+    return this.store.sharing(trip, Date.now() / 1000, GPS_MAX_AGE)
   }
 
   snapshot(): GpsFeed {

@@ -298,6 +298,8 @@ export interface ChatFeed {
   messages: ChatMessage[]
   /** seq of the newest message in the chat, 0 when there is none */
   latest: number
+  /** author tags of everybody sharing their GPS position on the vehicle right now (missing from older servers) */
+  gps?: string[]
 }
 
 /** Why the server turned a name or message down. */

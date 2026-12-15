@@ -59,6 +59,13 @@ export class CheckinStore {
     if (this.devices.get(device)?.trip === trip) this.devices.delete(device)
   }
 
+  /** Devices sharing a position on `trip` right now (a fix at most `maxAge` seconds old). */
+  sharing(trip: string, now: number, maxAge: number): string[] {
+    const out: string[] = []
+    for (const [device, e] of this.devices) if (e.trip === trip && now - e.time <= maxAge) out.push(device)
+    return out
+  }
+
   snapshot(now: number): GpsFeed {
     this.prune(now, true)
     const byTrip = new Map<string, GpsVehicle>()

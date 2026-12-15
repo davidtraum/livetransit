@@ -37,6 +37,8 @@ export const chatReady = ref(false)
 export const chatMessages = shallowRef<ChatMessage[]>([])
 /** This device's tag in the current chat (from the first message it sends): marks your own messages. */
 export const myAuthor = ref<string | null>(null)
+/** Author tags of the people sharing their GPS position on the vehicle right now; null: not known (older server). */
+export const chatGps = shallowRef<ReadonlySet<string> | null>(null)
 /** The chat is on screen: fetches more often and counts everything as read. */
 export const chatOpen = ref(false)
 const readSeq = ref(0)
@@ -154,6 +156,7 @@ async function enterRoom(trip: string | null) {
   latest = 0
   chatMessages.value = []
   myAuthor.value = null
+  chatGps.value = null
   readSeq.value = 0
   if (!trip) return
   const saved = await loadJson<RoomState | null>(ROOM_KEY, null)
@@ -180,6 +183,7 @@ async function poll(gen: number) {
     }
     merge(feed.messages)
     latest = Math.max(latest, feed.latest)
+    chatGps.value = feed.gps ? new Set(feed.gps) : null
   } catch {
     // offline for a moment (tunnel): the next round tries again
   } finally {

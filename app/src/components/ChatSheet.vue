@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
+  chatGps,
   chatMessages,
   chatName,
   chatOpen,
@@ -238,7 +239,10 @@ onBeforeUnmount(() => {
 
     <template v-else-if="chatReady">
       <ol ref="list" class="messages" aria-live="polite">
-        <li class="rules">{{ t('chat.rules') }}</li>
+        <li class="rules">
+          {{ t('chat.rules') }}
+          <span v-if="chatGps" class="legend"><Icon name="pin" /> {{ t('chat.gpsLegend') }}</span>
+        </li>
         <li
           v-for="(m, i) in chatMessages"
           :key="m.seq"
@@ -261,6 +265,16 @@ onBeforeUnmount(() => {
             <span v-if="m.author !== myAuthor && !grouped(i)" class="who">
               <span class="who-name" :style="{ color: nameColor(m.author) }">{{ m.name }}</span>
               <span v-if="m.level" class="lvl">{{ t('profile.level', { level: m.level }) }}</span>
+              <span
+                v-if="chatGps"
+                class="gps"
+                :class="{ on: chatGps.has(m.author) }"
+                role="img"
+                :title="t(chatGps.has(m.author) ? 'chat.gpsOn' : 'chat.gpsOff')"
+                :aria-label="t(chatGps.has(m.author) ? 'chat.gpsOn' : 'chat.gpsOff')"
+              >
+                <Icon :name="chatGps.has(m.author) ? 'pin' : 'pin-off'" />
+              </span>
             </span>
             <span class="bubble">
               <span class="text">{{ m.text }}</span>
@@ -558,6 +572,35 @@ header {
   white-space: nowrap;
   font-size: 12px;
   font-weight: 700;
+}
+
+.legend {
+  display: block;
+  margin-top: 2px;
+}
+
+.legend svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  color: var(--green-dark);
+}
+
+.gps {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ink-mute);
+  opacity: 0.55;
+}
+
+.gps svg {
+  width: 13px;
+  height: 13px;
+}
+
+.gps.on {
+  color: var(--green-dark);
+  opacity: 1;
 }
 
 .lvl {
