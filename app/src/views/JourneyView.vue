@@ -84,7 +84,8 @@ const gap = computed(() => journeyProblems.value.find((i) => i.kind === 'gap') ?
 const status = computed(() => {
   const top = journeyProblems.value[0]
   if (top) return { cls: top.severity, icon: 'alert' as const, text: issueText(top), more: journeyProblems.value.length - 1 }
-  if (!realtime.value) return { cls: 'plain', icon: 'clock' as const, text: t('current.noRealtime'), more: 0 }
+  // timetable data only: nothing to tell, no line
+  if (!realtime.value) return null
   return { cls: 'ok', icon: 'check' as const, text: t('current.ok'), more: 0 }
 })
 
@@ -670,7 +671,7 @@ async function startCheckin() {
             </li>
 
             <!-- how the rest is going, and the way to other connections for it -->
-            <li v-if="r.kind === 'ride' && r.index === statusAfter" class="alt">
+            <li v-if="r.kind === 'ride' && r.index === statusAfter && status" class="alt">
               <button class="status" :class="status.cls" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">
                 <Icon :name="status.icon" class="status-icon" />
                 <span class="status-text">{{ status.text }}</span>
@@ -942,10 +943,6 @@ h1 {
   color: var(--green-dark);
 }
 
-.status.plain {
-  background: var(--surface);
-  color: var(--ink-soft);
-}
 
 .status.warning {
   background: var(--orange-soft);

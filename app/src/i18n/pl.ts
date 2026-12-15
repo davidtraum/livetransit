@@ -439,7 +439,6 @@ const pl: Messages = {
     heading: 'Do {place}',
     remaining: 'jeszcze {duration}',
     ok: 'Wszystko zgodnie z planem',
-    noRealtime: 'Tylko dane rozkładowe',
     arrived: 'Na miejscu',
     more: '+{n}',
     issue: {

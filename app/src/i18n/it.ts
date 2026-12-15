@@ -435,7 +435,6 @@ const it: Messages = {
     heading: 'Per {place}',
     remaining: 'ancora {duration}',
     ok: 'Tutto secondo i piani',
-    noRealtime: 'Solo dati d’orario',
     arrived: 'Arrivato',
     more: '+{n}',
     issue: {

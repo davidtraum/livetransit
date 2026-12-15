@@ -433,7 +433,6 @@ const de = {
     heading: 'Nach {place}',
     remaining: 'noch {duration}',
     ok: 'Alles im Plan',
-    noRealtime: 'Nur Fahrplandaten',
     arrived: 'Angekommen',
     more: '+{n}',
     issue: {

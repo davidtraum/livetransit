@@ -429,7 +429,6 @@ const en: Messages = {
     heading: 'To {place}',
     remaining: '{duration} to go',
     ok: 'All on track',
-    noRealtime: 'Timetable data only',
     arrived: 'Arrived',
     more: '+{n}',
     issue: {
