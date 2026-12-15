@@ -31,7 +31,18 @@ import { following, tripProgress } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { formatDuration, formatTime, serverNow } from '@/lib/clock'
-import { alternativesAfter, changeTimes, findStop, isRide, journeyGuide, sameTrack, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
+import {
+  alternativesAfter,
+  changeTimes,
+  findStop,
+  isRide,
+  journeyGuide,
+  sameTrack,
+  shiftedTail,
+  suggestedAlights,
+  unboardable,
+  type JourneyIssue,
+} from '@/lib/journey'
 import { mapsNavLink } from '@/lib/navigation'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
@@ -152,7 +163,7 @@ const rows = computed<Row[]>(() => {
         out.push({ kind: 'walk', key: `w${w.i}`, leg: w.leg, place: w.leg.from ?? a.value?.fromLabel ?? null, to: false, past })
       }
       // then waiting there, until it leaves
-      if (pos.kind === 'before' && !leg.cancelled) out.push({ kind: 'wait', key: `s${i}`, leg, past: false })
+      if (pos.kind === 'before' && !unboardable(leg)) out.push({ kind: 'wait', key: `s${i}`, leg, past: false })
     } else {
       const c = changeTimes(jj, prev, i)
       const before = jj.legs[prev] as JourneyTransitLeg
@@ -170,7 +181,8 @@ const rows = computed<Row[]>(() => {
         to: trackOf(leg, leg.from),
         toChanged: leg.from.trackChanged,
         same: sameTrackText(before, leg),
-        past: behind(i) || departed(leg.from),
+        // still here while waiting for a ride that does not come
+        past: behind(i) || (departed(leg.from) && !(pos.kind === 'change' && pos.leg === i)),
         issue: issueAt(i, ['missed', 'tight']),
       })
     }

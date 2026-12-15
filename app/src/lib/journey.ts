@@ -242,14 +242,22 @@ export type JourneyPosition =
   /** all rides done */
   | { kind: 'end' }
 
-/** Index of the ride you are on: the one you are checked in to, else the one the clock says. */
+/** The ride cannot be boarded where the journey gets on it: it falls out, or does not stop there. */
+export const unboardable = (l: JourneyTransitLeg) => l.cancelled || l.from.cancelled
+
+/**
+ * Index of the ride you are on: the one you are checked in to, else the one the clock says. A ride
+ * that cannot be boarded you are not on, whatever the clock says: until it would arrive, you still
+ * wait for it where it should have been boarded.
+ */
 export function journeyPosition(j: Journey, now: number, checkedInTrip: string | null = null): JourneyPosition {
   const rides = j.legs.map((l, i) => ({ l, i })).filter((r): r is { l: JourneyTransitLeg; i: number } => isRide(r.l))
   const onBoard = checkedInTrip ? rides.find((r) => r.l.tripId === checkedInTrip) : undefined
   if (onBoard) return { kind: 'ride', leg: onBoard.i }
   for (const [n, r] of rides.entries()) {
-    if (now < (r.l.from.time ?? r.l.from.scheduled ?? 0)) return { kind: n === 0 ? 'before' : 'change', leg: r.i }
-    if (now < (r.l.to.time ?? r.l.to.scheduled ?? 0)) return { kind: 'ride', leg: r.i }
+    const waiting = { kind: n === 0 ? 'before' : 'change', leg: r.i } as const
+    if (now < (r.l.from.time ?? r.l.from.scheduled ?? 0)) return waiting
+    if (now < (r.l.to.time ?? r.l.to.scheduled ?? 0)) return unboardable(r.l) ? waiting : { kind: 'ride', leg: r.i }
   }
   return { kind: 'end' }
 }
@@ -314,9 +322,11 @@ export function sameTrack(a: JourneyTransitLeg, b: JourneyTransitLeg): boolean {
 
 /**
  * Everything on the rest of the journey that does not work as planned:
- * problems first, then in the order they come.
+ * problems first, then in the order they come. A ride that does not stop where
+ * it is boarded stays a problem after its time there (you cannot be on it),
+ * unless you are checked in to it (`checkedInTrip`) and it has left: then you got on after all.
  */
-export function journeyIssues(j: Journey, now: number, incomplete = false): JourneyIssue[] {
+export function journeyIssues(j: Journey, now: number, incomplete = false, checkedInTrip: string | null = null): JourneyIssue[] {
   const out: JourneyIssue[] = []
   const add = (kind: IssueKind, leg: number, extra: Partial<JourneyIssue> = {}) =>
     out.push({ kind, severity: PROBLEM[kind] ? 'problem' : 'warning', leg, place: null, line: null, ...extra })
@@ -331,7 +341,7 @@ export function journeyIssues(j: Journey, now: number, incomplete = false): Jour
     const departed = (l.from.time ?? l.from.scheduled ?? 0) <= now
     const line = l.line
     if (l.cancelled) add('cancelled', i, { line })
-    else if (l.from.cancelled && !departed) add('skipped', i, { line, place: l.from.name })
+    else if (l.from.cancelled && !(departed && checkedInTrip === l.tripId)) add('skipped', i, { line, place: l.from.name })
     else if (l.to.cancelled) add('skipped', i, { line, place: l.to.name })
     else if (l.from.trackChanged && l.from.track && !departed) add('track', i, { line, place: l.from.name, track: l.from.track })
 

@@ -90,6 +90,8 @@ const rows = computed<Row[]>(() => {
   // before where you are (checked in to a later ride, say): done, whatever the clock says
   const behind = (i: number) => pos.kind === 'end' || ((pos.kind === 'ride' || pos.kind === 'change') && i < pos.leg)
   const onIt = (i: number) => pos.kind === 'ride' && pos.leg === i
+  // still at the station while waiting for a ride that does not come
+  const waitingFor = (i: number) => (pos.kind === 'change' || pos.kind === 'before') && pos.leg === i
   const ridePast = (i: number) => behind(i) || (departed((jj.legs[i] as JourneyTransitLeg).to) && !onIt(i))
   const walks = (from: number, to: number) =>
     jj.legs.slice(from, to).flatMap((l, k) => (l.kind === 'walk' ? [{ leg: l, i: from + k }] : []))
@@ -109,7 +111,7 @@ const rows = computed<Row[]>(() => {
       kind: 'station',
       key: `s${s.key}`,
       station: s,
-      past: s.dep ? behind(s.dep.leg) || departed(s.dep.stop) : ridePast(s.arr!.leg),
+      past: s.dep ? behind(s.dep.leg) || (departed(s.dep.stop) && !waitingFor(s.dep.leg)) : ridePast(s.arr!.leg),
       stay: s.role === 'change' ? stationStay(s, next) : null,
       // changing at one station: the walk from one platform to the other
       walk: s.arr && s.dep ? walkTime(s.arr.leg + 1, s.dep.leg) : 0,

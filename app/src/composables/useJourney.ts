@@ -69,7 +69,9 @@ export const journeyPos = computed(() =>
 )
 
 export const journeyProblems = computed(() =>
-  currentJourney.value && activeJourney.value ? journeyIssues(currentJourney.value, journeyNow.value, activeJourney.value.incomplete) : [],
+  currentJourney.value && activeJourney.value
+    ? journeyIssues(currentJourney.value, journeyNow.value, activeJourney.value.incomplete, checkin.value?.tripId ?? null)
+    : [],
 )
 
 /** Something on the rest of the journey does not work as planned. */

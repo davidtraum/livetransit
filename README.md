@@ -63,7 +63,10 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   schon erledigte Fahrten lädt die Karte sie nach), die Logik steht in `app/src/lib/journeyMap.ts`. Probleme
   (`app/src/lib/journey.ts`): Fahrt fällt aus oder hält nicht, Anschluss gefährdet (Umsteigezeit kürzer als der
   Fußweg), Umstieg wird knapp (weniger als 2 min Luft und kürzer als geplant), Gleiswechsel, 5 min und mehr zu spät
-  am Ziel, keine Weiterfahrt. Bei einem Problem bekommt der Tab einen roten Punkt, sonst einen grünen.
+  am Ziel, keine Weiterfahrt. Hält eine Fahrt nicht dort, wo man einsteigen soll (oder fällt sie aus), bleibt das ein
+  Problem auch nach der geplanten Abfahrt, und man sitzt nicht darin, sondern wartet noch beim Umstieg bzw. vor dem
+  Start. Wer in das Fahrzeug eingecheckt ist, sitzt drin; das Problem verschwindet dann mit der Abfahrt. Bei einem
+  Problem bekommt der Tab einen roten Punkt, sonst einen grünen.
   **Alternativen** (Dialog) planen den Rest neu: im Fahrzeug ab dessen nächstem Halt (Sitzenbleiben ist eine der
   Antworten), beim Umsteigen ab dem Ausstieg, vor der Fahrt ab dem ersten Halt (ab 10 min vor der geplanten Abfahrt),
   jeweils bis zum Ausstieg der letzten Fahrt; der Fußweg zur gesuchten Adresse bleibt. Die Verbindung, die die Fahrt

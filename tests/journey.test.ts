@@ -209,6 +209,17 @@ describe('journeyPosition', () => {
   it('believes a check-in on one of its vehicles', () => {
     expect(journeyPosition(j, min(45), 'ice')).toEqual({ kind: 'ride', leg: 0 })
   })
+
+  it('does not put you on a ride that cannot be boarded, whatever the clock says', () => {
+    const skips = plan({ re: { from: stop('Mannheim Hbf', min(50), { cancelled: true }) } })
+    expect(journeyPosition(skips, min(60))).toEqual({ kind: 'change', leg: 2 })
+    expect(journeyPosition(plan({ re: { cancelled: true } }), min(60))).toEqual({ kind: 'change', leg: 2 })
+    expect(journeyPosition(plan({ ice: { from: stop('Frankfurt Hbf', min(0), { cancelled: true }) } }), min(10))).toEqual({ kind: 'before', leg: 0 })
+    // checked in to it: on it after all
+    expect(journeyPosition(skips, min(60), 're')).toEqual({ kind: 'ride', leg: 2 })
+    // once it would have arrived, the clock goes on
+    expect(journeyPosition(skips, min(82))).toEqual({ kind: 'end' })
+  })
 })
 
 describe('journeyIssues', () => {
@@ -238,6 +249,15 @@ describe('journeyIssues', () => {
     expect(journeyIssues(plan({ re: { to: stop('Karlsruhe Hbf', min(92), { scheduled: min(80) }) } }), min(10))).toMatchObject([
       { kind: 'late', minutes: 12, severity: 'warning' },
     ])
+  })
+
+  it('keeps a ride that does not stop where it is boarded a problem after its time there', () => {
+    const j = plan({ re: { from: stop('Mannheim Hbf', min(50), { cancelled: true }) } })
+    expect(journeyIssues(j, min(45))).toMatchObject([{ kind: 'skipped', place: 'Mannheim Hbf', line: 'RE 4' }])
+    expect(journeyIssues(j, min(60))).toMatchObject([{ kind: 'skipped', place: 'Mannheim Hbf', line: 'RE 4' }])
+    // checked in: still a problem until it leaves, then you are on it after all
+    expect(journeyIssues(j, min(45), false, 're')).toMatchObject([{ kind: 'skipped', place: 'Mannheim Hbf' }])
+    expect(journeyIssues(j, min(60), false, 're')).toEqual([])
   })
 
   it('leaves what lies behind alone', () => {
