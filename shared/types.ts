@@ -398,17 +398,45 @@ export interface SavedJourney {
   updatedAt: number
 }
 
-/** A saved connection the user removed again, so other devices drop it too. */
+/** A saved connection (or search) the user removed again, so other devices drop it too. */
 export interface SavedRemoval {
   key: string
   /** server time of the removal; undoes saves from before */
   removedAt: number
-  /** kept until then, a while after the connection would have expired anyway */
+  /** kept until then: a while after the connection would have expired anyway, or a while after removing a search */
   until: number
+}
+
+/** A place of a saved search, as the planner's form holds it. */
+export interface SavedSearchPlace {
+  id: string
+  name: string
+  type: PlaceMatch['type']
+  lat: number
+  lon: number
+  area: string | null
+  /** the user's own position, located again for every search (kept without coordinates) */
+  mine?: boolean
+}
+
+/** A search the user saved in the planner, to run again with one tap. Saved searches do not expire. */
+export interface SavedSearch {
+  /** see `savedSearchKey`: start, via stops and destination */
+  key: string
+  from: SavedSearchPlace
+  to: SavedSearchPlace
+  /** via stops in the order they are visited, with the minimum stay in minutes */
+  via: { place: SavedSearchPlace; stay: number }[]
+  /** server time when it was saved; a later removal undoes it */
+  savedAt: number
 }
 
 /** POST /api/me/saved, both ways: what one side knows. */
 export interface SavedState {
   saved: SavedJourney[]
   removed: SavedRemoval[]
+  /** saved searches, in the order they were saved (absent in data from before there were any) */
+  searches: SavedSearch[]
+  /** saved searches the user removed again, so other devices drop them too */
+  removedSearches: SavedRemoval[]
 }

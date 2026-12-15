@@ -1,5 +1,17 @@
-import { cleanJourney, cleanSavedState, EMPTY_SAVED, mergeSaved, removalUntil, SAVED, savedExpiresAt, savedKey } from '@shared/saved'
-import type { Journey, SavedJourney, SavedRemoval, SavedState } from '@shared/types'
+import {
+  cleanJourney,
+  cleanSavedState,
+  EMPTY_SAVED,
+  mergeSaved,
+  removalUntil,
+  SAVED,
+  savedExpiresAt,
+  savedKey,
+  savedSearchKey,
+  savedSearchPlace,
+  searchRemovalUntil,
+} from '@shared/saved'
+import type { Journey, SavedJourney, SavedRemoval, SavedSearch, SavedSearchPlace, SavedState } from '@shared/types'
 import { ref, watch } from 'vue'
 import { syncSavedJourneys } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
@@ -8,13 +20,14 @@ import { checkSession, signedIn } from './useAccount'
 
 /**
  * Connections the user marked in the planner ("Verbindung merken"). They stay
- * until a day after their arrival, then they disappear on their own. Signed
- * in, the account keeps them too: every device shows the same list (see
- * shared/saved.ts for how two lists are merged).
+ * until a day after their arrival, then they disappear on their own. Next to
+ * them, whole searches the user saved (start, via stops, destination), which
+ * stay until removed. Signed in, the account keeps both too: every device
+ * shows the same lists (see shared/saved.ts for how two states are merged).
  */
 
-export type { SavedJourney }
-export { savedKey }
+export type { SavedJourney, SavedSearch }
+export { savedKey, savedSearchKey }
 export const SAVED_KEEP_SECONDS = SAVED.keepSeconds
 export const expiresAt = savedExpiresAt
 
@@ -24,19 +37,30 @@ const SYNC_DELAY_MS = 800
 
 /** Drops what arrived more than a day ago, sorted by departure. */
 export function pruneSaved(list: readonly SavedJourney[], now: number): SavedJourney[] {
-  return mergeSaved({ saved: [...list], removed: [] }, EMPTY_SAVED, now).saved
+  return mergeSaved({ ...EMPTY_SAVED, saved: [...list] }, EMPTY_SAVED, now).saved
 }
 
 export const savedJourneys = ref<SavedJourney[]>([])
 /** connections removed lately: the sync takes them along, so the other devices drop them too */
 let removed: SavedRemoval[] = []
+/** saved searches, in the order they were saved */
+export const savedSearches = ref<SavedSearch[]>([])
+/** searches removed lately, for the other devices as well */
+let removedSearches: SavedRemoval[] = []
 
-const current = (): SavedState => ({ saved: savedJourneys.value, removed })
+const current = (): SavedState => ({ saved: savedJourneys.value, removed, searches: savedSearches.value, removedSearches })
+
+/** Takes over a state (both the connections and the searches). */
+function take(next: SavedState) {
+  savedJourneys.value = next.saved
+  removed = next.removed
+  savedSearches.value = next.searches
+  removedSearches = next.removedSearches
+}
 
 /** Takes over a state; `changed` = a change made here, for the account to learn. */
 function store(next: SavedState, changed: boolean) {
-  savedJourneys.value = next.saved
-  removed = next.removed
+  take(next)
   saveJson(SAVED_KEY, next)
   if (changed) scheduleSync()
 }
@@ -45,15 +69,18 @@ function store(next: SavedState, changed: boolean) {
 const loaded = loadJson<unknown>(SAVED_KEY, null).then((raw) => {
   // a plain list from before there was sync is read as well
   const merged = mergeSaved(cleanSavedState(raw) ?? EMPTY_SAVED, current(), serverNow())
-  savedJourneys.value = merged.saved
-  removed = merged.removed
+  take(merged)
   if (JSON.stringify(merged) !== JSON.stringify(raw)) saveJson(SAVED_KEY, merged)
 })
 
 /** Removes expired connections; call it now and then while the planner is open. */
 export function dropExpiredSaved(now = serverNow()) {
   const kept = mergeSaved(current(), EMPTY_SAVED, now)
-  if (kept.saved.length !== savedJourneys.value.length || kept.removed.length !== removed.length) store(kept, false)
+  const dropped =
+    kept.saved.length !== savedJourneys.value.length ||
+    kept.removed.length !== removed.length ||
+    kept.removedSearches.length !== removedSearches.length
+  if (dropped) store(kept, false)
 }
 
 export const isSaved = (j: Journey) => savedJourneys.value.some((s) => s.key === savedKey(j))
@@ -76,7 +103,11 @@ export function saveJourney(j: Journey, labels: SavedLabels) {
     updatedAt: at,
   }
   store(
-    mergeSaved({ saved: [...savedJourneys.value.filter((s) => s.key !== key), entry], removed: removed.filter((r) => r !== removal) }, EMPTY_SAVED, serverNow()),
+    mergeSaved(
+      { ...current(), saved: [...savedJourneys.value.filter((s) => s.key !== key), entry], removed: removed.filter((r) => r !== removal) },
+      EMPTY_SAVED,
+      serverNow(),
+    ),
     true,
   )
 }
@@ -90,7 +121,10 @@ export function forgetJourney(j: Journey) {
     removedAt: Math.max(serverNow(), (entry?.savedAt ?? 0) + 0.001),
     until: removalUntil(entry?.journey ?? j),
   }
-  store(mergeSaved({ saved: savedJourneys.value.filter((s) => s.key !== key), removed: [...removed, removal] }, EMPTY_SAVED, serverNow()), true)
+  store(
+    mergeSaved({ ...current(), saved: savedJourneys.value.filter((s) => s.key !== key), removed: [...removed, removal] }, EMPTY_SAVED, serverNow()),
+    true,
+  )
 }
 
 /** Saves a connection or, if it is saved already, forgets it. */
@@ -112,7 +146,75 @@ export function refreshSaved(fresh: readonly Journey[]) {
     changed = true
     return { ...s, journey: j, updatedAt: Math.max(now, s.updatedAt + 0.001) }
   })
-  if (changed) store(mergeSaved({ saved, removed }, EMPTY_SAVED, now), true)
+  if (changed) store(mergeSaved({ ...current(), saved }, EMPTY_SAVED, now), true)
+}
+
+/* ---- saved searches ---- */
+
+/** A search as the planner's form holds it: start, via stops with their stays, destination. */
+export type SearchRoute = { from: SavedSearchPlace; to: SavedSearchPlace; via?: { place: SavedSearchPlace; stay: number }[] }
+
+const savedSearchFor = (r: SearchRoute) => savedSearches.value.find((s) => s.key === savedSearchKey(r))
+
+/** Saved just like this, with the same stays at the via stops. */
+export function isSearchSaved(r: SearchRoute): boolean {
+  const s = savedSearchFor(r)
+  return !!s && s.via.every((v, i) => v.stay === r.via?.[i]?.stay)
+}
+
+/** Saves a search; the same route saved before takes the new stays. */
+export function saveSearch(r: SearchRoute) {
+  const key = savedSearchKey(r)
+  const removal = removedSearches.find((x) => x.key === key)
+  const latest = Math.max(0, ...savedSearches.value.map((s) => s.savedAt))
+  // after a removal seen here and after every saved search (it goes to the end of the list),
+  // even if this device's clock is behind
+  const at = Math.max(serverNow(), (removal?.removedAt ?? 0) + 0.001, latest + 0.001)
+  const entry: SavedSearch = {
+    key,
+    from: savedSearchPlace(r.from),
+    to: savedSearchPlace(r.to),
+    via: (r.via ?? []).map((v) => ({ place: savedSearchPlace(v.place), stay: v.stay })),
+    savedAt: at,
+  }
+  store(
+    mergeSaved(
+      {
+        ...current(),
+        searches: [...savedSearches.value.filter((s) => s.key !== key), entry],
+        removedSearches: removedSearches.filter((x) => x !== removal),
+      },
+      EMPTY_SAVED,
+      serverNow(),
+    ),
+    true,
+  )
+}
+
+export function forgetSavedSearch(r: SearchRoute) {
+  const key = savedSearchKey(r)
+  const entry = savedSearchFor(r)
+  // after the save it undoes, even if this device's clock is behind
+  const removedAt = Math.max(serverNow(), (entry?.savedAt ?? 0) + 0.001)
+  const removal: SavedRemoval = { key, removedAt, until: searchRemovalUntil(removedAt) }
+  store(
+    mergeSaved(
+      { ...current(), searches: savedSearches.value.filter((s) => s.key !== key), removedSearches: [...removedSearches, removal] },
+      EMPTY_SAVED,
+      serverNow(),
+    ),
+    true,
+  )
+}
+
+/** Saves a search or, if it is saved just like this already, forgets it. Returns whether it is saved now. */
+export function toggleSavedSearch(r: SearchRoute): boolean {
+  if (isSearchSaved(r)) {
+    forgetSavedSearch(r)
+    return false
+  }
+  saveSearch(r)
+  return true
 }
 
 /* ---- sync with the account ---- */

@@ -18,10 +18,13 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   gewählt). Der zuletzt gewählte Tab bleibt für die Sitzung. Bis zu zwei Zwischenhalte (nur Haltestellen, keine Adressen), je mit
   Mindestaufenthalt („Ohne Aufenthalt“ = Durchfahren im selben Zug reicht); „Tauschen“ dreht dann die ganze Route um.
   In den Ergebnissen heißt der Umstieg am Zwischenhalt „Aufenthalt in …“, durchfahrene Zwischenhalte sind markiert.
-  „Verbindung merken“ legt eine Verbindung oben in den Planer, bis 24 Stunden nach Ankunft. Angemeldet sind die gemerkten
-  Verbindungen auf allen Geräten gleich: Abgleich beim Anmelden (was vorher nur auf dem Gerät lag, kommt dazu), nach jeder
-  Änderung, wenn die App wieder in den Vordergrund kommt und jede Minute bei offenem Planer. Beim Abgleich gewinnt das
-  spätere von Merken und Entfernen, bei Verspätungen und Gleisen der neueste Stand (`shared/saved.ts`)
+  „Verbindung merken“ legt eine Verbindung unter „Gemerkt“ ab, bis 24 Stunden nach Ankunft. Nach einer Suche merkt das
+  Lesezeichen neben „Aktualisieren“ die ganze Suche (Start, Zwischenhalte mit Aufenthalt, Ziel; „Mein Standort“ ohne
+  Koordinaten); gemerkte Suchen bleiben, bis man sie entfernt, und stehen unter „Gemerkt“ als eigene Liste über den
+  Verbindungen – antippen sucht sofort neu. Angemeldet sind gemerkte Verbindungen und Suchen auf allen Geräten gleich:
+  Abgleich beim Anmelden (was vorher nur auf dem Gerät lag, kommt dazu), nach jeder Änderung, wenn die App wieder in den
+  Vordergrund kommt und jede Minute bei offenem Planer. Beim Abgleich gewinnt das spätere von Merken und Entfernen, bei
+  Verspätungen und Gleisen der neueste Stand (`shared/saved.ts`)
 - **Fahrt (dritter Tab):** die Fahrt, auf der man gerade ist. Auswählen mit „Fahrt starten“ an einer Verbindung im
   Planer (auch an gemerkten), im leeren Tab aus den gemerkten Verbindungen oder „Als Fahrt verfolgen“ für den laufenden
   Check-in. Wer ohne Fahrt direkt in ein Fahrzeug eincheckt, hat diese Fahrt (Einstieg bis Ausstieg) gleich als Fahrt.
@@ -121,7 +124,7 @@ berechnete Position.
 | `GET /api/me/rides` | Alle Fahrten, die der Account hält (für die Statistik) | – |
 | `POST /api/me/name` | Namen ändern; 422, wenn Jev ihn anstößig findet | – |
 | `PUT /api/me/picture` / `POST /api/me/picture` | Eigenes Bild hochladen (JPEG/PNG/WebP, max. 100 KB) / `{"source":"google"\|"none"}` | – |
-| `POST /api/me/saved` | Gemerkte Verbindungen abgleichen: `{saved, removed}` des Geräts rein, zusammengeführter Stand des Accounts zurück | – |
+| `POST /api/me/saved` | Gemerkte Verbindungen und Suchen abgleichen: `{saved, removed, searches, removedSearches}` des Geräts rein (die Suchen-Listen dürfen fehlen), zusammengeführter Stand des Accounts zurück | – |
 | `GET /api/picture/{id}?v=…` | Hochgeladenes Profilbild, wie es der Chat zeigt | 1 Jahr (Version in der URL) |
 
 Alles unter `/api/me` und `/api/auth/logout` braucht `Authorization: Bearer <token>`. Mit Token zählen auch

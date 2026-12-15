@@ -42,13 +42,29 @@ import {
   type PlannerVia,
 } from '@/composables/usePlanner'
 import { followJourney } from '@/composables/useJourney'
-import { dropExpiredSaved, isSaved, refreshSaved, savedJourneys, syncSaved, toggleSaved, type SavedLabels } from '@/composables/useSavedJourneys'
+import {
+  dropExpiredSaved,
+  forgetSavedSearch,
+  isSaved,
+  isSearchSaved,
+  refreshSaved,
+  savedJourneys,
+  savedSearches,
+  syncSaved,
+  toggleSaved,
+  toggleSavedSearch,
+  type SavedLabels,
+  type SavedSearch,
+  type SearchRoute,
+} from '@/composables/useSavedJourneys'
+import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
 
-/** Second tab: connection search from A to B, like a railway app, and the connections the user saved. */
+/** Second tab: connection search from A to B, like a railway app, and the connections and searches the user saved. */
 const { t } = useI18n()
 const router = useRouter()
+const pageEl = ref<HTMLElement>()
 const now = ref(serverNow())
 const nowTimer = setInterval(() => {
   now.value = serverNow()
@@ -104,6 +120,9 @@ const stayText = (minutes: number) =>
   minutes === 0 ? t('planner.via.noStay') : t('planner.via.stay', { duration: formatDuration(minutes * 60) })
 
 const viaNames = (via: PlannerVia[] | undefined) => (via ?? []).map((v) => v.place.name).join(', ')
+
+/** "Mein Standort" in the current language, also when saved on a device in another one. */
+const placeName = (p: { name: string; mine?: boolean }) => (p.mine ? t('common.myLocation') : p.name)
 
 /** A connection can be followed in the "Fahrt" tab while it is not over (and has a ride). */
 const startable = (j: Journey) => j.legs.some((l) => l.kind === 'transit') && Math.max(j.arr, j.scheduledArr) > now.value
@@ -170,11 +189,33 @@ const savedRows = computed(() =>
   savedJourneys.value.map((s) => ({ ...s, day: sameDay(s.journey.dep, now.value) ? null : formatDay(s.journey.dep, now.value) })),
 )
 
+const savedCount = computed(() => savedJourneys.value.length + savedSearches.value.length)
+
+/* ---- saved searches ---- */
+
+/** The search the form holds, once it has been searched: it can be saved next to "Aktualisieren". */
+const formRoute = computed<SearchRoute | null>(() =>
+  formMatchesResult.value && fromPlace.value && toPlace.value ? { from: fromPlace.value, to: toPlace.value, via: viaStops.value } : null,
+)
+const searchSaved = computed(() => !!formRoute.value && isSearchSaved(formRoute.value))
+
+function toggleSearch() {
+  const route = formRoute.value
+  if (route && toggleSavedSearch(route)) toast(t('planner.searchSaved', { tab: t('planner.tabs.saved') }))
+}
+
+/** Runs a saved search in the search tab. */
+function runSavedSearch(s: SavedSearch) {
+  plannerTab.value = 'search'
+  repeatSearch(s)
+  pageEl.value?.scrollTo({ top: 0 })
+}
+
 const showSkeleton = computed(() => searching.value && journeys.value.length === 0)
 </script>
 
 <template>
-  <section class="page" :aria-label="t('planner.title')">
+  <section ref="pageEl" class="page" :aria-label="t('planner.title')">
     <div class="inner">
       <h1>{{ t('planner.title') }}</h1>
 
@@ -204,7 +245,7 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
         >
           <Icon name="bookmark" class="bookmark" />
           <span class="tab-label">{{ t('planner.tabs.saved') }}</span>
-          <span v-if="savedJourneys.length" class="tab-count">{{ savedJourneys.length }}</span>
+          <span v-if="savedCount" class="tab-count">{{ savedCount }}</span>
         </button>
       </div>
 
@@ -277,11 +318,25 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
           </button>
           <WhenSheet :open="whenOpen" :arrive-by="arriveBy" :when="when" @apply="applyWhen" @close="closeWhen" />
 
-          <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
-            <Icon v-if="searching" name="spinner" />
-            <Icon v-else :name="formMatchesResult ? 'history' : 'search'" />
-            {{ formMatchesResult ? t('planner.refresh') : t('planner.search') }}
-          </button>
+          <div class="search-row">
+            <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
+              <Icon v-if="searching" name="spinner" />
+              <Icon v-else :name="formMatchesResult ? 'history' : 'search'" />
+              {{ formMatchesResult ? t('planner.refresh') : t('planner.search') }}
+            </button>
+            <button
+              v-if="formRoute"
+              class="icon-btn save-search"
+              :class="{ on: searchSaved }"
+              type="button"
+              :aria-pressed="searchSaved"
+              :aria-label="searchSaved ? t('planner.unsaveSearch') : t('planner.saveSearch')"
+              :title="searchSaved ? t('planner.unsaveSearch') : t('planner.saveSearch')"
+              @click="toggleSearch"
+            >
+              <Icon name="bookmark" />
+            </button>
+          </div>
         </form>
 
         <div class="results" aria-live="polite">
@@ -371,6 +426,31 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
       </div>
 
       <section v-else id="planner-panel-saved" class="saved" role="tabpanel" aria-labelledby="planner-tab-saved">
+        <template v-if="savedSearches.length">
+          <h2 class="day saved-heading">{{ t('planner.saved.searches') }}</h2>
+          <ul class="recent">
+            <li v-for="s in savedSearches" :key="s.key">
+              <button type="button" class="recent-main" @click="runSavedSearch(s)">
+                <span class="recent-icon saved-icon"><Icon name="search" /></span>
+                <span class="recent-text">
+                  <span class="recent-place" :class="{ mine: s.from.mine }">{{ placeName(s.from) }}</span>
+                  <span v-if="s.via.length" class="recent-via">{{ t('planner.via.list', { places: viaNames(s.via) }) }}</span>
+                  <span class="recent-place to" :class="{ mine: s.to.mine }">{{ placeName(s.to) }}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="recent-remove"
+                :aria-label="t('planner.saved.removeSearch', { from: placeName(s.from), to: placeName(s.to) })"
+                @click="forgetSavedSearch(s)"
+              >
+                <Icon name="close" />
+              </button>
+            </li>
+          </ul>
+        </template>
+
+        <h2 v-if="savedRows.length" class="day saved-heading">{{ t('planner.saved.journeys') }}</h2>
         <template v-for="s in savedRows" :key="s.key">
           <p class="saved-route">
             <span class="saved-place">{{ s.fromLabel }} → {{ s.toLabel }}</span>
@@ -390,10 +470,13 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
           />
         </template>
 
-        <div v-if="!savedRows.length" class="intro saved-empty">
+        <div v-if="!savedCount" class="intro saved-empty">
           <span class="intro-icon"><Icon name="bookmark" /></span>
           <div class="saved-empty-text">
             <i18n-t keypath="planner.saved.empty" tag="p" scope="global">
+              <template #refresh>
+                <b>{{ t('planner.refresh') }}</b>
+              </template>
               <template #action>
                 <b>{{ t('journey.save') }}</b>
               </template>
@@ -701,12 +784,16 @@ h1 {
   flex-shrink: 0;
 }
 
-.swap {
+/* "Suche merken" next to "Aktualisieren" looks just like the swap button */
+.swap,
+.save-search {
   width: 48px;
   height: 48px;
+  flex-shrink: 0;
 }
 
-.swap svg {
+.swap svg,
+.save-search svg {
   width: 22px;
   height: 22px;
 }
@@ -752,8 +839,19 @@ h1 {
   height: 16px;
 }
 
+.search-row {
+  display: flex;
+  gap: 8px;
+}
+
 .search-btn {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+}
+
+/* a saved search: the bookmark filled, like the "Gemerkt" tab */
+.save-search.on svg {
+  fill: currentColor;
 }
 
 .search-btn svg {
@@ -790,6 +888,20 @@ h1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.saved-heading {
+  margin-bottom: 2px;
+}
+
+/* a second list below the saved searches */
+.recent + .saved-heading {
+  margin-top: 18px;
+}
+
+.recent-icon.saved-icon {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
 }
 
 .saved-day {

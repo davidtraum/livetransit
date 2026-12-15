@@ -1,6 +1,6 @@
-import type { Journey, JourneyTransitLeg, SavedJourney, SavedState } from '@shared/types'
+import type { Journey, JourneyTransitLeg, SavedJourney, SavedSearch, SavedSearchPlace, SavedState } from '@shared/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanJourney, cleanSavedState, EMPTY_SAVED, mergeSaved, SAVED, savedKey } from '../shared/saved'
+import { cleanJourney, cleanSavedState, EMPTY_SAVED, mergeSaved, SAVED, savedKey, savedSearchKey } from '../shared/saved'
 import { AccountStore, type AccountStorage } from '../worker/src/account'
 
 /** The account on the server behind POST /api/me/saved, and the connection to it, for one test. */
@@ -61,6 +61,7 @@ async function device(stored?: unknown) {
     checkSession,
     stored: () => JSON.parse(storage.get(STORAGE_KEY) ?? 'null') as unknown,
     keys: () => saved.savedJourneys.value.map((s) => s.journey.scheduledDep),
+    routes: () => saved.savedSearches.value.map((s) => s.key),
     signIn: async () => {
       signedIn.value = true
       await saved.syncSaved()
@@ -338,7 +339,7 @@ describe('merging and checking saved connections', () => {
   it('keeps every field of a journey as it is', () => {
     const j = ride(now + 600, now + 2400, 120)
     expect(cleanJourney(JSON.parse(JSON.stringify(j)))).toEqual(j)
-    const state: SavedState = { saved: [entry(j, now)], removed: [{ key: 'gone', removedAt: now, until: now + 3600 }] }
+    const state: SavedState = { ...EMPTY_SAVED, saved: [entry(j, now)], removed: [{ key: 'gone', removedAt: now, until: now + 3600 }] }
     expect(cleanSavedState(JSON.parse(JSON.stringify(state)))).toEqual(state)
   })
 
@@ -363,7 +364,7 @@ describe('merging and checking saved connections', () => {
       { ...entry(j, now), fromLabel: 'x'.repeat(5000) },
     ]
     const cleaned = cleanSavedState({ saved: [...broken, { ...entry(j, now), key: 'made-up', extra: 'field' }], removed: [{ key: 1 }] })
-    expect(cleaned).toEqual({ saved: [entry(j, now)], removed: [] })
+    expect(cleaned).toEqual({ ...EMPTY_SAVED, saved: [entry(j, now)] })
     expect(cleanSavedState({ saved: 'all' })).toBeNull()
     expect(cleanSavedState('nonsense')).toBeNull()
   })
@@ -372,10 +373,11 @@ describe('merging and checking saved connections', () => {
     const a = ride(now + 600, now + 2400)
     const b = ride(now + 3600, now + 5400)
     const phone: SavedState = {
+      ...EMPTY_SAVED,
       saved: [entry(a, now - 50), entry(b, now - 40, { journey: ride(now + 3600, now + 5400, 180), updatedAt: now - 5 })],
       removed: [],
     }
-    const laptop: SavedState = { saved: [entry(b, now - 40)], removed: [{ key: savedKey(a), removedAt: now - 10, until: now + 9999 }] }
+    const laptop: SavedState = { ...EMPTY_SAVED, saved: [entry(b, now - 40)], removed: [{ key: savedKey(a), removedAt: now - 10, until: now + 9999 }] }
     const one = mergeSaved(phone, laptop, now)
     expect(mergeSaved(laptop, phone, now)).toEqual(one)
     expect(mergeSaved(one, phone, now)).toEqual(one)
@@ -385,9 +387,211 @@ describe('merging and checking saved connections', () => {
 
   it('keeps at most the connections saved last, and forgets old removals', () => {
     const many = Array.from({ length: SAVED.maxSaved + 5 }, (_, i) => entry(ride(now + 600 + i * 60, now + 2400 + i * 60), now - 1000 + i))
-    const merged = mergeSaved({ saved: many, removed: [{ key: 'old', removedAt: now - 99999, until: now - 1 }] }, EMPTY_SAVED, now)
+    const merged = mergeSaved({ ...EMPTY_SAVED, saved: many, removed: [{ key: 'old', removedAt: now - 99999, until: now - 1 }] }, EMPTY_SAVED, now)
     expect(merged.saved).toHaveLength(SAVED.maxSaved)
     expect(merged.saved[0].savedAt).toBe(now - 1000 + 5)
     expect(merged.removed).toEqual([])
+  })
+})
+
+/* ---- saved searches ---- */
+
+const stop = (id: string): SavedSearchPlace => ({ id, name: `Halt ${id}`, type: 'STOP', lat: 50.1, lon: 8.6, area: 'Frankfurt' })
+const route = (from: string, to: string, via: [string, number][] = []) => ({
+  from: stop(from),
+  to: stop(to),
+  via: via.map(([id, stay]) => ({ place: stop(id), stay })),
+})
+
+describe('saved searches on one device', () => {
+  it('saves and forgets a search with the same button', async () => {
+    const d = await device()
+    const r = route('a', 'b')
+    expect(d.toggleSavedSearch(r)).toBe(true)
+    expect(d.isSearchSaved(r)).toBe(true)
+    expect((d.stored() as SavedState).searches).toMatchObject([{ key: 'a>b', from: { id: 'a' }, to: { id: 'b' } }])
+    expect(d.toggleSavedSearch(r)).toBe(false)
+    expect(d.isSearchSaved(r)).toBe(false)
+    expect(d.savedSearches.value).toEqual([])
+  })
+
+  it('keeps them in the order they were saved, next to the saved connections', async () => {
+    const d = await device()
+    d.saveSearch(route('a', 'b'))
+    d.toggleSaved(journey(now + 600, now + 1800), labels)
+    d.saveSearch(route('c', 'd', [['v', 0]]))
+    d.saveSearch(route('b', 'a'))
+    expect(d.routes()).toEqual(['a>b', 'c>v>d', 'b>a'])
+    expect(d.keys()).toEqual([now + 600])
+    d.forgetSavedSearch(route('c', 'd', [['v', 0]]))
+    d.toggleSaved(journey(now + 600, now + 1800), labels)
+    expect(d.routes()).toEqual(['a>b', 'b>a'])
+    // the connections expire, the searches stay
+    d.toggleSaved(journey(now + 600, now + 1800), labels)
+    d.dropExpiredSaved(now + 1800 + SAVED.keepSeconds)
+    expect(d.keys()).toEqual([])
+    expect(d.routes()).toEqual(['a>b', 'b>a'])
+  })
+
+  it('counts the same route with other stays as not saved, and saving it takes the new stays', async () => {
+    const d = await device()
+    d.saveSearch(route('a', 'b', [['v', 10]]))
+    const other = route('a', 'b', [['v', 30]])
+    expect(d.isSearchSaved(other)).toBe(false)
+    expect(d.toggleSavedSearch(other)).toBe(true)
+    expect(d.savedSearches.value).toHaveLength(1)
+    expect(d.savedSearches.value[0].via[0].stay).toBe(30)
+  })
+
+  it('keeps the own position without coordinates', async () => {
+    const d = await device()
+    const mine: SavedSearchPlace = { id: 'mine', name: 'Mein Standort', type: 'PLACE', lat: 50.123, lon: 8.456, area: null, mine: true }
+    d.saveSearch({ from: mine, to: stop('b') })
+    expect(d.savedSearches.value[0].from).toEqual({ ...mine, lat: 0, lon: 0 })
+    expect(d.isSearchSaved({ from: { ...mine, lat: 51, lon: 7 }, to: stop('b'), via: [] })).toBe(true)
+  })
+
+  it('still reads what was stored before there were saved searches', async () => {
+    const old = { key: 'x', journey: journey(now + 600, now + 1800), ...labels, via: [], savedAt: now - 60, updatedAt: now - 60 }
+    const d = await device({ saved: [old], removed: [] })
+    expect(d.keys()).toEqual([now + 600])
+    expect(d.savedSearches.value).toEqual([])
+    d.saveSearch(route('a', 'b'))
+    expect(d.stored()).toMatchObject({ saved: [{ savedAt: now - 60 }], searches: [{ key: 'a>b' }] })
+  })
+})
+
+describe('saved searches across the devices of an account', () => {
+  it('shows a search saved on one device on the others, and removes it everywhere', async () => {
+    const phone = await device()
+    const laptop = await device()
+    await phone.signIn()
+    await laptop.signIn()
+    phone.saveSearch(route('a', 'b', [['v', 15]]))
+    await phone.syncSaved()
+    await laptop.syncSaved()
+    expect(laptop.routes()).toEqual(['a>v>b'])
+    expect(laptop.isSearchSaved(route('a', 'b', [['v', 15]]))).toBe(true)
+
+    // saving a connection on the laptop leaves the searches alone
+    laptop.toggleSaved(journey(now + 600, now + 1800), labels)
+    await laptop.syncSaved()
+    await phone.syncSaved()
+    expect(phone.routes()).toEqual(['a>v>b'])
+    expect(phone.keys()).toEqual([now + 600])
+
+    laptop.forgetSavedSearch(route('a', 'b', [['v', 15]]))
+    await laptop.syncSaved()
+    await phone.syncSaved()
+    expect(phone.routes()).toEqual([])
+    expect(phone.keys()).toEqual([now + 600])
+  })
+
+  it('takes the searches saved before signing in to the account', async () => {
+    const phone = await device()
+    phone.saveSearch(route('a', 'b'))
+    const laptop = await device()
+    laptop.saveSearch(route('c', 'd'))
+    await phone.signIn()
+    await laptop.signIn()
+    await phone.syncSaved()
+    expect(phone.routes()).toEqual(['a>b', 'c>d'])
+    expect(laptop.routes()).toEqual(['a>b', 'c>d'])
+  })
+
+  it('lets the later of saving and removing win', async () => {
+    const phone = await device()
+    const laptop = await device()
+    await phone.signIn()
+    await laptop.signIn()
+    const r = route('a', 'b')
+    phone.saveSearch(r)
+    await phone.syncSaved()
+    await laptop.syncSaved()
+    laptop.forgetSavedSearch(r)
+    await laptop.syncSaved()
+    phone.forgetSavedSearch(r)
+    phone.saveSearch(r) // saved again after the removal
+    await phone.syncSaved()
+    await laptop.syncSaved()
+    expect(phone.isSearchSaved(r)).toBe(true)
+    expect(laptop.isSearchSaved(r)).toBe(true)
+  })
+})
+
+describe('merging and checking saved searches', () => {
+  const saved = (r: ReturnType<typeof route>, savedAt: number): SavedSearch => ({ key: savedSearchKey(r), ...r, savedAt })
+
+  it('keeps every field of a search as it is', () => {
+    const state: SavedState = {
+      ...EMPTY_SAVED,
+      searches: [saved(route('a', 'b', [['v', 10], ['w', 0]]), now)],
+      removedSearches: [{ key: 'c>d', removedAt: now, until: now + 3600 }],
+    }
+    expect(cleanSavedState(JSON.parse(JSON.stringify(state)))).toEqual(state)
+  })
+
+  it('leaves out what is broken, and works the key out itself', () => {
+    const good = saved(route('a', 'b'), now)
+    const broken = [
+      null,
+      { ...good, from: { ...good.from, type: 'CITY' } },
+      { ...good, to: { ...good.to, lat: 'north' } },
+      { ...route('a', 'b', [['v', 0], ['w', 0], ['x', 0]]), savedAt: now },
+      { ...route('a', 'b', [['v', -5]]), savedAt: now },
+      { ...good, savedAt: 'yesterday' },
+      { ...good, from: { ...good.from, name: 'x'.repeat(5000) } },
+    ]
+    const mine = { id: 'mine', name: 'My location', type: 'PLACE', lat: 50.1, lon: 8.6, area: 'Here', mine: true }
+    const cleaned = cleanSavedState({
+      saved: [],
+      removed: [],
+      searches: [...broken, { ...good, key: 'made-up', extra: 'field' }, { ...route('c', 'd'), from: mine, savedAt: now }],
+      removedSearches: [{ key: 1 }],
+    })
+    expect(cleaned?.searches).toEqual([
+      good,
+      { key: 'mine>d', from: { ...mine, lat: 0, lon: 0, area: null }, to: stop('d'), via: [], savedAt: now },
+    ])
+    expect(cleaned?.removedSearches).toEqual([])
+    expect(cleanSavedState({ saved: [], removed: [], searches: 'all' })).toBeNull()
+  })
+
+  it('gives the same result whatever the order of merging', () => {
+    const phone: SavedState = {
+      ...EMPTY_SAVED,
+      searches: [saved(route('a', 'b'), now - 50), saved(route('c', 'd', [['v', 10]]), now - 40)],
+    }
+    const laptop: SavedState = {
+      ...EMPTY_SAVED,
+      searches: [saved(route('c', 'd', [['v', 30]]), now - 20), saved(route('e', 'f'), now - 40)],
+      removedSearches: [{ key: 'a>b', removedAt: now - 10, until: now + 9999 }],
+    }
+    const one = mergeSaved(phone, laptop, now)
+    expect(mergeSaved(laptop, phone, now)).toEqual(one)
+    expect(mergeSaved(one, phone, now)).toEqual(one)
+    expect(one.searches.map((s) => [s.key, s.via[0]?.stay])).toEqual([
+      ['e>f', undefined],
+      ['c>v>d', 30],
+    ])
+    expect(one.removedSearches.map((r) => r.key)).toEqual(['a>b'])
+  })
+
+  it('reads a state without searches, as the account stored it before', () => {
+    const ours = { saved: [], removed: [] } as unknown as SavedState
+    const merged = mergeSaved(ours, { ...EMPTY_SAVED, searches: [saved(route('a', 'b'), now)] }, now)
+    expect(merged.searches.map((s) => s.key)).toEqual(['a>b'])
+  })
+
+  it('keeps at most the searches saved last, and forgets old removals', () => {
+    const many = Array.from({ length: SAVED.maxSearches + 5 }, (_, i) => saved(route(`s${i}`, 'z'), now - 1000 + i))
+    const merged = mergeSaved(
+      { ...EMPTY_SAVED, searches: many, removedSearches: [{ key: 'old', removedAt: now - 99999, until: now - 1 }] },
+      EMPTY_SAVED,
+      now,
+    )
+    expect(merged.searches).toHaveLength(SAVED.maxSearches)
+    expect(merged.searches[0].savedAt).toBe(now - 1000 + 5)
+    expect(merged.removedSearches).toEqual([])
   })
 })

@@ -104,10 +104,11 @@ export function forgetSearch(s: RecentSearch) {
   saveJson(SEARCHES_KEY, recentSearches.value)
 }
 
-/** Fills in a recent search and runs it again (at the chosen time). */
+/** Fills in a recent or saved search and runs it again (at the chosen time). */
 export function repeatSearch(s: RecentSearch) {
-  fromPlace.value = s.from
-  toPlace.value = s.to
+  // a saved search may come from a device in another language
+  fromPlace.value = localized(s.from)
+  toPlace.value = localized(s.to)
   viaStops.value = (s.via ?? []).map((v) => ({ ...v }))
   void search()
 }
