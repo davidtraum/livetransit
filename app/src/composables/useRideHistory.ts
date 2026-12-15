@@ -47,7 +47,7 @@ export function useRideHistory() {
     [accountReady, signedIn],
     ([ready, inside]) => {
       if (!ready) return
-      if (!inside) void router.replace('/profil')
+      if (!inside) void router.replace('/profile')
       else if (!rides.value && !loading.value) void load()
     },
     { immediate: true },

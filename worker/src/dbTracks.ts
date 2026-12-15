@@ -153,10 +153,28 @@ function ttlFor(start: number, now: number): number {
 
 const toRow = (e: BoardEntry): Row => [e.numbers, e.scheduled, e.platform ?? '', e.platformSchedule ?? '', e.here ? 1 : 0]
 
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
 /** Failures worth a look (wrong credentials, API down); a used-up budget is expected now and then. */
 function warn(dhid: string, e: unknown) {
   if (e instanceof OpenBoardsError && e.status === 429) return
-  console.warn(`db open boards ${dhid}: ${e instanceof Error ? e.message : String(e)}`)
+  console.warn(`db open boards ${dhid}: ${message(e)}`)
+}
+
+/** What a lookup did. */
+export interface FillReport {
+  /** stops that lack a track and could be looked up */
+  requests: number
+  /** stop places asked for */
+  stations: number
+  /** trains on the boards that came back */
+  entries: number
+  /** stops whose train was on a board */
+  matched: number
+  /** stops that got a track */
+  filled: number
+  /** the first few failures */
+  errors: string[]
 }
 
 /** The entry of this train at the planned time (±1 min), at the stop place asked for first. */
@@ -179,22 +197,24 @@ export class DbTracks {
     return JSON.parse(body) as Row[]
   }
 
-  /** The entries of the boards these requests need; windows that fail are left out. */
-  private async rows(kind: BoardKind, dhid: string, requests: TrackRequest[], now: number): Promise<Row[]> {
+  /** The entries of the boards these requests need; windows that fail are left out (and noted in `errors`). */
+  private async rows(kind: BoardKind, dhid: string, requests: TrackRequest[], now: number, errors: string[]): Promise<Row[]> {
     const starts = [...new Set(requests.flatMap(windowsFor))]
     const results = await Promise.allSettled(starts.map((s) => this.window(kind, dhid, s, now)))
     return results.flatMap((res) => {
       if (res.status === 'fulfilled') return res.value
       warn(dhid, res.reason)
+      const m = message(res.reason)
+      if (errors.length < 3 && !errors.includes(m)) errors.push(m)
       return []
     })
   }
 
   /**
    * Fills in the tracks DB has for these stops. Asks for no more than
-   * `maxStations` stop places. Returns how many were filled in.
+   * `maxStations` stop places.
    */
-  async fill(requests: TrackRequest[], maxStations: number): Promise<number> {
+  async fill(requests: TrackRequest[], maxStations: number): Promise<FillReport> {
     const now = this.now()
     const groups = new Map<string, { kind: BoardKind; dhid: string; requests: TrackRequest[] }>()
     const stations = new Set<string>()
@@ -210,20 +230,23 @@ export class DbTracks {
       group.requests.push(r)
       groups.set(key, group)
     }
-    let filled = 0
+    const report: FillReport = { requests: requests.length, stations: stations.size, entries: 0, matched: 0, filled: 0, errors: [] }
     await Promise.all(
       [...groups.values()].map(async (g) => {
-        const rows = await this.rows(g.kind, g.dhid, g.requests, now)
+        const rows = await this.rows(g.kind, g.dhid, g.requests, now, report.errors)
+        report.entries += rows.length
         for (const r of g.requests) {
           const row = match(rows, r)
-          const track = row ? row[2] || row[3] : ''
-          if (!row || !track) continue
+          if (!row) continue
+          report.matched++
+          const track = row[2] || row[3]
+          if (!track) continue
           r.place.track = track
           if (row[3]) r.place.scheduledTrack = row[3]
-          filled++
+          report.filled++
         }
       }),
     )
-    return filled
+    return report
   }
 }

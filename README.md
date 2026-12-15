@@ -38,10 +38,12 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Zeit und Gleis. Ab 3 min vor der Abfahrt und während der Fahrt fragt es „Sitzt du schon in RB 44?“ mit „Einchecken“
   (Ausstieg der Fahrt markiert), eingecheckt heißt es „Du bist eingecheckt“. Darunter der Verlauf:
   Fahrten mit Gleisen und Live-Zeiten; Umstiege und Fußwege wie Fahrten mit einem Balken daneben (gepunktet, wenn man zu
-  Fuß geht, orange/rot bei knappem oder gefährdetem Anschluss), Umstiege mit Umsteigezeit, Fußweg und „Alternative finden“
+  Fuß geht, orange/rot bei knappem oder gefährdetem Anschluss), Umstiege mit Umsteigezeit und Fußweg. Fahrten und
+  Umstiege, die noch kommen, wählt ein Tipp aus (erneut: abwählen); sie werden umrandet und bekommen darunter ihre
+  Aktionen – eine Fahrt Check-in, Karte, „Alternative finden“ und eingecheckt Chat, ein Umstieg „Alternative finden“
   (plant den Rest ab dem Ausstieg vor diesem Umstieg neu); „Jetzt“ dort, wo man gerade ist (nächster
   Halt, Abfahrt in …), Erledigtes blass; ein Kartensymbol öffnet ein fahrendes Fahrzeug live auf der Karte.
-  **Fahrt auf der Karte:** „Karte“ oben neben dem Ziel zeigt die ganze Fahrt auf der Karte (`#/fahrt/karte`): jede
+  **Fahrt auf der Karte:** „Karte“ oben neben dem Ziel zeigt die ganze Fahrt auf der Karte (`#/journey/map`): jede
   Fahrt entlang der Gleise in der Farbe ihres Verkehrsmittels (Erledigtes grau), Halte unterwegs als kleine Punkte,
   Start und Ziel gefüllt, Umstiege als Ring mit „Umstieg · 12 min“, Fußwege zwischen zwei Bahnhöfen gepunktet. Die
   Karte zeigt dann nur die Fahrt: keine anderen Fahrzeuge und Bahnhöfe, keine Suchleiste, keine Status-Pillen und kein

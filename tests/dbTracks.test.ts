@@ -166,7 +166,7 @@ describe('DbTracks', () => {
   it('fills in the track of a regional train where it arrives', async () => {
     const { api, calls } = fakeApi({ [`arrivals|${KOELN_DHID}`]: board('arrivals', [RE5_ARRIVES]) })
     const plan = re5Plan()
-    expect(await tracks(api).fill(planRequests(plan), 10)).toBe(1)
+    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ requests: 2, stations: 2, entries: 1, matched: 1, filled: 1, errors: [] })
     expect(arrivalOf(plan)).toMatchObject({ name: 'Köln Hbf', track: '1 A-C', trackChanged: false })
     // planned 11:28 is near the end of the window 11:00–11:30, so 11:30–12:00 is asked too (and has the late train)
     expect(calls.filter((c) => c.kind === 'arrivals').map((c) => c.start)).toEqual(['2026-12-15T10:00:00.000Z', '2026-12-15T10:30:00.000Z'])
@@ -195,7 +195,7 @@ describe('DbTracks', () => {
     const otherTime = place(KOELN, { scheduledArrival: '2026-12-15T10:20:00Z' })
     const ride = (to: UpPlace, over: Partial<UpPlanLeg> = {}) => ({ startTime: '', endTime: '', transfers: 0, legs: [leg({ from: place(ANDERNACH), to, ...over })] })
     const plan: UpPlan = { itineraries: [ride(known), ride(otherTrain, { tripShortName: '028516', displayName: 'RE5 (28516)' }), ride(otherTime)] }
-    expect(await tracks(api).fill(planRequests(plan), 10)).toBe(0)
+    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ requests: 2, entries: 1, matched: 0, filled: 0 })
     expect(known.track).toBe('4 A-C')
     expect(otherTrain.track).toBeUndefined()
     expect(otherTime.track).toBeUndefined()
@@ -240,7 +240,7 @@ describe('DbTracks', () => {
       ],
     }
     expect(boardRequests(res, 'departures').map((r) => r.number)).toEqual([1234, 1235])
-    expect(await tracks(api).fill(boardRequests(res, 'departures'), 4)).toBe(0)
+    expect((await tracks(api).fill(boardRequests(res, 'departures'), 4)).filled).toBe(0)
     expect(calls).toEqual([])
   })
 
@@ -251,7 +251,8 @@ describe('DbTracks', () => {
       },
     }
     const plan = re5Plan()
-    expect(await tracks(api).fill(planRequests(plan), 10)).toBe(0)
+    const report = await tracks(api).fill(planRequests(plan), 10)
+    expect(report).toMatchObject({ filled: 0, errors: ['down'] })
     expect(arrivalOf(plan)?.track).toBeNull()
   })
 })

@@ -35,6 +35,7 @@ defineProps<{
     | 'alert'
     | 'list'
     | 'speed'
+    | 'navigate'
 }>()
 </script>
 
@@ -171,6 +172,9 @@ defineProps<{
       <circle cx="4.8" cy="6.5" r="0.9" fill="currentColor" />
       <circle cx="4.8" cy="12" r="0.9" fill="currentColor" />
       <circle cx="4.8" cy="17.5" r="0.9" fill="currentColor" />
+    </template>
+    <template v-else-if="name === 'navigate'">
+      <path d="M20.5 3.5 3.5 10.6l7.1 2.8 2.8 7.1 7.1-17Z" />
     </template>
   </svg>
 </template>

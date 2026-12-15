@@ -13,9 +13,9 @@ export type Tab = (typeof TABS)[number]
 /** The page a tab leads to. */
 export const TAB_PATH: Record<Tab, string> = {
   map: '/',
-  planner: '/verbindungen',
-  journey: '/fahrt',
-  profile: '/profil',
+  planner: '/connections',
+  journey: '/journey',
+  profile: '/profile',
 }
 
 const KEY = 'livetransit.tab'

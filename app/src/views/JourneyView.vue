@@ -31,6 +31,7 @@ import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
 import { alternativesAfter, changeTimes, findStop, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
+import { mapsNavLink } from '@/lib/navigation'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
@@ -182,6 +183,13 @@ const guide = computed(() => {
 const inTime = (seconds: number) => formatDuration(Math.max(60, seconds))
 const rideAt = (i: number) => j.value?.legs[i] as JourneyTransitLeg
 
+/** The way there in Google Maps: to the spot of the stop from the vehicle's live data if loaded, else by its name. */
+function navLink(leg: JourneyTransitLeg): string {
+  const trip = journeyTrips.value[leg.tripId]
+  const stop = trip ? trip.stops[findStop(trip.stops, leg.from, 'dep')] : undefined
+  return mapsNavLink({ name: leg.from.name, lat: stop?.lat, lon: stop?.lon })
+}
+
 /** Title, one sentence, the vehicle that matters next and whether to offer the check-in (and to ask about it). */
 const guideView = computed(() => {
   const g = guide.value
@@ -275,21 +283,26 @@ function walkFor(seconds: number, distance: number | null): string {
   return distance ? t('journey.walkDistance', { duration, distance: formatDistance(distance) }) : t('journey.walk', { duration })
 }
 
-/* ---- a ride picked in the course: its actions, like the ride you are on ---- */
+/* ---- a ride or change picked in the course: its actions, like the ride you are on ---- */
 
-/** index and vehicle: a journey that changes (another connection taken) drops the selection */
-const selectedRide = ref<string | null>(null)
-const rideKeyOf = (r: { index: number; leg: JourneyTransitLeg }) => `${r.index}:${r.leg.tripId}`
-/** only rides still ahead: not the one you are on, nor those already behind you */
-const selectable = (r: Extract<Row, { kind: 'ride' }>) => !r.current && !r.past
-const isSelected = (r: Extract<Row, { kind: 'ride' }>) => selectable(r) && selectedRide.value === rideKeyOf(r)
+type PickRow = Extract<Row, { kind: 'ride' | 'change' }>
 
-/** A tap anywhere on a ride selects it (again: unselects), except on its own buttons. */
-function onRideClick(r: Extract<Row, { kind: 'ride' }>, e: MouseEvent) {
+/**
+ * One pick at a time, by kind, index and the vehicle of the ride (for a change: the ride it leads to):
+ * a journey that changes (another connection taken) drops the selection.
+ */
+const selected = ref<string | null>(null)
+const pickKey = (r: PickRow) => `${r.kind}:${r.index}:${rideAt(r.index).tripId}`
+/** only what is still ahead; not the ride you are on either (its actions show anyway) */
+const selectable = (r: PickRow) => !r.past && !(r.kind === 'ride' && r.current)
+const isSelected = (r: PickRow) => selectable(r) && selected.value === pickKey(r)
+
+/** A tap anywhere on a ride or change selects it (again: unselects), except on its own buttons. */
+function onPick(r: PickRow, e: MouseEvent) {
   if (!selectable(r)) return
   const button = (e.target as Element).closest('button')
-  if (button && !button.classList.contains('ride-head')) return
-  selectedRide.value = isSelected(r) ? null : rideKeyOf(r)
+  if (button && !button.classList.contains('pick-head')) return
+  selected.value = isSelected(r) ? null : pickKey(r)
 }
 
 const openStops = reactive(new Set<number>())
@@ -309,7 +322,7 @@ const altAfter = computed(() => {
 
 /**
  * The status line with the way to the alternatives (on top, under the guide) shows for that ride, unless a change
- * follows that has its own button. Kept when the ride itself fails (falls out, does not stop): then only planning from where you are helps.
+ * follows that offers its own (once picked). Kept when the ride itself fails (falls out, does not stop): then only planning from where you are helps.
  */
 const statusAfter = computed(() => {
   const at = altAfter.value
@@ -513,14 +526,36 @@ async function startCheckin() {
               </template>
               <b class="guide-time" :class="{ late: guideView.change.issue }">{{ guideView.change.time }}</b>
             </p>
-            <p v-if="guideView.ride" class="guide-ride">
-              <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
-              <span class="guide-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
-              <b class="guide-time" :class="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled)">{{ formatTime(guideView.ride.from.time ?? guideView.ride.from.scheduled) }}</b>
-              <span v-if="guideView.ride.from.track" class="track" :class="{ changed: guideView.ride.from.trackChanged }">
-                {{ t('common.track', { track: guideView.ride.from.track }) }}
-              </span>
-            </p>
+            <!-- the next departure: where to (track), when, and the way there -->
+            <div v-if="guideView.ride" class="dep">
+              <div v-if="guideView.ride.from.track" class="dep-track" :class="{ changed: guideView.ride.from.trackChanged }">
+                <span class="dep-track-label">{{ t(RAIL_MODE_GROUPS.has(guideView.ride.mode) ? 'current.guide.trackLabel' : 'current.guide.bayLabel') }}</span>
+                <span class="dep-track-no">{{ guideView.ride.from.track }}</span>
+              </div>
+              <div class="dep-info">
+                <p class="dep-time-row">
+                  <b class="dep-time" :class="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled)">{{ formatTime(guideView.ride.from.time ?? guideView.ride.from.scheduled) }}</b>
+                  <s v-if="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled) === 'late'" class="was">{{ formatTime(guideView.ride.from.scheduled) }}</s>
+                  <span v-if="guideView.ride.from.trackChanged" class="dep-changed">{{ t('current.guide.trackChanged') }}</span>
+                </p>
+                <p class="dep-line">
+                  <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
+                  <span class="guide-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
+                </p>
+                <p class="dep-stop">{{ guideView.ride.from.name }}</p>
+              </div>
+              <a
+                class="dep-nav"
+                :href="navLink(guideView.ride)"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
+                :aria-label="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
+              >
+                <Icon name="navigate" />
+                <span>{{ t('current.guide.navigate') }}</span>
+              </a>
+            </div>
             <div v-if="guideView.checkin" class="guide-action">
               <span v-if="guideView.ask" class="guide-ask">{{ t('current.guide.sitIn', { line: guideView.line }) }}</span>
               <button
@@ -565,23 +600,33 @@ async function startCheckin() {
 
             <li
               v-else-if="r.kind === 'change'"
-              class="bar-row"
-              :class="[{ past: r.past, current: r.current, dotted: r.walk > 0, open: openEnd(ri) }, r.issue?.severity]"
+              class="bar-row change"
+              :class="[{ past: r.past, current: r.current, selected: isSelected(r), dotted: r.walk > 0, open: openEnd(ri) }, r.issue?.severity]"
+              @click="onPick(r, $event)"
             >
-              <p class="bar-title">
+              <component
+                :is="selectable(r) ? 'button' : 'p'"
+                class="bar-title pick-head"
+                v-bind="selectable(r) ? { type: 'button', 'aria-expanded': isSelected(r) } : {}"
+              >
                 <Icon v-if="r.issue" name="alert" />
                 <span>
                   <b>{{ r.issue ? issueText(r.issue) : viaNames.has(normalize(r.at)) ? t('journey.stayAt', { place: r.at }) : t('journey.transfer') }}</b>
                   <template v-if="r.seconds > 0"> · {{ formatDuration(r.seconds) }}</template>
                 </span>
-              </p>
+              </component>
               <p v-if="r.walk" class="bar-walk">
                 <Icon name="walk" />
                 {{ walkFor(r.walk, r.distance) }}
               </p>
-              <button v-if="!r.past" class="find-alt" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
-                {{ t('current.findAlternative') }}
-              </button>
+
+              <!-- picked: plan the rest anew from this change on, like from a picked ride -->
+              <div v-if="isSelected(r)" class="ride-actions picked">
+                <button class="act alt-act" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
+                  <Icon name="search" />
+                  {{ t('current.findAlternative') }}
+                </button>
+              </div>
             </li>
 
             <li
@@ -589,7 +634,7 @@ async function startCheckin() {
               class="ride"
               :class="{ past: r.past, current: r.current, selected: isSelected(r), cancelled: r.leg.cancelled }"
               :style="{ '--accent': MODE_STYLE[r.leg.mode].color }"
-              @click="onRideClick(r, $event)"
+              @click="onPick(r, $event)"
             >
               <div class="stop-row">
                 <span v-for="tm in [times(r.leg.from)]" :key="0" class="t">
@@ -606,7 +651,7 @@ async function startCheckin() {
               <div class="ride-body">
                 <component
                   :is="selectable(r) ? 'button' : 'div'"
-                  class="ride-head"
+                  class="ride-head pick-head"
                   v-bind="selectable(r) ? { type: 'button', 'aria-expanded': isSelected(r) } : {}"
                 >
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
@@ -1297,6 +1342,124 @@ button.ride-head:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.dep {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin: 4px 0 0 20px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.dep p {
+  margin: 0;
+}
+
+/* the track like the sign on the platform */
+.dep-track {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--blue-dark);
+  color: #fff;
+  line-height: 1;
+}
+
+.dep-track.changed {
+  background: var(--red-dark);
+}
+
+.dep-track-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.dep-track-no {
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.dep-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dep-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.dep-time {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dep-changed {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--red-dark);
+}
+
+.dep-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dep-stop {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-mute);
+}
+
+.dep-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dep-nav svg {
+  width: 22px;
+  height: 22px;
+}
+
 .guide-action {
   display: flex;
   flex-wrap: wrap;
@@ -1523,6 +1686,8 @@ button.ride-head:focus-visible {
 /* changes and walks: like a ride, with a bar beside it */
 .bar-row {
   --bar: var(--line-dark);
+  /* outline and buttons of a picked change: grey, else orange/red like its bar */
+  --accent: var(--ink-mute);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1542,8 +1707,8 @@ button.ride-head:focus-visible {
   background: var(--bar);
 }
 
-/* up close to the stop of the ride above (not into the box of the ride you are on, nor the status line) */
-.ride:not(.current) + .bar-row:not(.current)::before {
+/* up close to the stop of the ride above (not into the box of the ride you are on or picked, nor the status line) */
+.ride:not(.current, .selected) + .bar-row:not(.current, .selected)::before {
   top: -10px;
 }
 
@@ -1568,10 +1733,12 @@ button.ride-head:focus-visible {
 
 .bar-row.warning {
   --bar: var(--orange);
+  --accent: var(--orange);
 }
 
 .bar-row.problem {
   --bar: var(--red);
+  --accent: var(--red);
 }
 
 .bar-row p {
@@ -1623,24 +1790,23 @@ button.ride-head:focus-visible {
   color: var(--ink);
 }
 
-/* plain: the rest of the journey from this change on */
-.find-alt {
-  margin-top: 2px;
-  padding: 6px 12px;
-  border: 1px solid var(--line-dark);
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
+/* a change still ahead can be picked, like a ride */
+.bar-row.change:not(.past) {
+  cursor: pointer;
 }
 
-.find-alt:hover {
-  background: var(--surface-soft);
+button.bar-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
 }
 
-.find-alt:active {
-  transform: translateY(1px);
+button.bar-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 /* changing right now: tinted like the ride you are on */
@@ -1656,6 +1822,27 @@ button.ride-head:focus-visible {
   left: calc(var(--rail-x) + 15px);
   top: 8px;
   bottom: 8px;
+}
+
+/* a picked change: boxed and outlined like a picked ride, with "Alternative finden" below */
+.bar-row.selected {
+  margin: 4px -10px;
+  padding: 12px 10px 10px calc(var(--rail-x) + 38px);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* the bar ends with the text, above the button */
+.bar-row.selected::before {
+  left: calc(var(--rail-x) + 15px);
+  top: 8px;
+  bottom: calc(10px + 44px + 10px);
+}
+
+/* the button spans the box, like under a ride */
+.bar-row .ride-actions {
+  align-self: stretch;
+  margin-left: calc(-1 * (var(--rail-x) + 28px));
 }
 
 /* the missing way on */
