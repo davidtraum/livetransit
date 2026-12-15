@@ -93,10 +93,12 @@ const status = computed(() => {
   return { cls: 'ok', icon: 'check' as const, text: t('current.ok'), more: 0 }
 })
 
-/* ---- the course of the journey ---- */
+/* ---- the course of the journey: a card per ride, what lies between as a line ---- */
 
 type Row =
   | { kind: 'walk'; key: string; leg: JourneyWalkLeg; place: string | null; to: boolean; past: boolean }
+  /** before the first ride: waiting where it leaves */
+  | { kind: 'wait'; key: string; leg: JourneyTransitLeg; past: false }
   | { kind: 'ride'; key: string; index: number; leg: JourneyTransitLeg; past: boolean; current: boolean; issue: JourneyIssue | null }
   | {
       kind: 'change'
@@ -107,16 +109,21 @@ type Row =
       walk: number
       distance: number | null
       at: string
+      /** "Gl. 10" → "Gl. 3", if known */
+      from: string | null
+      fromChanged: boolean
+      to: string | null
+      toChanged: boolean
       past: boolean
-      current: boolean
       issue: JourneyIssue | null
     }
 
 const departed = (s: JourneyStop) => (s.time ?? s.scheduled ?? 0) <= now.value
 const issueAt = (leg: number, kinds: JourneyIssue['kind'][]) => journeyProblems.value.find((i) => i.leg === leg && kinds.includes(i.kind)) ?? null
 
-// the goal gets its own row only when it is not already the last ride's stop
-const showGoal = computed(() => !!gap.value || rows.value[rows.value.length - 1]?.kind !== 'ride')
+/** "Gl. 5" for trains, "Steig A" for buses and the like; null without a track */
+const trackOf = (leg: JourneyTransitLeg, s: JourneyStop) =>
+  s.track ? t(RAIL_MODE_GROUPS.has(leg.mode) ? 'common.track' : 'common.bay', { track: s.track }) : null
 
 const rows = computed<Row[]>(() => {
   const jj = j.value
@@ -133,11 +140,16 @@ const rows = computed<Row[]>(() => {
       return
     }
     if (prev === null) {
-      // to the first stop: from the address searched from
-      for (const w of walks) out.push({ kind: 'walk', key: `w${w.i}`, leg: w.leg, place: w.leg.from ?? a.value?.fromLabel ?? null, to: false, past: departed(leg.from) })
+      // to the first stop: from the address searched from; done once the clock says so
+      for (const w of walks) {
+        const past = pos.kind !== 'before' || w.leg.arr <= now.value
+        out.push({ kind: 'walk', key: `w${w.i}`, leg: w.leg, place: w.leg.from ?? a.value?.fromLabel ?? null, to: false, past })
+      }
+      // then waiting there, until it leaves
+      if (pos.kind === 'before' && !leg.cancelled) out.push({ kind: 'wait', key: `s${i}`, leg, past: false })
     } else {
       const c = changeTimes(jj, prev, i)
-      const at = (jj.legs[prev] as JourneyTransitLeg).to.name
+      const before = jj.legs[prev] as JourneyTransitLeg
       const distance = walks.length && walks.every((w) => w.leg.distance != null) ? walks.reduce((m, w) => m + w.leg.distance!, 0) : null
       out.push({
         kind: 'change',
@@ -146,9 +158,12 @@ const rows = computed<Row[]>(() => {
         seconds: c.available,
         walk: c.needed,
         distance,
-        at,
+        at: before.to.name,
+        from: trackOf(before, before.to),
+        fromChanged: before.to.trackChanged,
+        to: trackOf(leg, leg.from),
+        toChanged: leg.from.trackChanged,
         past: behind(i) || departed(leg.from),
-        current: pos.kind === 'change' && pos.leg === i,
         issue: issueAt(i, ['missed', 'tight']),
       })
     }
@@ -172,6 +187,27 @@ const rows = computed<Row[]>(() => {
   return out
 })
 
+// the goal gets its own row when it is not already the last ride's stop, and once you are there
+const showGoal = computed(() => !!gap.value || ended.value || rows.value[rows.value.length - 1]?.kind !== 'ride')
+
+/**
+ * The row with the circle beside it: where you are. On a ride its card, changing the change; before the start on
+ * the way to the first stop, then waiting there; after the last ride on the way to the goal, then at the goal.
+ */
+const here = computed<string | null>(() => {
+  const pos = journeyPos.value
+  if (!pos) return null
+  if (pos.kind === 'ride') return `r${pos.leg}`
+  if (pos.kind === 'change') return `c${pos.leg}`
+  const list = rows.value
+  if (pos.kind === 'before') {
+    const walk = list.find((r) => r.kind === 'walk' && !r.to && !r.past)
+    return walk?.key ?? list.find((r) => r.kind === 'wait')?.key ?? `r${pos.leg}`
+  }
+  const walk = list.find((r) => r.kind === 'walk' && r.to && !r.past)
+  return walk?.key ?? (gap.value ? 'gap' : 'goal')
+})
+
 /* ---- on top of the course: what to do now ---- */
 
 const guide = computed(() => {
@@ -191,9 +227,6 @@ function navLink(leg: JourneyTransitLeg): string {
   const stop = trip ? trip.stops[findStop(trip.stops, leg.from, 'dep')] : undefined
   return mapsNavLink({ name: leg.from.name, lat: stop?.lat, lon: stop?.lon })
 }
-
-/** "Gl. 5" for trains, "Steig A" for buses and the like */
-const trackChip = (leg: JourneyTransitLeg, s: JourneyStop) => t(RAIL_MODE_GROUPS.has(leg.mode) ? 'common.track' : 'common.bay', { track: s.track ?? '' })
 
 /** "Gleis" or "Steig", and whether it is another one than planned */
 function trackLabel(leg: JourneyTransitLeg): string {
@@ -251,13 +284,11 @@ const guideView = computed(() => {
 function changeView(prev: number, next: number) {
   const a = rideAt(prev)
   const b = rideAt(next)
-  const track = (leg: JourneyTransitLeg, s: JourneyStop) =>
-    s.track ? t(RAIL_MODE_GROUPS.has(leg.mode) ? 'common.track' : 'common.bay', { track: s.track }) : null
   const issue = issueAt(next, ['missed', 'tight'])
   return {
-    from: track(a, a.to),
+    from: trackOf(a, a.to),
     fromChanged: a.to.trackChanged,
-    to: track(b, b.from),
+    to: trackOf(b, b.from),
     toChanged: b.from.trackChanged,
     time:
       issue?.kind === 'missed'
@@ -295,22 +326,26 @@ function walkFor(seconds: number, distance: number | null): string {
   return distance ? t('journey.walkDistance', { duration, distance: formatDistance(distance) }) : t('journey.walk', { duration })
 }
 
-/* ---- a ride or change picked in the course: its actions, like the ride you are on ---- */
+/** Before the first ride: "Warten an Gleis 1", or at the stop when its track is not known. */
+function waitText(leg: JourneyTransitLeg): string {
+  const track = leg.from.track
+  if (!track) return t('current.wait.stop', { stop: leg.from.name })
+  return t(RAIL_MODE_GROUPS.has(leg.mode) ? 'current.wait.track' : 'current.wait.bay', { track })
+}
 
-type PickRow = Extract<Row, { kind: 'ride' | 'change' }>
+/* ---- a ride picked in the course: its actions, like the ride you are on ---- */
 
-/**
- * One pick at a time, by kind, index and the vehicle of the ride (for a change: the ride it leads to):
- * a journey that changes (another connection taken) drops the selection.
- */
+type RideRow = Extract<Row, { kind: 'ride' }>
+
+/** One pick at a time, by index and vehicle: a journey that changes (another connection taken) drops the selection. */
 const selected = ref<string | null>(null)
-const pickKey = (r: PickRow) => `${r.kind}:${r.index}:${rideAt(r.index).tripId}`
+const pickKey = (r: RideRow) => `${r.index}:${r.leg.tripId}`
 /** only what is still ahead; not the ride you are on either (its actions show anyway) */
-const selectable = (r: PickRow) => !r.past && !(r.kind === 'ride' && r.current)
-const isSelected = (r: PickRow) => selectable(r) && selected.value === pickKey(r)
+const selectable = (r: RideRow) => !r.past && !r.current
+const isSelected = (r: RideRow) => selectable(r) && selected.value === pickKey(r)
 
-/** A tap anywhere on a ride or change selects it (again: unselects), except on its own buttons. */
-function onPick(r: PickRow, e: MouseEvent) {
+/** A tap anywhere on a ride's card selects it (again: unselects), except on its own buttons. */
+function onPick(r: RideRow, e: MouseEvent) {
   if (!selectable(r)) return
   const button = (e.target as Element).closest('button')
   if (button && !button.classList.contains('pick-head')) return
@@ -334,7 +369,8 @@ const altAfter = computed(() => {
 
 /**
  * The status line with the way to the alternatives (on top, under the guide) shows for that ride, unless a change
- * follows that offers its own (once picked). Kept when the ride itself fails (falls out, does not stop): then only planning from where you are helps.
+ * follows: then the next ride's edit button offers them. Kept when the ride itself fails (falls out, does not stop):
+ * then only planning from where you are helps.
  */
 const statusAfter = computed(() => {
   const at = altAfter.value
@@ -344,14 +380,11 @@ const statusAfter = computed(() => {
   return journeyProblems.value.some((i) => i.leg === at && (i.kind === 'cancelled' || i.kind === 'skipped')) ? at : null
 })
 
-/** a bar beside a change or walk runs on to the stop below, unless another bar or the missing way on comes next */
-function openEnd(ri: number): boolean {
-  const next = rows.value[ri + 1]
-  return next ? next.kind !== 'ride' : !!gap.value
-}
+/** the status line, when it shows */
+const statusLine = computed(() => (statusAfter.value != null ? status.value : null))
 
 const altOpen = ref(false)
-/** the ride a change leads to, when the alternatives are asked for at that change; null = from where you are */
+/** the ride whose edit button asked for the alternatives: from where it is boarded; null = from where you are */
 const altAt = ref<number | null>(null)
 let altOpener: HTMLElement | null = null
 
@@ -360,6 +393,13 @@ function openAlternatives(e: MouseEvent, at: number | null = null) {
   altAt.value = at
   altOpen.value = true
 }
+
+/**
+ * The edit button of a ride: other ways instead of it and what follows. On the ride you are on from its next stop
+ * (none checked in to the last one), else from where it is boarded (after a change: where the ride before ends).
+ */
+const canEdit = (r: RideRow) => !r.past && (!r.current || altAfter.value != null)
+const editRide = (r: RideRow, e: MouseEvent) => openAlternatives(e, r.current ? null : r.index)
 
 function closeAlternatives() {
   altOpen.value = false
@@ -517,8 +557,9 @@ function searchConnection() {
           <Icon name="chevron" class="chev" />
         </button>
 
-        <ol class="course">
-          <li v-if="guideView" class="guide">
+        <!-- what is going on now: what to do, how the rest is going and the way to other connections -->
+        <div v-if="guideView || ended || statusLine" class="info">
+          <div v-if="guideView" class="guide">
             <p class="guide-title"><span class="pulse" />{{ guideView.title }}</p>
             <p class="guide-text">{{ guideView.text }}</p>
             <p v-if="guideView.change" class="guide-ride guide-change">
@@ -573,87 +614,76 @@ function searchConnection() {
                 {{ t('trip.checkIn') }}
               </button>
             </div>
-          </li>
-          <li v-else-if="ended" class="guide">
+          </div>
+          <div v-else-if="ended" class="guide">
             <p class="guide-title arrived"><Icon name="check" />{{ t('current.arrived') }}</p>
-          </li>
+          </div>
 
-          <!-- how the rest is going, and the way to other connections for it: on top, under what to do now -->
-          <li v-if="statusAfter != null && status" class="alt">
-            <button class="status" :class="status.cls" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">
-              <Icon :name="status.icon" class="status-icon" />
-              <span class="status-text">{{ status.text }}</span>
-              <span v-if="status.more" class="more">{{ t('current.more', { n: status.more }) }}</span>
-              <span class="status-action">
-                {{ t('current.alternatives') }}
-                <Icon name="chevron" />
+          <button v-if="statusLine" class="status" :class="statusLine.cls" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">
+            <Icon :name="statusLine.icon" class="status-icon" />
+            <span class="status-text">{{ statusLine.text }}</span>
+            <span v-if="statusLine.more" class="more">{{ t('current.more', { n: statusLine.more }) }}</span>
+            <span class="status-action">
+              {{ t('current.alternatives') }}
+              <Icon name="chevron" />
+            </span>
+          </button>
+        </div>
+
+        <!-- the course: a card per ride, what lies between as a line, and on the left a circle where you are -->
+        <ol class="course">
+          <li
+            v-for="r in rows"
+            :key="r.key"
+            class="step"
+            :class="[r.kind, r.kind === 'change' ? r.issue?.severity : null, { past: r.past, here: here === r.key }]"
+          >
+            <span class="mark" aria-hidden="true" />
+            <span v-if="here === r.key" class="sr-only">{{ t('current.here') }}</span>
+
+            <p v-if="r.kind === 'walk'" class="line">
+              <Icon name="walk" />
+              <span class="line-text">
+                <b>{{ walkText(r.leg) }}</b>
+                <template v-if="r.place"> · {{ r.to ? t('journey.walkTo', { place: r.place }) : t('journey.walkFrom', { place: r.place }) }}</template>
               </span>
-            </button>
-          </li>
+            </p>
 
-          <template v-for="(r, ri) in rows" :key="r.key">
-            <!-- walks and changes look like rides: a bar beside them, dotted while on foot -->
-            <li v-if="r.kind === 'walk'" class="bar-row dotted" :class="{ past: r.past, open: openEnd(ri) }">
-              <p class="bar-walk">
-                <Icon name="walk" />
-                <span>
-                  <b>{{ walkText(r.leg) }}</b>
-                  <template v-if="r.place"> · {{ r.to ? t('journey.walkTo', { place: r.place }) : t('journey.walkFrom', { place: r.place }) }}</template>
-                </span>
-              </p>
-            </li>
+            <p v-else-if="r.kind === 'wait'" class="line">
+              <span class="line-text">
+                <b :class="{ changed: r.leg.from.trackChanged }">{{ waitText(r.leg) }}</b>
+              </span>
+              <!-- how long still, once you are there (on the way there, the guide on top tells when to set off) -->
+              <b v-if="here === r.key" class="line-end">{{ inTime((r.leg.from.time ?? r.leg.from.scheduled ?? now) - now) }}</b>
+            </p>
 
-            <li
-              v-else-if="r.kind === 'change'"
-              class="bar-row change"
-              :class="[{ past: r.past, current: r.current, selected: isSelected(r), dotted: r.walk > 0, open: openEnd(ri) }, r.issue?.severity]"
-              @click="onPick(r, $event)"
-            >
-              <component
-                :is="selectable(r) ? 'button' : 'p'"
-                class="bar-title pick-head"
-                v-bind="selectable(r) ? { type: 'button', 'aria-expanded': isSelected(r) } : {}"
-              >
-                <Icon v-if="r.issue" name="alert" />
-                <span>
+            <div v-else-if="r.kind === 'change'" class="lines">
+              <p class="line wrap">
+                <span class="line-text">
+                  <Icon v-if="r.issue" name="alert" />
                   <b>{{ r.issue ? issueText(r.issue) : viaNames.has(normalize(r.at)) ? t('journey.stayAt', { place: r.at }) : t('journey.transfer') }}</b>
                   <template v-if="r.seconds > 0"> · {{ formatDuration(r.seconds) }}</template>
                 </span>
-              </component>
-              <p v-if="r.walk" class="bar-walk">
-                <Icon name="walk" />
-                {{ walkFor(r.walk, r.distance) }}
+                <span v-if="r.from || r.to" class="line-end tracks">
+                  <span class="track" :class="{ changed: r.fromChanged }">{{ r.from ?? '?' }}</span>
+                  <span aria-hidden="true">→</span>
+                  <span class="track" :class="{ changed: r.toChanged }">{{ r.to ?? '?' }}</span>
+                </span>
               </p>
+              <p v-if="r.walk" class="line">
+                <Icon name="walk" />
+                <span class="line-text">{{ walkFor(r.walk, r.distance) }}</span>
+              </p>
+            </div>
 
-              <!-- picked: plan the rest anew from this change on, like from a picked ride -->
-              <div v-if="isSelected(r)" class="ride-actions picked">
-                <button class="act alt-act" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
-                  <Icon name="search" />
-                  {{ t('current.findAlternative') }}
-                </button>
-              </div>
-            </li>
-
-            <li
+            <article
               v-else
-              class="ride"
-              :class="{ past: r.past, current: r.current, selected: isSelected(r), cancelled: r.leg.cancelled }"
+              class="card"
+              :class="{ current: r.current, selected: isSelected(r), pickable: selectable(r), cancelled: r.leg.cancelled }"
               :style="{ '--accent': MODE_STYLE[r.leg.mode].color }"
               @click="onPick(r, $event)"
             >
-              <div class="stop-row">
-                <span v-for="tm in [times(r.leg.from)]" :key="0" class="t">
-                  <span :class="{ strike: r.leg.from.cancelled }">{{ tm.scheduled }}</span>
-                  <span v-if="tm.actual" class="rt" :class="tm.cls">{{ tm.actual }}</span>
-                </span>
-                <span class="node" />
-                <span class="stop-name">{{ r.leg.from.name }}</span>
-                <span v-if="r.leg.from.track" class="track" :class="{ changed: r.leg.from.trackChanged }">
-                  {{ trackChip(r.leg, r.leg.from) }}
-                </span>
-              </div>
-
-              <div class="ride-body">
+              <div class="card-head">
                 <component
                   :is="selectable(r) ? 'button' : 'div'"
                   class="ride-head pick-head"
@@ -662,54 +692,83 @@ function searchConnection() {
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
                   <span class="headsign">{{ r.leg.headsign ? `→ ${r.leg.headsign}` : modeLabel(r.leg.mode) }}</span>
                 </component>
-                <p v-if="checkin && checkedIn(r.leg)" class="checked-in">
-                  <Icon name="checkin" />
-                  {{ t('current.checkedInLeg') }}
-                </p>
-                <p v-if="r.issue && r.issue.kind !== 'track'" class="warn-line">
-                  <Icon name="alert" />
-                  {{ issueText(r.issue) }}
-                </p>
-                <p v-if="r.current" class="now-line">
-                  <span class="pulse" />
-                  <span>
-                    {{ nextStop(r.leg).text }}
-                    <template v-if="nextStop(r.leg).time"> · {{ formatTime(nextStop(r.leg).time) }}</template>
-                  </span>
-                </p>
+                <!-- other ways instead of this ride: the alternatives -->
                 <button
-                  v-if="r.leg.intermediate.length"
-                  class="stops-toggle"
+                  v-if="canEdit(r)"
+                  class="edit"
                   type="button"
-                  :aria-expanded="openStops.has(r.index)"
-                  @click="toggleStops(r.index)"
+                  aria-haspopup="dialog"
+                  :title="t('current.editRide', { line: lineName(r.leg.line) || modeLabel(r.leg.mode) })"
+                  :aria-label="t('current.editRide', { line: lineName(r.leg.line) || modeLabel(r.leg.mode) })"
+                  @click="editRide(r, $event)"
                 >
-                  <Icon name="chevron" :class="{ open: openStops.has(r.index) }" />
-                  {{ t('journey.stops', r.leg.intermediate.length) }}
+                  <Icon name="edit" />
                 </button>
-                <ul v-if="openStops.has(r.index)" class="intermediate">
-                  <li v-for="(m, mi) in r.leg.intermediate" :key="mi" :class="{ past: departed(m), cancelled: m.cancelled }">
-                    <span class="t small">{{ formatTime(m.time ?? m.scheduled) }}</span>
-                    <span class="mini-node" />
-                    <span class="mid-name">{{ m.name }}</span>
-                  </li>
-                </ul>
               </div>
 
-              <div class="stop-row">
-                <span v-for="tm in [times(r.leg.to)]" :key="0" class="t">
-                  <span :class="{ strike: r.leg.to.cancelled }">{{ tm.scheduled }}</span>
-                  <span v-if="tm.actual" class="rt" :class="tm.cls">{{ tm.actual }}</span>
-                </span>
-                <span class="node" />
-                <span class="stop-name">{{ r.leg.to.name }}</span>
-                <span v-if="r.leg.to.track" class="track" :class="{ changed: r.leg.to.trackChanged }">
-                  {{ trackChip(r.leg, r.leg.to) }}
-                </span>
+              <div class="route">
+                <div class="stop-row">
+                  <span v-for="tm in [times(r.leg.from)]" :key="0" class="t">
+                    <span :class="{ strike: r.leg.from.cancelled }">{{ tm.scheduled }}</span>
+                    <span v-if="tm.actual" class="rt" :class="tm.cls">{{ tm.actual }}</span>
+                  </span>
+                  <span class="node" />
+                  <span class="stop-name">{{ r.leg.from.name }}</span>
+                  <span v-if="r.leg.from.track" class="track" :class="{ changed: r.leg.from.trackChanged }">
+                    {{ trackOf(r.leg, r.leg.from) }}
+                  </span>
+                </div>
+
+                <div class="ride-body">
+                  <p v-if="checkin && checkedIn(r.leg)" class="checked-in">
+                    <Icon name="checkin" />
+                    {{ t('current.checkedInLeg') }}
+                  </p>
+                  <p v-if="r.issue && r.issue.kind !== 'track'" class="warn-line">
+                    <Icon name="alert" />
+                    {{ issueText(r.issue) }}
+                  </p>
+                  <p v-if="r.current" class="now-line">
+                    <span class="pulse" />
+                    <span>
+                      {{ nextStop(r.leg).text }}
+                      <template v-if="nextStop(r.leg).time"> · {{ formatTime(nextStop(r.leg).time) }}</template>
+                    </span>
+                  </p>
+                  <button
+                    v-if="r.leg.intermediate.length"
+                    class="stops-toggle"
+                    type="button"
+                    :aria-expanded="openStops.has(r.index)"
+                    @click="toggleStops(r.index)"
+                  >
+                    <Icon name="chevron" :class="{ open: openStops.has(r.index) }" />
+                    {{ t('journey.stops', r.leg.intermediate.length) }}
+                  </button>
+                  <ul v-if="openStops.has(r.index)" class="intermediate">
+                    <li v-for="(m, mi) in r.leg.intermediate" :key="mi" :class="{ past: departed(m), cancelled: m.cancelled }">
+                      <span class="t small">{{ formatTime(m.time ?? m.scheduled) }}</span>
+                      <span class="mini-node" />
+                      <span class="mid-name">{{ m.name }}</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="stop-row">
+                  <span v-for="tm in [times(r.leg.to)]" :key="0" class="t">
+                    <span :class="{ strike: r.leg.to.cancelled }">{{ tm.scheduled }}</span>
+                    <span v-if="tm.actual" class="rt" :class="tm.cls">{{ tm.actual }}</span>
+                  </span>
+                  <span class="node" />
+                  <span class="stop-name">{{ r.leg.to.name }}</span>
+                  <span v-if="r.leg.to.track" class="track" :class="{ changed: r.leg.to.trackChanged }">
+                    {{ trackOf(r.leg, r.leg.to) }}
+                  </span>
+                </div>
               </div>
 
-              <!-- what to do on the ride you are on -->
-              <div v-if="r.current" class="ride-actions">
+              <!-- what to do on the ride you are on, or on one picked in the course -->
+              <div v-if="r.current || isSelected(r)" class="ride-actions">
                 <button
                   class="act checkin"
                   :class="{ on: checkedIn(r.leg) }"
@@ -736,55 +795,29 @@ function searchConnection() {
                   <span v-if="checkedIn(r.leg) && chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
                 </button>
               </div>
-
-              <!-- the same for a ride picked in the course -->
-              <div v-else-if="isSelected(r)" class="ride-actions picked">
-                <button
-                  class="act checkin"
-                  :class="{ on: checkedIn(r.leg) }"
-                  type="button"
-                  :disabled="loadingTrip === r.leg.tripId || (!checkedIn(r.leg) && !isLive(r.leg))"
-                  @click="onCheckin(r.leg, $event)"
-                >
-                  <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
-                  {{ checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn') }}
-                </button>
-                <button class="act map" type="button" :disabled="!isLive(r.leg)" @click="showOnMap(r.leg.tripId)">
-                  <Icon name="follow" />
-                  {{ t('nav.map') }}
-                </button>
-                <button class="act alt-act" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
-                  <Icon name="search" />
-                  {{ t('current.findAlternative') }}
-                </button>
-                <button v-if="checkedIn(r.leg)" class="act chat" type="button" :title="t('chat.openTitle')" @click="router.push({ name: 'chat' })">
-                  <Icon name="chat" />
-                  {{ t('chat.open') }}
-                  <span v-if="chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
-                </button>
-              </div>
-            </li>
-          </template>
-
-          <li v-if="gap" class="step problem gap">
-            <Icon name="alert" />
-            <span class="step-text">
-              <b>{{ issueText(gap) }}</b>
-            </span>
-            <button class="link" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">{{ t('current.alternatives') }}</button>
+            </article>
           </li>
 
-          <li v-if="showGoal" class="goal" :class="{ reached: ended }">
-            <span class="t">
-              <template v-if="arrival">
-                <span>{{ formatTime(arrival.scheduled) }}</span>
-                <span v-if="delayClass(arrival.time, arrival.scheduled) && delayClass(arrival.time, arrival.scheduled) !== 'ontime'" class="rt" :class="delayClass(arrival.time, arrival.scheduled)">
-                  {{ formatTime(arrival.time) }}
-                </span>
-              </template>
-            </span>
-            <span class="goal-pin"><Icon name="pin" /></span>
-            <span class="stop-name">{{ a.toLabel }}</span>
+          <li v-if="gap" class="step gap" :class="{ here: here === 'gap' }">
+            <span class="mark" aria-hidden="true" />
+            <span v-if="here === 'gap'" class="sr-only">{{ t('current.here') }}</span>
+            <div class="gap-box">
+              <Icon name="alert" />
+              <b class="gap-text">{{ issueText(gap) }}</b>
+              <button class="link" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">{{ t('current.alternatives') }}</button>
+            </div>
+          </li>
+
+          <li v-if="showGoal" class="step goal" :class="{ here: here === 'goal' }">
+            <span class="mark" aria-hidden="true"><Icon v-if="here !== 'goal'" name="pin" /></span>
+            <span v-if="here === 'goal'" class="sr-only">{{ t('current.here') }}</span>
+            <p class="line">
+              <span class="line-text goal-name">{{ a.toLabel }}</span>
+              <span v-if="arrival" class="line-end goal-time">
+                <s v-if="delayClass(arrival.time, arrival.scheduled) && delayClass(arrival.time, arrival.scheduled) !== 'ontime'" class="was">{{ formatTime(arrival.scheduled) }}</s>
+                <b :class="delayClass(arrival.time, arrival.scheduled)">{{ formatTime(arrival.time ?? arrival.scheduled) }}</b>
+              </span>
+            </p>
           </li>
         </ol>
 
@@ -917,9 +950,15 @@ h1 {
   color: var(--green-dark) !important;
 }
 
-/* ---- status, on top under the guide ---- */
-.alt {
-  margin: 0 0 10px;
+/* ---- on top: what is going on now ---- */
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .status {
@@ -992,46 +1031,338 @@ h1 {
   color: var(--red-dark);
 }
 
-/* ---- course ---- */
+/* ---- the course: a card per ride, lines between, a circle on the left where you are ---- */
 .course {
-  --time-w: 50px;
-  --rail-x: calc(var(--time-w) + 12px);
+  --gutter: 28px;
   list-style: none;
-  margin: 0;
-  padding: 8px 16px 12px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--line);
-  background: var(--surface);
+  margin: 14px 0 0;
+  padding: 0;
 }
 
-.past {
+.step {
+  /* how far down the step its mark sits */
+  --mark-y: 12px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  align-items: start;
+  padding-bottom: 10px;
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+.step > :not(.mark) {
+  grid-column: 2;
+}
+
+/* the line on the left, from the first mark to the last */
+.step::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--gutter) / 2 - 1px);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--line-dark);
+}
+
+.step:first-child::before {
+  top: var(--mark-y);
+}
+
+.step:last-child::before {
+  bottom: auto;
+  height: var(--mark-y);
+}
+
+.step:only-child::before {
+  display: none;
+}
+
+.step.past {
   opacity: 0.5;
 }
 
-.ride {
-  position: relative;
-  padding: 6px 0;
+/* a ride's mark beside the line of its card */
+.step.ride {
+  --mark-y: 31px;
 }
 
-/* the line from where a ride is boarded to where it is left */
-.ride::before {
+.step.gap {
+  --mark-y: 22px;
+}
+
+.mark {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-top: calc(var(--mark-y) - 6px);
+  border: 2px solid var(--ink-mute);
+  border-radius: 50%;
+  background: var(--surface-soft);
+}
+
+.step.past .mark {
+  background: var(--ink-mute);
+}
+
+.step.warning .mark {
+  border-color: var(--orange);
+}
+
+.step.problem .mark,
+.step.gap .mark {
+  border-color: var(--red);
+}
+
+/* where you are: a ring with a dot, pulsing */
+.step.here .mark {
+  width: 24px;
+  height: 24px;
+  margin-top: calc(var(--mark-y) - 12px);
+  border: 3px solid var(--green);
+  background: radial-gradient(circle, var(--green) 0 4.5px, var(--surface) 5px);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 50%, transparent);
+  animation: ping 1.8s ease-out infinite;
+}
+
+/* the goal: a pin at the end of the line */
+.step.goal:not(.here) .mark {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  margin-top: calc(var(--mark-y) - 11px);
+  border: 0;
+  background: none;
+  color: var(--red);
+}
+
+.step.goal .mark svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* between the cards: walks, waiting, changes – a line of text */
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.line > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.line-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.line-text > svg {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+
+/* the tracks of a change: beside a short text, below a long one */
+.line.wrap {
+  flex-wrap: wrap;
+}
+
+.line.wrap .line-text {
+  flex-basis: auto;
+}
+
+.line b {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.line b.changed {
+  color: var(--red-dark);
+}
+
+/* the time to wait, the tracks of a change: on the right */
+.line-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.step.warning .line,
+.step.warning .line b {
+  color: var(--orange-dark);
+}
+
+.step.problem .line,
+.step.problem .line b {
+  color: var(--red-dark);
+}
+
+.goal-name {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.goal-time {
+  font-size: 16px;
+}
+
+/* ---- a ride: its card ---- */
+.card {
+  position: relative;
+  padding: 6px 10px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+/* the ride you are on stands out, tinted in its colour */
+.card.current {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+/* a ride picked in the course: outlined in its colour */
+.card.selected {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* every ride still ahead but the one you are on can be picked */
+.card.pickable {
+  cursor: pointer;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.ride-head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.ride-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.headsign {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+/* the way to the alternatives for this ride */
+.edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  margin-right: -4px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+.edit:hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.edit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.edit svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* from where it is boarded to where it is left, with the line between */
+.route {
+  --time-w: 50px;
+  --rail-x: calc(var(--time-w) + 12px);
+  position: relative;
+}
+
+.route::before {
   content: '';
   position: absolute;
   left: calc(var(--rail-x) + 5px);
-  top: 26px;
-  bottom: 26px;
+  top: 20px;
+  bottom: 20px;
   width: 6px;
   border-radius: 3px;
   background: var(--accent);
 }
 
-.ride.cancelled::before {
+.card.cancelled .route::before {
   background: repeating-linear-gradient(var(--accent) 0 6px, transparent 6px 12px);
 }
 
-.stop-row,
-.goal {
-  position: relative;
+.stop-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1041,7 +1372,7 @@ h1 {
 .t {
   display: flex;
   flex-direction: column;
-  width: 50px;
+  width: var(--time-w);
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -1076,13 +1407,17 @@ h1 {
 }
 
 .stop-name {
+  display: -webkit-box;
   flex: 1;
   min-width: 0;
-  font-weight: 700;
-  font-size: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.25;
 }
 
 .track {
@@ -1095,9 +1430,23 @@ h1 {
   color: var(--ink-soft);
 }
 
+.card .track {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
 .track.changed {
   background: var(--red-soft);
   color: var(--red-dark);
+}
+
+.line .track {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.line .track.changed {
+  background: var(--red-soft);
+  box-shadow: none;
 }
 
 .ride-body {
@@ -1105,43 +1454,8 @@ h1 {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 6px 0 8px calc(var(--rail-x) + 28px);
-}
-
-.ride-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-/* every ride but the one you are on can be picked */
-.ride:not(.current, .past) {
-  cursor: pointer;
-}
-
-button.ride-head:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-.headsign {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  font-size: 15px;
+  min-height: 12px;
+  padding: 4px 0 6px calc(var(--rail-x) + 28px);
 }
 
 /* the vehicle you are checked in to */
@@ -1223,14 +1537,22 @@ button.ride-head:focus-visible {
   font-weight: 700;
 }
 
-/* what to do now, on top of the course */
+/* the dot on the line of the ride you are on: where the vehicle is between its stops */
+.now-line .pulse {
+  position: absolute;
+  left: calc(var(--rail-x) + 1px);
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--surface);
+  animation: none;
+  z-index: 1;
+}
+
+/* ---- what to do now ---- */
 .guide {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin: 4px 0 8px;
-  padding: 4px 2px 14px;
-  border-bottom: 1px solid var(--line);
 }
 
 .guide p {
@@ -1283,6 +1605,11 @@ button.ride-head:focus-visible {
 .guide-arrow {
   flex-shrink: 0;
   color: var(--ink-mute);
+}
+
+.guide-change {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 .guide-change .guide-time {
@@ -1412,48 +1739,6 @@ button.ride-head:focus-visible {
   height: 18px;
 }
 
-.ride.current .ride-body {
-  position: relative;
-}
-
-/* the ride you are on stands out in a tinted box */
-.ride.current {
-  margin: 4px -10px;
-  padding: 6px 10px 10px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-}
-
-/* the rail ends at the alighting stop, above the buttons */
-.ride.current::before {
-  left: calc(var(--rail-x) + 15px);
-  bottom: calc(10px + 8px + 44px + 20px);
-}
-
-/* a ride picked in the course: boxed like the one you are on, but only outlined in its colour */
-.ride.selected {
-  margin: 4px -10px;
-  padding: 6px 10px 10px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-/* the rail ends at the alighting stop, above two rows of buttons */
-.ride.selected::before {
-  left: calc(var(--rail-x) + 15px);
-  bottom: calc(10px + 8px + 44px + 8px + 44px + 20px);
-}
-
-/* two to a row: the labels are longer here */
-.ride-actions.picked {
-  grid-template-columns: repeat(2, 1fr);
-}
-
-.ride-actions.picked .act:last-child:nth-child(odd) {
-  grid-column: span 2;
-}
-
 .ride-actions {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1515,16 +1800,6 @@ button.ride-head:focus-visible {
   line-height: 18px;
 }
 
-/* the dot sits on the rail of the current ride */
-.ride.current .now-line .pulse {
-  position: absolute;
-  left: calc(var(--rail-x) + 1px);
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--surface);
-  z-index: 1;
-}
-
 .pulse {
   position: relative;
   width: 10px;
@@ -1553,6 +1828,7 @@ button.ride-head:focus-visible {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-soft);
+  text-align: left;
 }
 
 .stops-toggle:hover {
@@ -1609,214 +1885,6 @@ button.ride-head:focus-visible {
   font-weight: 500;
 }
 
-/* changes and walks: like a ride, with a bar beside it */
-.bar-row {
-  --bar: var(--line-dark);
-  /* outline and buttons of a picked change: grey, else orange/red like its bar */
-  --accent: var(--ink-mute);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 12px 0 12px calc(var(--rail-x) + 28px);
-}
-
-.bar-row::before {
-  content: '';
-  position: absolute;
-  left: calc(var(--rail-x) + 5px);
-  top: 2px;
-  bottom: -10px;
-  width: 6px;
-  border-radius: 3px;
-  background: var(--bar);
-}
-
-/* up close to the stop of the ride above (not into the box of the ride you are on or picked, nor the status line) */
-.ride:not(.current, .selected) + .bar-row:not(.current, .selected)::before {
-  top: -10px;
-}
-
-/* another bar or the missing way on below: no stop to run on to */
-.bar-row.open::before {
-  bottom: 2px;
-}
-
-.bar-row + .bar-row::before {
-  top: 0;
-}
-
-/* on foot: dotted */
-.bar-row.dotted {
-  --bar: var(--ink-mute);
-}
-
-.bar-row.dotted::before {
-  border-radius: 0;
-  background: radial-gradient(circle, var(--bar) 2.5px, transparent 3px) center top / 6px 10px repeat-y;
-}
-
-.bar-row.warning {
-  --bar: var(--orange);
-  --accent: var(--orange);
-}
-
-.bar-row.problem {
-  --bar: var(--red);
-  --accent: var(--red);
-}
-
-.bar-row p {
-  margin: 0;
-}
-
-.bar-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-
-.bar-title b {
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.bar-row.warning .bar-title,
-.bar-row.warning .bar-title b {
-  color: var(--orange-dark);
-}
-
-.bar-row.problem .bar-title,
-.bar-row.problem .bar-title b {
-  color: var(--red-dark);
-}
-
-.bar-title svg,
-.bar-walk svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.bar-walk {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-
-.bar-walk b {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-/* a change still ahead can be picked, like a ride */
-.bar-row.change:not(.past) {
-  cursor: pointer;
-}
-
-button.bar-title {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-button.bar-title:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-/* changing right now: tinted like the ride you are on */
-.bar-row.current {
-  margin: 4px -10px;
-  padding-right: 10px;
-  padding-left: calc(var(--rail-x) + 38px);
-  border-radius: var(--radius);
-  background: var(--surface-soft);
-}
-
-.bar-row.current::before {
-  left: calc(var(--rail-x) + 15px);
-  top: 8px;
-  bottom: 8px;
-}
-
-/* a picked change: boxed and outlined like a picked ride, with "Alternative finden" below */
-.bar-row.selected {
-  margin: 4px -10px;
-  padding: 12px 10px 10px calc(var(--rail-x) + 38px);
-  border-radius: var(--radius);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-/* the bar ends with the text, above the button */
-.bar-row.selected::before {
-  left: calc(var(--rail-x) + 15px);
-  top: 8px;
-  bottom: calc(10px + 44px + 10px);
-}
-
-/* the button spans the box, like under a ride */
-.bar-row .ride-actions {
-  align-self: stretch;
-  margin-left: calc(-1 * (var(--rail-x) + 28px));
-}
-
-/* the missing way on */
-.step {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 4px 0;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--surface-soft);
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--ink-soft);
-}
-
-.step > svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-.step b {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.step-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-}
-
-.step.problem {
-  background: var(--red-soft);
-  color: var(--red-dark);
-}
-
-.step.problem b {
-  color: inherit;
-}
-
-.step.gap {
-  border: 2px dashed color-mix(in srgb, var(--red) 50%, transparent);
-}
-
 .link {
   flex-shrink: 0;
   padding: 6px 8px;
@@ -1827,26 +1895,6 @@ button.bar-title:focus-visible {
   font-weight: 700;
   color: inherit;
   text-decoration: underline;
-}
-
-.goal {
-  margin-top: 4px;
-}
-
-.goal-pin {
-  display: grid;
-  width: 20px;
-  flex-shrink: 0;
-  color: var(--red);
-}
-
-.goal-pin svg {
-  width: 22px;
-  height: 22px;
-}
-
-.goal.reached .goal-pin {
-  color: var(--green-dark);
 }
 
 .end-btn {
