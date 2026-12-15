@@ -1550,12 +1550,12 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-/* when and from which track, as big as the title, with the way there beside it */
+/* when and from which track, as big as the title, with the way there beside it;
+   full width of the card, like the status line below it */
 .dep {
   display: flex;
   gap: 8px;
   margin-top: 4px;
-  padding-left: 20px;
 }
 
 .dep-fact {
