@@ -528,8 +528,7 @@ const pl: Messages = {
       short: 'Brakuje {duration}',
       at: 'Przesiadka: {place}',
       tight: 'Ciasno',
-      walk: '{duration} pieszo',
-      walkDistance: '{duration} pieszo ({distance})',
+      walkDistance: '{duration} ({distance})',
     },
     here: 'Jesteś tutaj',
     wait: {

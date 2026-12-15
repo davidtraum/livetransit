@@ -522,8 +522,7 @@ const de = {
       short: '{duration} zu knapp',
       at: 'Umstieg in {place}',
       tight: 'Knapp',
-      walk: '{duration} zu Fuß',
-      walkDistance: '{duration} zu Fuß ({distance})',
+      walkDistance: '{duration} ({distance})',
     },
     here: 'Du bist hier',
     wait: {

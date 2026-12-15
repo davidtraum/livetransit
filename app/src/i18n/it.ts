@@ -524,8 +524,7 @@ const it: Messages = {
       short: '{duration} troppo tardi',
       at: 'Cambio a {place}',
       tight: 'Stretto',
-      walk: '{duration} a piedi',
-      walkDistance: '{duration} a piedi ({distance})',
+      walkDistance: '{duration} ({distance})',
     },
     here: 'Sei qui',
     wait: {

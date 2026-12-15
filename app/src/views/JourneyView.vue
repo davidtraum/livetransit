@@ -500,12 +500,10 @@ function changeTag(r: ChangeRow): string | null {
   return r.issue?.kind === 'tight' ? t('current.change.tight') : null
 }
 
-/** The walk of a change: "5 min zu Fuß (350 m)", the distance when it is known. */
+/** The walk of a change after its icon: "5 min (350 m)", the distance when it is known. */
 function changeWalk(r: ChangeRow): string {
   const duration = formatDuration(r.walk)
-  return r.distance
-    ? t('current.change.walkDistance', { duration, distance: formatDistance(r.distance) })
-    : t('current.change.walk', { duration })
+  return r.distance ? t('current.change.walkDistance', { duration, distance: formatDistance(r.distance) }) : duration
 }
 
 const openStops = reactive(new Set<number>())
@@ -871,7 +869,7 @@ function searchConnection() {
                 <b class="change-at"><Icon v-if="r.issue" name="alert" />{{ changeTitle(r) }}<span v-if="changeTag(r)" class="change-tag">{{ changeTag(r) }}</span></b>
                 <span v-if="r.seconds > 0 || r.walk" class="change-meta">
                   <span v-if="r.seconds > 0" class="change-part"><Icon name="clock" />{{ formatDuration(r.seconds) }}</span><template v-if="r.seconds > 0 && r.walk">, </template>
-                  <span v-if="r.walk" class="change-part"><Icon name="walk" />{{ changeWalk(r) }}</span>
+                  <span v-if="r.walk" class="change-part"><Icon name="walk" />{{ changeWalk(r) }}<span class="sr-only"> {{ t('journey.walkOnly') }}</span></span>
                 </span>
               </span>
               <span v-if="r.same" class="line-end tracks">
