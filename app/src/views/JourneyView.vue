@@ -2,7 +2,7 @@
 import { firstAlightIndex } from '@shared/checkin'
 import { RAIL_MODE_GROUPS } from '@shared/modes'
 import type { JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AlightSheet from '@/components/AlightSheet.vue'
@@ -277,6 +277,28 @@ const here = computed<string | null>(() => {
   const walk = list.find((r) => r.kind === 'walk' && r.to && !r.past)
   return walk?.key ?? (gap.value ? 'gap' : 'goal')
 })
+
+/**
+ * On opening, the course is scrolled to where you are, once: that row just below the card that stays on top.
+ * Not when it is the first row anyway (the heading stays in view then).
+ */
+let scrolledToHere = false
+watch(
+  here,
+  async (key) => {
+    if (scrolledToHere || !key) return
+    scrolledToHere = true
+    await nextTick()
+    const el = page.value
+    const row = el?.querySelector<HTMLElement>('.course > .step.here')
+    if (!el || !row || !row.previousElementSibling) return
+    const info = el.querySelector<HTMLElement>('.info')
+    const top = info ? (parseFloat(getComputedStyle(info).top) || 0) + info.offsetHeight + 12 : 12
+    const delta = row.getBoundingClientRect().top - el.getBoundingClientRect().top - top
+    if (delta > 0) el.scrollTop += delta
+  },
+  { immediate: true, flush: 'post' },
+)
 
 /* ---- on top of the course: what to do now ---- */
 
