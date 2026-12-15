@@ -258,11 +258,13 @@ function walkFor(seconds: number, distance: number | null): string {
 /** index and vehicle: a journey that changes (another connection taken) drops the selection */
 const selectedRide = ref<string | null>(null)
 const rideKeyOf = (r: { index: number; leg: JourneyTransitLeg }) => `${r.index}:${r.leg.tripId}`
-const isSelected = (r: Extract<Row, { kind: 'ride' }>) => !r.current && selectedRide.value === rideKeyOf(r)
+/** only rides still ahead: not the one you are on, nor those already behind you */
+const selectable = (r: Extract<Row, { kind: 'ride' }>) => !r.current && !r.past
+const isSelected = (r: Extract<Row, { kind: 'ride' }>) => selectable(r) && selectedRide.value === rideKeyOf(r)
 
 /** A tap anywhere on a ride selects it (again: unselects), except on its own buttons. */
 function onRideClick(r: Extract<Row, { kind: 'ride' }>, e: MouseEvent) {
-  if (r.current) return
+  if (!selectable(r)) return
   const button = (e.target as Element).closest('button')
   if (button && !button.classList.contains('ride-head')) return
   selectedRide.value = isSelected(r) ? null : rideKeyOf(r)
@@ -560,9 +562,9 @@ async function startCheckin() {
 
               <div class="ride-body">
                 <component
-                  :is="r.current ? 'div' : 'button'"
+                  :is="selectable(r) ? 'button' : 'div'"
                   class="ride-head"
-                  v-bind="r.current ? {} : { type: 'button', 'aria-expanded': isSelected(r) }"
+                  v-bind="selectable(r) ? { type: 'button', 'aria-expanded': isSelected(r) } : {}"
                 >
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
                   <span class="headsign">{{ r.leg.headsign ? `→ ${r.leg.headsign}` : modeLabel(r.leg.mode) }}</span>
@@ -643,12 +645,12 @@ async function startCheckin() {
               </div>
 
               <!-- the same for a ride picked in the course -->
-              <div v-else-if="isSelected(r)" class="ride-actions picked" :class="{ rows2: !r.past || checkedIn(r.leg) }">
+              <div v-else-if="isSelected(r)" class="ride-actions picked">
                 <button
                   class="act checkin"
                   :class="{ on: checkedIn(r.leg) }"
                   type="button"
-                  :disabled="loadingTrip === r.leg.tripId || (!checkedIn(r.leg) && (r.past || !isLive(r.leg)))"
+                  :disabled="loadingTrip === r.leg.tripId || (!checkedIn(r.leg) && !isLive(r.leg))"
                   @click="onCheckin(r.leg, $event)"
                 >
                   <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
@@ -658,7 +660,7 @@ async function startCheckin() {
                   <Icon name="follow" />
                   {{ t('nav.map') }}
                 </button>
-                <button v-if="!r.past" class="act alt-act" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
+                <button class="act alt-act" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
                   <Icon name="search" />
                   {{ t('current.findAlternative') }}
                 </button>
@@ -1086,7 +1088,7 @@ h1 {
 }
 
 /* every ride but the one you are on can be picked */
-.ride:not(.current) {
+.ride:not(.current, .past) {
   cursor: pointer;
 }
 
@@ -1307,15 +1309,11 @@ button.ride-head:focus-visible {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
-  opacity: 1;
 }
 
+/* the rail ends at the alighting stop, above two rows of buttons */
 .ride.selected::before {
   left: calc(var(--rail-x) + 15px);
-  bottom: calc(10px + 8px + 44px + 20px);
-}
-
-.ride.selected:has(.rows2)::before {
   bottom: calc(10px + 8px + 44px + 8px + 44px + 20px);
 }
 
