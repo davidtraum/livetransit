@@ -32,7 +32,7 @@ const VIEW: Record<SceneId, { zoom: number; onHero: boolean }> = {
 const ROUTE: Record<SceneId, string> = {
   find: '/',
   chat: '/chat',
-  live: '/fahrt',
+  live: '/journey',
   gps: `/trip/${encodeURIComponent(trip.id)}`,
 }
 
