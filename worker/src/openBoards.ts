@@ -46,10 +46,16 @@ interface RisEntry {
 export interface RisBoard {
   departures?: RisEntry[]
   arrivals?: RisEntry[]
-  stopPlaces?: { evaNumber?: string; ifopt?: string }[]
+  stopPlaces?: { evaNumber?: string; ifopt?: string; stada?: string }[]
 }
 
 const name = (p: RisPlatform | undefined) => p?.name?.trim() || null
+
+/** The StaDa number of the stop place `dhid` among the stop places of a board answer. */
+export function stadaOf(board: RisBoard, dhid: string): number | null {
+  const n = Number(board.stopPlaces?.find((s) => s.ifopt === dhid && s.stada)?.stada)
+  return Number.isInteger(n) && n > 0 ? n : null
+}
 
 /** The trains of a board answer; entries without number or planned time are dropped. */
 export function parseBoard(board: RisBoard, kind: BoardKind, dhid: string): BoardEntry[] {
@@ -148,6 +154,21 @@ export class OpenBoards {
    * places of the same station (e.g. a tunnel station of its own), marked as not `here`.
    */
   async board(kind: BoardKind, dhid: string, start: number, end: number): Promise<BoardEntry[]> {
+    const board = await this.request(kind, dhid, start, end, MAX_ENTRIES_PER_TYPE)
+    return board ? parseBoard(board, kind, dhid) : []
+  }
+
+  /**
+   * The StaDa number of the station a stop place (DHID) belongs to, from the
+   * stop places a short board lists; null when the board does not name it
+   * (no trains in the window, or a stop place DB does not know).
+   */
+  async stationNumber(dhid: string, start: number, end: number): Promise<number | null> {
+    const board = await this.request('departures', dhid, start, end, 1)
+    return board ? stadaOf(board, dhid) : null
+  }
+
+  private async request(kind: BoardKind, dhid: string, start: number, end: number, maxEntries: number): Promise<RisBoard | null> {
     if (Date.now() < cooldownUntil) throw new OpenBoardsError(429, 'cooling down')
     const deadline = Date.now() + MAX_QUEUE_WAIT_MS
     while (freeSlots(Date.now()) <= 0) {
@@ -169,7 +190,7 @@ export class OpenBoards {
         body: JSON.stringify({
           stopPlaceOrStation: { dhids: [dhid], boardConfigurations: ['DIRECT'] },
           timeWindow: { timeStart: isoTime(start), timeEnd: isoTime(end) },
-          maxEntriesPerTransportType: MAX_ENTRIES_PER_TYPE,
+          maxEntriesPerTransportType: maxEntries,
           languages: ['deu'],
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -184,7 +205,7 @@ export class OpenBoards {
       // a stop place the API does not know (e.g. one without trains)
       if (res.status === 404) {
         await res.body?.cancel()
-        return []
+        return null
       }
       if (!res.ok) {
         let msg = `open boards ${res.status}`
@@ -196,7 +217,7 @@ export class OpenBoards {
         }
         throw new OpenBoardsError(res.status, msg)
       }
-      return parseBoard((await res.json()) as RisBoard, kind, dhid)
+      return (await res.json()) as RisBoard
     } finally {
       slots.delete(slot)
     }

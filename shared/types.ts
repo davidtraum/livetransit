@@ -136,6 +136,63 @@ export interface StopInfo {
 
 export type StopEventKind = 'departures' | 'arrivals'
 
+/** What a station offers, from DB (StaDa); `stepFree` and `services` only list what DB says is there. */
+export type StationService =
+  | 'travelCenter'
+  | 'dbInformation'
+  | 'localServiceStaff'
+  | 'mobilityService'
+  | 'railwayMission'
+  | 'dbLounge'
+  | 'toilets'
+  | 'lockers'
+  | 'travelNecessities'
+  | 'wifi'
+  | 'parking'
+  | 'bicycleParking'
+  | 'taxiRank'
+  | 'carRental'
+  | 'localTransport'
+  | 'lostAndFound'
+
+/** Opening hours on one weekday (0 = Monday … 6 = Sunday), "HH:MM". */
+export interface StationHours {
+  day: number
+  from: string
+  to: string
+}
+
+export type EquipmentState = 'active' | 'inactive' | 'unknown'
+
+/** An elevator or escalator and whether it runs (DB FaSta). */
+export interface StationEquipment {
+  id: string
+  kind: 'elevator' | 'escalator'
+  /** where it is, as DB words it (German), e.g. "zu Gleis 3/4" */
+  description: string | null
+  state: EquipmentState
+}
+
+/** GET /api/station: facilities, step-free access and elevators of a (German) station. */
+export interface StationFacilities {
+  stopId: string
+  /** false: DB has nothing on this stop (not a DB station, or no access to the DB API) */
+  available: boolean
+  name: string | null
+  /** e.g. "Europaplatz 1, 10557 Berlin" */
+  address: string | null
+  stepFree: 'yes' | 'partial' | 'no' | null
+  services: StationService[]
+  /** hours of the DB Information desk and of the staff on site; empty = none known */
+  dbInformationHours: StationHours[]
+  staffHours: StationHours[]
+  /** 3-S-Zentrale (service and security) */
+  servicePhone: string | null
+  /** null: the status of elevators and escalators could not be loaded */
+  equipment: StationEquipment[] | null
+  generatedAt: number
+}
+
 /** One row of a departure or arrival board. */
 export interface StopEvent {
   tripId: string
@@ -169,7 +226,7 @@ export interface ApiError {
 
 /** A stop as seen by a journey: one time (departure or arrival, depending on where it is used). */
 export interface JourneyStop {
-  /** stop id where a ride is boarded or left (not on stops in between, nor in data from before this was known) */
+  /** stop id (not in data from before this was known) */
   id?: string | null
   name: string
   /** realtime if available, otherwise scheduled */

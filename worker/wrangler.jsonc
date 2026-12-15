@@ -48,5 +48,7 @@
   // Secrets (not in this file): DB_CLIENT_ID and DB_API_KEY, an application of the DB API Marketplace with
   // OpenBoards, for tracks of regional trains and S-Bahn where Transitous has none (worker/src/dbTracks.ts).
   //   npx wrangler secret put DB_CLIENT_ID && npx wrangler secret put DB_API_KEY   (locally: worker/.dev.vars)
-  // Without them there are only the tracks Transitous has.
+  // The same application also needs StaDa (Station Data) and FaSta (Facility Status) subscribed: they fill the
+  // station info tab (facilities, elevators; worker/src/dbStations.ts).
+  // Without them there are only the tracks Transitous has, and no station info.
 }

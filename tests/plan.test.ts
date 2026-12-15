@@ -72,7 +72,7 @@ describe('buildJourneyPlan', () => {
     })
   })
 
-  it('gives the stops where a ride is boarded and left their ids, so the app can plan on from there', () => {
+  it('gives every stop its id: to plan on from where a ride is boarded or left, and to open the stops in between', () => {
     const plan = buildJourneyPlan({
       itineraries: [
         {
@@ -95,7 +95,7 @@ describe('buildJourneyPlan', () => {
     if (leg.kind !== 'transit') throw new Error('ride expected')
     expect(leg.from.id).toBe('de:6412:10')
     expect(leg.to.id).toBeNull()
-    expect(leg.intermediate[0]).not.toHaveProperty('id')
+    expect(leg.intermediate[0].id).toBe('de:5382:1')
   })
 
   it('takes the timetable ends of a connection from its rides, not from walks shifted by a delay', () => {

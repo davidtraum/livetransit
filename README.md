@@ -9,7 +9,10 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   (alles aus der API); antippen erklärt sie und sagt, ob mit Echtzeitdaten oder nur nach Fahrplan geschätzt wird
 - **Bahnhöfe & Haltestellen:** ab Zoom 12 Bahnhöfe, weiter reingezoomt auch Bus- und Tramhalte. Antippen (oder in der Suche
   wählen) → Sheet mit Verkehrsmitteln, Linien und den nächsten Abfahrten/Ankünften inkl. Verspätung und Gleis; eine Zeile
-  antippen öffnet die Fahrt
+  antippen öffnet die Fahrt. Bahnhöfe haben neben „Abfahrten“ und „Ankünfte“ einen dritten Tab „Info“ (Daten der DB):
+  stufenfreier Zugang, Aufzüge und Rolltreppen mit Status (außer Betrieb zuerst), Ausstattung (Reisezentrum,
+  Toiletten, Schließfächer, WLAN, Parken, …), Öffnungszeiten von DB Information und Servicepersonal, 3-S-Zentrale
+  und Adresse. Ohne Daten der DB steht dort, dass es keine Infos gibt
 - **Filter:** Verkehrsmittel ein-/ausblenden (wird gespeichert)
 - **Reise (zweiter Tab):** Verbindungen und Fahrt in einem Tab. Ohne laufende Fahrt öffnet er die Verbindungssuche, mit
   laufender Fahrt direkt die Fahrt (grüner oder roter Punkt am Tab). Ist die Fahrt vorbei oder beendet, zeigt er wieder die
@@ -45,7 +48,8 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   in 20 min in …“ bzw. „Ankunft in … voraussichtlich in …“, am Ende der Fußweg zur Adresse; dazu das nächste Fahrzeug mit
   Zeit und Gleis. Ab 3 min vor der Abfahrt und während der Fahrt fragt es „Sitzt du schon in RB 44?“ mit „Einchecken“
   (Ausstieg der Fahrt markiert), eingecheckt heißt es „Du bist eingecheckt“. Darunter der Verlauf:
-  Fahrten mit Gleisen und Live-Zeiten; Umstiege und Fußwege wie Fahrten mit einem Balken daneben (gepunktet, wenn man zu
+  Fahrten mit Gleisen und Live-Zeiten; ein Bahnhofsname (auch die Zwischenhalte) öffnet den Bahnhof auf der Karte, gleich
+  im Tab „Info“ (`#/stop/…?tab=info`); Umstiege und Fußwege wie Fahrten mit einem Balken daneben (gepunktet, wenn man zu
   Fuß geht, orange/rot bei knappem oder gefährdetem Anschluss), Umstiege mit Umsteigezeit und Fußweg. Fahrten und
   Umstiege, die noch kommen, wählt ein Tipp aus (erneut: abwählen); sie werden umrandet und bekommen darunter ihre
   Aktionen – eine Fahrt Check-in, Karte, „Alternative finden“ und eingecheckt Chat, ein Umstieg „Alternative finden“
@@ -108,6 +112,7 @@ tests/    Vitest-Tests für shared/ und die Worker-Transformationen
 | Was | Woher |
 | --- | --- |
 | Fahrzeuge, Fahrten, Haltestellen, Abfahrten/Ankünfte, Suche | [Transitous](https://transitous.org) (öffentliche MOTIS-Instanz, europaweit, GTFS + Echtzeit) |
+| Ausstattung deutscher Bahnhöfe, Status von Aufzügen und Rolltreppen | [DB StaDa](https://developers.deutschebahn.com/db-api-marketplace/apis/product/stada) und [DB FaSta](https://developers.deutschebahn.com/db-api-marketplace/apis/product/fasta) (DB API Marketplace) |
 | Gleise von Regionalzügen und S-Bahnen in Deutschland | [DB OpenBoards](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards) (DB API Marketplace), nur wo Transitous keins hat |
 | Kartenkacheln | [OpenFreeMap](https://openfreemap.org) (OpenStreetMap), Style „Positron“, zur Laufzeit aufgehellt |
 
@@ -126,6 +131,7 @@ berechnete Position.
 | `GET /api/geocode?q=…&lat=…&lon=…` | Haltestellen/Orte, Haltestellen zuerst, Dubletten entfernt | 1 Tag |
 | `GET /api/stops/12/{x}/{y}` | Bahnhöfe/Haltestellen einer z12-Kachel, Steige und Feeds je Station zusammengefasst | 1 Tag |
 | `GET /api/stop?id=…` | Station mit Verkehrsmitteln und Linien | 1 Tag |
+| `GET /api/station?id=…` | Ausstattung, stufenfreier Zugang, Aufzüge und Rolltreppen eines deutschen Bahnhofs (DB); `available: false`, wenn die DB nichts dazu hat | 5 min |
 | `GET /api/stoptimes?id=…&kind=departures\|arrivals&cursor=…` | Nächste 40 Abfahrten bzw. Ankünfte; `cursor` blättert weiter | 30-s-Zeitfenster |
 | `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…&via=…&viaStay=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`), Ein- und Ausstieg jeder Fahrt mit Haltestellen-ID (zum Weiterplanen); `cursor` blättert früher/später; `via` (bis zu 2×, nur Haltestellen-IDs) mit `viaStay` (Mindestaufenthalt in Minuten, je Zwischenhalt, Standard 0) | 60 s, minutengenau |
 | `GET /api/health` | Serverzeit (die App korrigiert damit falsch gehende Geräteuhren) | – |
@@ -175,6 +181,17 @@ andere Fehler (z. B. falsche Zugangsdaten) loggt er als `db open boards …`. Oh
 ```bash
 cd worker && npx wrangler secret put DB_CLIENT_ID && npx wrangler secret put DB_API_KEY
 ```
+
+**Bahnhofsinfos von der DB:** Transitous kennt keine Ausstattung. Den Tab „Info“ füllt der Worker aus zwei weiteren
+APIs des DB API Marketplace (`worker/src/dbStations.ts`), mit denselben Zugangsdaten wie OpenBoards – die Anwendung
+muss dafür zusätzlich **StaDa – Station Data** und **FaSta – Facility Status** abonniert haben (beide kostenlos). Beide
+kennen einen Bahnhof über seine StaDa-Nummer: Die nennt eine kurze OpenBoards-Tafel der DHID (`stopPlaces[].stada`,
+ein Eintrag reicht); nennt sie keine (z. B. nachts ohne Züge), sucht der Worker in StaDa nach dem Ort am Anfang des
+Namens und nimmt den Bahnhof, der höchstens 600 m von der Haltestelle entfernt ist – sonst gibt es keine Infos, nie
+die eines anderen Bahnhofs. Die Zuordnung ist 1 Tag gecacht, die StaDa-Daten 1 Tag, die ganze Antwort (mit dem
+Aufzugstatus aus FaSta) 5 min. Fällt FaSta aus, kommt die Ausstattung ohne Aufzüge (`equipment: null`). Pro Isolate
+und API höchstens 40 Aufrufe pro Minute, Pause nach einem 429. Für Haltestellen außerhalb Deutschlands oder ohne die
+Secrets fragt der Worker niemanden und antwortet mit `available: false`.
 
 **Rücksicht auf Transitous:** Transitous ist ein kostenloser Community-Dienst und antwortet auf Lastspitzen mit
 HTTP 429. Der Worker ruft deshalb höchstens 3 Anfragen gleichzeitig ab, pausiert nach einem 429 (Dauer aus

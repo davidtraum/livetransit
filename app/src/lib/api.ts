@@ -13,6 +13,7 @@ import type {
   RideHistory,
   SavedState,
   SignInResult,
+  StationFacilities,
   StopBoard,
   StopEventKind,
   StopInfo,
@@ -142,6 +143,11 @@ export function fetchStopBoard(id: string, kind: StopEventKind, cursor?: string 
   const params = new URLSearchParams({ id, kind })
   if (cursor) params.set('cursor', cursor)
   return getJson(`/api/stoptimes?${params}`, signal)
+}
+
+/** Facilities, step-free access and elevators of a (German) station, from DB. */
+export function fetchStationFacilities(id: string, signal?: AbortSignal): Promise<StationFacilities> {
+  return getJson(`/api/station?id=${encodeURIComponent(id)}`, signal)
 }
 
 /** Every vehicle with someone on board sharing their GPS position. */

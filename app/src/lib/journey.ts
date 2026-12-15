@@ -107,7 +107,7 @@ export function rideOnTrip(trip: TripDetails, board: number, alight: number): Jo
     cancelled: trip.cancelled,
     from: journeyStopOf(trip.stops[board], 'dep'),
     to: journeyStopOf(trip.stops[alight], 'arr'),
-    intermediate: trip.stops.slice(board + 1, alight).map((s) => journeyStopOf(s, 'arr', false)),
+    intermediate: trip.stops.slice(board + 1, alight).map((s) => journeyStopOf(s, 'arr')),
     runStart: first ? stopDep(first) : null,
     runEnd: last ? stopArr(last) : null,
   }
