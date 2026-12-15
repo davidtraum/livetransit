@@ -440,7 +440,6 @@ const pl: Messages = {
   current: {
     title: 'Podróż',
     checkedIn: 'Zameldowano · wysiadka: {stop}',
-    checkedInLeg: 'Zameldowano',
     followCheckin: 'Śledź jako podróż',
     followFailed: 'Nie udało się wczytać podróży. Czy masz internet?',
     searchOther: 'Szukaj innego połączenia',

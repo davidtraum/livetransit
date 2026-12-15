@@ -434,7 +434,6 @@ const de = {
   current: {
     title: 'Fahrt',
     checkedIn: 'Eingecheckt · Ausstieg {stop}',
-    checkedInLeg: 'Eingecheckt',
     followCheckin: 'Als Fahrt verfolgen',
     followFailed: 'Die Fahrt konnte nicht geladen werden. Bist du online?',
     searchOther: 'Andere Verbindung suchen',

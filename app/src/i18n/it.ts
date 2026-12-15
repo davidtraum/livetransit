@@ -436,7 +436,6 @@ const it: Messages = {
   current: {
     title: 'Viaggio',
     checkedIn: 'Check-in fatto · discesa a {stop}',
-    checkedInLeg: 'Check-in fatto',
     followCheckin: 'Segui come viaggio',
     followFailed: 'Non è stato possibile caricare il viaggio. Sei online?',
     searchOther: 'Cerca un altro collegamento',

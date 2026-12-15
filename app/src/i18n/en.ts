@@ -430,7 +430,6 @@ const en: Messages = {
   current: {
     title: 'Trip',
     checkedIn: 'Checked in · getting off at {stop}',
-    checkedInLeg: 'Checked in',
     followCheckin: 'Follow as trip',
     followFailed: 'The trip could not be loaded. Are you online?',
     searchOther: 'Find another connection',

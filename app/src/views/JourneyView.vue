@@ -912,10 +912,6 @@ function searchConnection() {
                 </div>
 
                 <div class="ride-body">
-                  <p v-if="checkin && checkedIn(r.leg)" class="checked-in">
-                    <Icon name="checkin" />
-                    {{ t('current.checkedInLeg') }}
-                  </p>
                   <p v-if="r.issue && r.issue.kind !== 'track'" class="warn-line">
                     <Icon name="alert" />
                     {{ issueText(r.issue) }}
@@ -1660,26 +1656,6 @@ button.change:focus-visible {
   gap: 6px;
   min-height: 12px;
   padding: 4px 0 6px calc(var(--rail-x) + 28px);
-}
-
-/* the vehicle you are checked in to */
-.checked-in {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 5px 10px 5px 8px;
-  border-radius: 12px;
-  background: var(--blue-soft);
-  color: var(--blue-dark);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.checked-in svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
 }
 
 /* checked in to a vehicle that is not part of the journey */
