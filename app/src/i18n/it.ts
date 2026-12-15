@@ -481,7 +481,6 @@ const it: Messages = {
       bayChanged: 'Nuovo stallo',
       sameTrack: 'Stesso binario',
       sameBay: 'Stesso stallo',
-      navigate: 'Naviga',
       navigateTitle: 'Percorso verso {stop} su Google Maps',
       blocked: {
         change: 'Cambio a {stop} non possibile',

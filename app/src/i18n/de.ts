@@ -479,7 +479,6 @@ const de = {
       bayChanged: 'Neuer Steig',
       sameTrack: 'Gleiches Gleis',
       sameBay: 'Gleicher Steig',
-      navigate: 'Navi',
       navigateTitle: 'Weg zu {stop} in Google Maps',
       blocked: {
         change: 'Umstieg in {stop} nicht möglich',

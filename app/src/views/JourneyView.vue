@@ -589,7 +589,7 @@ function searchConnection() {
         <div v-if="guideView || ended || statusLine" class="info">
           <div v-if="guideView" class="guide">
             <p v-if="blockedGuide" class="guide-title blocked"><Icon name="alert" />{{ guideView.title }}</p>
-            <p v-else class="guide-title"><span class="pulse" />{{ guideView.title }}</p>
+            <p v-else class="guide-title">{{ guideView.title }}</p>
             <p class="guide-text">{{ guideView.text }}</p>
             <button
               v-if="blockedGuide"
@@ -640,7 +640,6 @@ function searchConnection() {
                   :aria-label="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
                 >
                   <Icon name="navigate" />
-                  <span>{{ t('current.guide.navigate') }}</span>
                 </a>
               </div>
             </template>
@@ -1588,7 +1587,6 @@ h1 {
 }
 
 .guide-text {
-  padding-left: 20px;
   font-size: 15px;
   font-weight: 500;
   line-height: 1.35;
@@ -1600,7 +1598,6 @@ h1 {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding-left: 20px;
   font-size: 14px;
   font-weight: 600;
 }
@@ -1696,14 +1693,11 @@ h1 {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 68px;
+  min-width: 56px;
   padding: 8px 10px;
   border-radius: var(--radius);
   background: var(--blue-soft);
   color: var(--blue-dark);
-  font-size: 13px;
-  font-weight: 700;
   text-decoration: none;
 }
 
@@ -1717,8 +1711,8 @@ h1 {
 }
 
 .dep-nav svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .guide-action {
@@ -1727,7 +1721,6 @@ h1 {
   align-items: center;
   gap: 8px 12px;
   margin-top: 4px;
-  padding-left: 20px;
 }
 
 .guide-ask {

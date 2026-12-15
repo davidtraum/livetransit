@@ -475,7 +475,6 @@ const en: Messages = {
       bayChanged: 'New bay',
       sameTrack: 'Same platform',
       sameBay: 'Same bay',
-      navigate: 'Navigate',
       navigateTitle: 'Directions to {stop} in Google Maps',
       blocked: {
         change: 'Change at {stop} not possible',
