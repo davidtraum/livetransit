@@ -308,8 +308,8 @@ const altAfter = computed(() => {
 })
 
 /**
- * The status line with the way to the alternatives comes after that ride, unless a change follows that has its own
- * button. Kept when the ride itself fails (falls out, does not stop): then only planning from where you are helps.
+ * The status line with the way to the alternatives (on top, under the guide) shows for that ride, unless a change
+ * follows that has its own button. Kept when the ride itself fails (falls out, does not stop): then only planning from where you are helps.
  */
 const statusAfter = computed(() => {
   const at = altAfter.value
@@ -538,6 +538,19 @@ async function startCheckin() {
             <p class="guide-title arrived"><Icon name="check" />{{ t('current.arrived') }}</p>
           </li>
 
+          <!-- how the rest is going, and the way to other connections for it: on top, under what to do now -->
+          <li v-if="statusAfter != null && status" class="alt">
+            <button class="status" :class="status.cls" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">
+              <Icon :name="status.icon" class="status-icon" />
+              <span class="status-text">{{ status.text }}</span>
+              <span v-if="status.more" class="more">{{ t('current.more', { n: status.more }) }}</span>
+              <span class="status-action">
+                {{ t('current.alternatives') }}
+                <Icon name="chevron" />
+              </span>
+            </button>
+          </li>
+
           <template v-for="(r, ri) in rows" :key="r.key">
             <!-- walks and changes look like rides: a bar beside them, dotted while on foot -->
             <li v-if="r.kind === 'walk'" class="bar-row dotted" :class="{ past: r.past, open: openEnd(ri) }">
@@ -700,19 +713,6 @@ async function startCheckin() {
                   <span v-if="chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
                 </button>
               </div>
-            </li>
-
-            <!-- how the rest is going, and the way to other connections for it -->
-            <li v-if="r.kind === 'ride' && r.index === statusAfter && status" class="alt">
-              <button class="status" :class="status.cls" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">
-                <Icon :name="status.icon" class="status-icon" />
-                <span class="status-text">{{ status.text }}</span>
-                <span v-if="status.more" class="more">{{ t('current.more', { n: status.more }) }}</span>
-                <span class="status-action">
-                  {{ t('current.alternatives') }}
-                  <Icon name="chevron" />
-                </span>
-              </button>
             </li>
           </template>
 
@@ -911,9 +911,9 @@ h1 {
   color: var(--green-dark) !important;
 }
 
-/* ---- status, after the ride you are on ---- */
+/* ---- status, on top under the guide ---- */
 .alt {
-  margin: 4px 0;
+  margin: 0 0 10px;
 }
 
 .status {
