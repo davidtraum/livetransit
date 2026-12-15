@@ -1,6 +1,7 @@
-# livetransit
+# Bahnpilot
 
-Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug einzeln verfolgen.
+Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug einzeln verfolgen. Läuft unter
+[bahnpilot.com](https://bahnpilot.com).
 
 - **Hauptbildschirm:** Vollbildkarte mit allen Fahrzeugen, Suchzeile (Haltestellen, Orte, Linien) und GPS-Button
 - **Live-Tracking:** Fahrzeug antippen → Sheet mit Ziel, Verspätung, Halteliste; „Live verfolgen“ hält die Kamera auf dem Fahrzeug.
@@ -211,7 +212,8 @@ Der vierte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
 
 1. In der [Google Cloud Console](https://console.cloud.google.com/apis/credentials) einen OAuth-Client vom Typ
    **Webanwendung** anlegen. Unter „Autorisierte JavaScript-Quellen“ die Adresse der App eintragen
-   (`https://livetransit.<account>.workers.dev`, für die Entwicklung `http://localhost:5173`).
+   (`https://bahnpilot.com`, dazu `https://livetransit.<account>.workers.dev` und für die Entwicklung
+   `http://localhost:5173`).
 2. Dessen Client-ID in `worker/wrangler.jsonc` bei `GOOGLE_CLIENT_ID` eintragen und deployen. Leer = keine Anmeldung,
    das Profil sagt dann „noch nicht eingerichtet“.
 3. **Android:** je Signaturschlüssel einen OAuth-Client vom Typ Android anlegen (Paketname `app.livetransit`, SHA-1
@@ -261,9 +263,12 @@ npm run typecheck
 
 ### Web-App + API (ein Worker)
 
-Der Worker liefert beides aus: unter `https://livetransit.<account>.workers.dev` die App, unter `/api/…` die API
-(Cloudflare Static Assets aus `app/dist`). Vorher in `worker/wrangler.jsonc` bei `USER_AGENT` eine Kontakt-URL
-eintragen (Transitous bittet API-Nutzer, sich zu identifizieren).
+Der Worker liefert beides aus: unter `https://bahnpilot.com` die App, unter `/api/…` die API (Cloudflare Static
+Assets aus `app/dist`). Die Domain hängt als Custom Domain am Worker (`routes` in `worker/wrangler.jsonc`, die Zone
+`bahnpilot.com` muss im selben Cloudflare-Account liegen). Die alte Adresse `https://livetransit.<account>.workers.dev`
+bleibt an (`workers_dev`), weil App-Builds von vor der Umbenennung noch dorthin sprechen; der Worker heißt deshalb
+weiter `livetransit`. `USER_AGENT` nennt Transitous `https://bahnpilot.com` als Kontakt (Transitous bittet
+API-Nutzer, sich zu identifizieren).
 
 ```bash
 npm run deploy
@@ -276,7 +281,7 @@ CPU-Limit von 10 ms pro Request. Cache-Treffer kosten praktisch nichts.
 ### iOS / Android (Capacitor)
 
 Voraussetzungen: Node ≥ 24, für iOS ein Mac mit Xcode, für Android Android Studio (JDK 21). Die Apps sprechen mit dem
-deployten Worker (`https://livetransit.david-traum.workers.dev`, `NATIVE_API_BASE` in `app/src/lib/api.ts`), es gibt
+deployten Worker (`https://bahnpilot.com`, `NATIVE_API_BASE` in `app/src/lib/api.ts`), es gibt
 nichts einzutragen. Gegen einen anderen Worker testen: `VITE_API_BASE` in `app/.env` setzen (siehe `app/.env.example`).
 
 ```bash
@@ -297,6 +302,9 @@ in den Apps (`SocialLogin.providers` in `capacitor.config.ts`).
   `Info.plist` und übersetzt in `app/ios/App/App/<sprache>.lproj/InfoPlist.strings`; `tests/native.test.ts` prüft,
   dass jede App-Sprache alle hat. `CFBundleLocalizations` nennt die vier Sprachen: Die Webview auf iOS meldet als
   Sprache nur eine, die die App selbst angibt, sonst Englisch.
+- **Name:** Die Apps heißen Bahnpilot (früher livetransit). Paketname und Bundle-ID bleiben `app.livetransit`, eine
+  neue ID wäre im Store eine neue App und bräuchte neue OAuth-Clients. Auch die Speicherschlüssel auf dem Gerät
+  (`livetransit.*`) bleiben, sonst wären Anmeldung, gemerkte Verbindungen und Einstellungen nach dem Update weg.
 - **Ausrichtung:** Handys im Hochformat (wie die PWA), iPads drehen frei (große Android-Bildschirme ab Android 16 auch).
 - **Systemleisten:** dunkle Symbole auf hellem Grund (`SystemBars` in `capacitor.config.ts`), auch im Dark Mode des
   Geräts. Auf Android zeichnet die App randlos, die Abstände kommen aus `env(safe-area-inset-*)`.
@@ -313,11 +321,11 @@ Check-in, Name, Bild und E-Mail bei Anmeldung, Chat-Nachrichten) trägt man dort
 (beides ignoriert Git, den Schlüssel gut aufheben):
 
 ```bash
-cd app/android && keytool -genkeypair -v -keystore livetransit-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+cd app/android && keytool -genkeypair -v -keystore bahnpilot-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
 ```
 
 ```properties
-storeFile=livetransit-upload.jks
+storeFile=bahnpilot-upload.jks
 storePassword=…
 keyAlias=upload
 keyPassword=…

@@ -501,7 +501,6 @@ const de = {
     },
   },
   journeyMap: {
-    open: 'Karte',
     openTitle: 'Fahrt mit Bahnhöfen und Umstiegen auf der Karte zeigen',
     label: 'Fahrt auf der Karte',
     back: 'Zurück zur Fahrt',
@@ -524,7 +523,7 @@ const de = {
     demo: 'Beispiel zum Ausprobieren',
     great: 'Super!',
     welcome: {
-      title: 'Willkommen bei livetransit',
+      title: 'Willkommen bei Bahnpilot',
       text: 'Busse und Bahnen live auf der Karte, Check-in und Chat an Bord. In vier kurzen Schritten zeigen wir dir, wie alles funktioniert.',
     },
     find: {
@@ -584,7 +583,7 @@ const de = {
   privacy: {
     title: 'Datenschutz',
     updated: 'Stand: 14. Dezember 2026',
-    intro: 'livetransit zeigt Busse und Bahnen live auf der Karte. Hier steht, welche Daten dabei anfallen, wofür und wie lange. Es gibt keine Werbung, kein Tracking und keine Analyse-Tools.',
+    intro: 'Bahnpilot zeigt Busse und Bahnen live auf der Karte. Hier steht, welche Daten dabei anfallen, wofür und wie lange. Es gibt keine Werbung, kein Tracking und keine Analyse-Tools.',
     controllerTitle: 'Verantwortlich',
     controller: 'David Traum, E-Mail: {email}',
     hostingTitle: 'Server und Hosting',

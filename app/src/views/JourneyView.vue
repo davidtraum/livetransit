@@ -443,9 +443,14 @@ async function startCheckin() {
             </p>
           </div>
           <!-- the whole journey with its stations and changes on the map -->
-          <button class="map-open" type="button" :title="t('journeyMap.openTitle')" @click="router.push({ name: 'journeyMap' })">
+          <button
+            class="map-open"
+            type="button"
+            :title="t('journeyMap.openTitle')"
+            :aria-label="t('journeyMap.openTitle')"
+            @click="router.push({ name: 'journeyMap' })"
+          >
             <Icon name="map" />
-            {{ t('journeyMap.open') }}
           </button>
         </header>
 
@@ -772,17 +777,16 @@ async function startCheckin() {
 .map-open {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   flex-shrink: 0;
-  min-height: 40px;
+  width: 40px;
+  height: 40px;
   margin-top: 2px;
-  padding: 0 14px 0 12px;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 50%;
   background: var(--surface);
   color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .map-open:hover {

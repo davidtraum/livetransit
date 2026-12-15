@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'app.livetransit',
-  appName: 'livetransit',
+  appName: 'Bahnpilot',
   webDir: 'dist',
   backgroundColor: '#ffffff',
   plugins: {

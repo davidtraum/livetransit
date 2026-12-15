@@ -20,8 +20,8 @@ import type {
   VehicleTile,
 } from '@shared/types'
 
-/** The deployed worker. The apps load from capacitor://localhost (iOS) or https://localhost (Android) and talk to it. */
-const NATIVE_API_BASE = 'https://livetransit.david-traum.workers.dev'
+/** The deployed worker (bahnpilot.com). The apps load from capacitor://localhost (iOS) or https://localhost (Android) and talk to it. */
+const NATIVE_API_BASE = 'https://bahnpilot.com'
 
 /**
  * Where /api lives: VITE_API_BASE if set (e.g. a worker on the LAN while developing the apps),

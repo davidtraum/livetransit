@@ -1,5 +1,5 @@
 {
-  "name": "@livetransit/worker",
+  "name": "@bahnpilot/worker",
   "private": true,
   "type": "module",
   "scripts": {

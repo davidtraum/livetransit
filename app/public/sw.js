@@ -1,6 +1,6 @@
 // Minimal service worker: makes the web app installable and lets the shell start offline.
 // Live data (/api) and map tiles from other hosts always go to the network.
-const CACHE = 'livetransit-v1'
+const CACHE = 'bahnpilot-v1'
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png']
 
 self.addEventListener('install', (event) => {

@@ -497,7 +497,6 @@ const en: Messages = {
     },
   },
   journeyMap: {
-    open: 'Map',
     openTitle: 'Show the trip with its stations and changes on the map',
     label: 'Trip on the map',
     back: 'Back to the trip',
@@ -520,7 +519,7 @@ const en: Messages = {
     demo: 'Example to try out',
     great: 'Great!',
     welcome: {
-      title: 'Welcome to livetransit',
+      title: 'Welcome to Bahnpilot',
       text: 'Buses and trains live on the map, plus check-in and chat on board. Four quick steps show you how it all works.',
     },
     find: {
@@ -580,7 +579,7 @@ const en: Messages = {
   privacy: {
     title: 'Privacy policy',
     updated: 'Last updated: 14 December 2026',
-    intro: 'livetransit shows buses and trains live on the map. This page explains which data that involves, what for and for how long. There are no ads, no tracking and no analytics tools.',
+    intro: 'Bahnpilot shows buses and trains live on the map. This page explains which data that involves, what for and for how long. There are no ads, no tracking and no analytics tools.',
     controllerTitle: 'Controller',
     controller: 'David Traum, email: {email}',
     hostingTitle: 'Servers and hosting',

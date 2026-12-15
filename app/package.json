@@ -1,5 +1,5 @@
 {
-  "name": "@livetransit/app",
+  "name": "@bahnpilot/app",
   "private": true,
   "type": "module",
   "scripts": {
