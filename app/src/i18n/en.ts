@@ -457,6 +457,7 @@ const en: Messages = {
     },
   },
   journey: {
+    stationInfo: 'Info on {station}',
     walkOnly: 'on foot',
     transfers: 'Direct | 1 change | {n} changes',
     transfer: 'Change',

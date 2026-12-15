@@ -115,8 +115,8 @@ watch(selectedStopId, () => {
 })
 watch(stopTab, () => board.value?.scrollTo({ top: 0 }))
 // the details may show it is no station after all
-watch(hasInfoTab, (has) => {
-  if (!has && stopTab.value === 'info') stopTab.value = 'departures'
+watch([hasInfoTab, stopInfo], ([has, info]) => {
+  if (!has && info && stopTab.value === 'info') stopTab.value = 'departures'
 })
 
 onBeforeUnmount(() => clearInterval(nowTimer))

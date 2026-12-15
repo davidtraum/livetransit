@@ -461,6 +461,7 @@ const de = {
     },
   },
   journey: {
+    stationInfo: 'Infos zu {station}',
     walkOnly: 'zu Fuß',
     transfers: 'Direkt | 1 Umstieg | {n} Umstiege',
     transfer: 'Umstieg',

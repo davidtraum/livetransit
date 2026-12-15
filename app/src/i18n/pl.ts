@@ -467,6 +467,7 @@ const pl: Messages = {
     },
   },
   journey: {
+    stationInfo: 'Informacje o {station}',
     walkOnly: 'pieszo',
     transfers: 'Bez przesiadek | 1 przesiadka | {n} przesiadki | {n} przesiadek',
     transfer: 'Przesiadka',

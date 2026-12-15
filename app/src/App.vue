@@ -20,7 +20,7 @@ import { activeJourney, startJourneySync } from './composables/useJourney'
 import { startGpsFeed } from './composables/useGps'
 import { loadOnboarding } from './composables/useOnboarding'
 import { startSavedSync } from './composables/useSavedJourneys'
-import { selectedStopId } from './composables/useStation'
+import { isStopTab, showStop } from './composables/useStation'
 import { selectedId } from './composables/useTrip'
 import { fetchServerTime } from './lib/api'
 import { restoreLanguage } from './i18n'
@@ -39,11 +39,14 @@ const withSheet = computed(() => route.name === 'trip' || route.name === 'stop' 
 // the URL is the source of truth for which vehicle or station is selected;
 // the chat shows the vehicle you are checked in to
 watch(
-  () => [route.name, route.params.id, checkin.value?.tripId] as const,
-  ([name, param, checkedIn]) => {
+  () => [route.name, route.params.id, checkin.value?.tripId, route.query.tab] as const,
+  ([name, param, checkedIn, tab], old) => {
     const id = typeof param === 'string' && param ? param : null
     selectedId.value = name === 'trip' ? id : name === 'chat' ? (checkedIn ?? null) : null
-    selectedStopId.value = name === 'stop' ? id : null
+    // ?tab=info: the station opens on that tab (e.g. from a station in the journey)
+    // (only when it is asked for anew: a check-in meanwhile must not switch the tab back)
+    const asked = isStopTab(tab) && (tab !== old?.[3] || param !== old?.[1]) ? tab : undefined
+    showStop(name === 'stop' ? id : null, asked)
   },
   { immediate: true },
 )

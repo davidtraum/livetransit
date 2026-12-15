@@ -463,6 +463,7 @@ const it: Messages = {
     },
   },
   journey: {
+    stationInfo: 'Informazioni su {station}',
     walkOnly: 'a piedi',
     transfers: 'Diretto | 1 cambio | {n} cambi',
     transfer: 'Cambio',

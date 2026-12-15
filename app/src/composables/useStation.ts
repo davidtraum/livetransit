@@ -35,6 +35,23 @@ let facilitiesController: AbortController | null = null
 let facilitiesLoadedAt = 0
 /** The tab went back to the board because another station was chosen, which loads its board anyway. */
 let freshStation = false
+/** The tab the next station opens with (default: its departures). */
+let pendingTab: StopTab | null = null
+/** Station whose facilities are being loaded. */
+let facilitiesLoadingFor: string | null = null
+
+const STOP_TABS: readonly StopTab[] = ['departures', 'arrivals', 'info']
+export const isStopTab = (v: unknown): v is StopTab => STOP_TABS.includes(v as StopTab)
+
+/**
+ * Shows a station (null = none), on `tab` if given: a new station opens there,
+ * the one already shown switches to it.
+ */
+export function showStop(id: string | null, tab?: StopTab) {
+  if (id && id !== selectedStopId.value) pendingTab = tab ?? null
+  else if (id && tab) stopTab.value = tab
+  selectedStopId.value = id
+}
 let boardController: AbortController | null = null
 /** Pages loaded beyond the first one; a refresh must keep them. */
 let extraPages = false
@@ -53,6 +70,8 @@ async function loadInfo(id: string) {
 }
 
 async function loadFacilities(id: string) {
+  if (facilitiesLoadingFor === id) return
+  facilitiesLoadingFor = id
   facilitiesController?.abort()
   facilitiesController = new AbortController()
   facilitiesLoading.value = true
@@ -66,6 +85,7 @@ async function loadFacilities(id: string) {
     if ((e as Error).name === 'AbortError') return
     if (selectedStopId.value === id) facilitiesError.value = true
   } finally {
+    if (facilitiesLoadingFor === id) facilitiesLoadingFor = null
     if (selectedStopId.value === id) facilitiesLoading.value = false
   }
 }
@@ -151,14 +171,17 @@ watch(selectedStopId, (id, old) => {
   infoController?.abort()
   boardController?.abort()
   facilitiesController?.abort()
+  facilitiesLoadingFor = null
   clearInterval(timer)
   stopInfo.value = null
   facilities.value = null
   facilitiesLoading.value = false
   facilitiesError.value = false
-  // a new station starts with its departures (its board is loaded below, not by the tab switch)
-  if (stopTab.value === 'info') freshStation = true
-  stopTab.value = 'departures'
+  // a new station starts with its departures, unless asked for another tab (its board is loaded below, not by the tab switch)
+  const tab = (id && pendingTab) || 'departures'
+  pendingTab = null
+  if (stopTab.value === 'info' && tab !== 'info') freshStation = true
+  stopTab.value = tab
   if (!id) {
     boardKind.value = 'departures'
     boardEvents.value = []
@@ -166,9 +189,12 @@ watch(selectedStopId, (id, old) => {
     return
   }
   void loadInfo(id)
+  // the tab may have been on info already, then it does not load them on its own
+  if (tab === 'info') void loadFacilities(id)
   boardEvents.value = []
   // switching the board reloads it on its own
-  if (boardKind.value !== 'departures') boardKind.value = 'departures'
+  const kind = tab === 'info' ? 'departures' : tab
+  if (boardKind.value !== kind) boardKind.value = kind
   else restartBoard(id)
 })
 

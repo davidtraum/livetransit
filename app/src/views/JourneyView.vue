@@ -506,6 +506,13 @@ function changeWalk(r: ChangeRow): string {
   return r.distance ? t('current.change.walkDistance', { duration, distance: formatDistance(r.distance) }) : duration
 }
 
+/** A station of the journey opens its sheet on the map, on the info tab (facilities, elevators). */
+function openStation(s: JourneyStop) {
+  if (s.id) void router.push({ name: 'stop', params: { id: s.id }, query: { tab: 'info' } })
+}
+
+const stationLink = (s: JourneyStop) => (s.id ? { type: 'button', title: t('journey.stationInfo', { station: shortStation(s.name) }) } : {})
+
 const openStops = reactive(new Set<number>())
 function toggleStops(i: number) {
   if (openStops.has(i)) openStops.delete(i)
@@ -905,7 +912,14 @@ function searchConnection() {
                     <s v-if="tm.was" class="t-was">{{ tm.was }}</s>
                   </span>
                   <span class="node" />
-                  <span class="stop-name">{{ shortStation(r.leg.from.name) }}</span>
+                  <component
+                    :is="r.leg.from.id ? 'button' : 'span'"
+                    class="stop-name"
+                    v-bind="stationLink(r.leg.from)"
+                    @click="openStation(r.leg.from)"
+                  >
+                    {{ shortStation(r.leg.from.name) }}
+                  </component>
                   <span v-if="r.leg.from.track" class="track" :class="{ changed: r.leg.from.trackChanged }">
                     {{ trackOf(r.leg, r.leg.from) }}
                   </span>
@@ -937,7 +951,9 @@ function searchConnection() {
                     <li v-for="(m, mi) in r.leg.intermediate" :key="mi" :class="{ past: departed(m), cancelled: m.cancelled }">
                       <span class="t small">{{ formatTime(m.time ?? m.scheduled) }}</span>
                       <span class="mini-node" />
-                      <span class="mid-name">{{ shortStation(m.name) }}</span>
+                      <component :is="m.id ? 'button' : 'span'" class="mid-name" v-bind="stationLink(m)" @click="openStation(m)">
+                        {{ shortStation(m.name) }}
+                      </component>
                     </li>
                   </ul>
                 </div>
@@ -948,7 +964,14 @@ function searchConnection() {
                     <s v-if="tm.was" class="t-was">{{ tm.was }}</s>
                   </span>
                   <span class="node" />
-                  <span class="stop-name">{{ shortStation(r.leg.to.name) }}</span>
+                  <component
+                    :is="r.leg.to.id ? 'button' : 'span'"
+                    class="stop-name"
+                    v-bind="stationLink(r.leg.to)"
+                    @click="openStation(r.leg.to)"
+                  >
+                    {{ shortStation(r.leg.to.name) }}
+                  </component>
                   <span v-if="r.leg.to.track" class="track" :class="{ changed: r.leg.to.trackChanged }">
                     {{ trackOf(r.leg, r.leg.to) }}
                   </span>
@@ -2116,6 +2139,26 @@ button.change:focus-visible {
   background: var(--surface);
   border: 3px solid var(--accent);
   z-index: 1;
+}
+
+button.stop-name,
+button.mid-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.stop-name:hover,
+button.mid-name:hover,
+button.stop-name:focus-visible,
+button.mid-name:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
 }
 
 .mid-name {

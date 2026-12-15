@@ -10,7 +10,7 @@ function placeName(p: UpPlace): string | null {
   return PLACEHOLDER_NAMES.has(p.name) ? null : p.name
 }
 
-/** `withId`: where a ride is boarded or left, so the app can plan onwards from there. */
+/** `withId`: where a ride is boarded or left (to plan onwards from there) and the stops in between (to open them). */
 function toJourneyStop(p: UpPlace, use: 'dep' | 'arr', withId = false): JourneyStop {
   const actual = use === 'dep' ? (p.departure ?? p.arrival) : (p.arrival ?? p.departure)
   const scheduled = use === 'dep' ? (p.scheduledDeparture ?? p.scheduledArrival) : (p.scheduledArrival ?? p.scheduledDeparture)
@@ -46,7 +46,7 @@ function toLeg(leg: UpPlanLeg): JourneyLeg | null {
       cancelled: leg.cancelled ?? false,
       from,
       to,
-      intermediate: (leg.intermediateStops ?? []).map((p) => toJourneyStop(p, 'arr')),
+      intermediate: (leg.intermediateStops ?? []).map((p) => toJourneyStop(p, 'arr', true)),
       runStart: runStart ?? from.time,
       runEnd: runEnd ?? to.time,
     }
