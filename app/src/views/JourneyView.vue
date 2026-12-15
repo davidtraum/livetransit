@@ -751,7 +751,7 @@ function searchConnection() {
             <div v-if="guideView.checkin" class="guide-action">
               <span v-if="guideView.ask" class="guide-ask">{{ t('current.guide.sitIn', { line: guideView.line }) }}</span>
               <button
-                class="btn btn-blue guide-checkin"
+                class="btn btn-primary guide-checkin"
                 type="button"
                 :disabled="loadingTrip === guideView.checkin.tripId"
                 @click="onCheckin(guideView.checkin, $event)"
