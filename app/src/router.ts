@@ -12,7 +12,9 @@ import StatsView from './views/StatsView.vue'
 
 // /datenschutz is the privacy link on Google's sign-in consent screen; the app routes by hash.
 // This must run before createWebHashHistory, which takes the current path as its base.
-if (typeof location !== 'undefined' && location.pathname.replace(/\/+$/, '') === '/datenschutz') history.replaceState(null, '', '/#/datenschutz')
+if (typeof location !== 'undefined' && ['/datenschutz', '/privacy'].includes(location.pathname.replace(/\/+$/, ''))) {
+  history.replaceState(null, '', '/#/privacy')
+}
 
 /** Hash history works the same in the browser and inside the Capacitor webview. */
 export const router = createRouter({
@@ -22,13 +24,21 @@ export const router = createRouter({
     { path: '/trip/:id', name: 'trip', component: TripSheet },
     { path: '/stop/:id', name: 'stop', component: StopSheet },
     { path: '/chat', name: 'chat', component: ChatSheet },
-    { path: '/verbindungen', name: 'planner', component: PlannerView },
-    { path: '/fahrt', name: 'journey', component: JourneyView },
-    { path: '/fahrt/karte', name: 'journeyMap', component: JourneyMapSheet },
-    { path: '/profil', name: 'profile', component: ProfileView },
-    { path: '/profil/statistik', name: 'stats', component: StatsView },
-    { path: '/profil/fahrten', name: 'rides', component: RidesView },
-    { path: '/datenschutz', name: 'privacy', component: PrivacyView },
+    { path: '/connections', name: 'planner', component: PlannerView },
+    { path: '/journey', name: 'journey', component: JourneyView },
+    { path: '/journey/map', name: 'journeyMap', component: JourneyMapSheet },
+    { path: '/profile', name: 'profile', component: ProfileView },
+    { path: '/profile/stats', name: 'stats', component: StatsView },
+    { path: '/profile/rides', name: 'rides', component: RidesView },
+    { path: '/privacy', name: 'privacy', component: PrivacyView },
+    // Former German paths, kept so saved links and bookmarks still work.
+    { path: '/verbindungen', redirect: '/connections' },
+    { path: '/fahrt', redirect: '/journey' },
+    { path: '/fahrt/karte', redirect: '/journey/map' },
+    { path: '/profil', redirect: '/profile' },
+    { path: '/profil/statistik', redirect: '/profile/stats' },
+    { path: '/profil/fahrten', redirect: '/profile/rides' },
+    { path: '/datenschutz', redirect: '/privacy' },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

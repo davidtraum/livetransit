@@ -311,7 +311,7 @@ async function confirmDelete() {
         <h2 class="section">{{ t('profile.rides') }}</h2>
         <p v-if="!account.rideCount" class="card empty">{{ t('profile.noRides') }}</p>
         <template v-else>
-          <RouterLink class="card nav-card" to="/profil/statistik" :aria-label="t('stats.open')">
+          <RouterLink class="card nav-card" to="/profile/stats" :aria-label="t('stats.open')">
             <span class="nav-icon"><Icon name="chart" /></span>
             <span class="nav-text">
               <b>{{ t('stats.title') }}</b>
@@ -319,7 +319,7 @@ async function confirmDelete() {
             </span>
             <Icon name="chevron" class="nav-chevron" />
           </RouterLink>
-          <RouterLink class="card nav-card" to="/profil/fahrten" :aria-label="t('rides.open')">
+          <RouterLink class="card nav-card" to="/profile/rides" :aria-label="t('rides.open')">
             <span class="nav-icon"><Icon name="history" /></span>
             <span class="nav-text">
               <b>{{ t('rides.title') }}</b>
@@ -359,7 +359,7 @@ async function confirmDelete() {
         </div>
       </template>
 
-      <p class="privacy-link"><RouterLink to="/datenschutz">{{ t('profile.privacyLink') }}</RouterLink></p>
+      <p class="privacy-link"><RouterLink to="/privacy">{{ t('profile.privacyLink') }}</RouterLink></p>
     </div>
 
     <input ref="fileInput" class="file" type="file" accept="image/*" tabindex="-1" aria-hidden="true" @change="onFile" />

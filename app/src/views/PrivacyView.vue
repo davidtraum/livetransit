@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 
-/** Privacy policy, reachable from the profile and at /datenschutz (the link on Google's consent screen). */
+/** Privacy policy, reachable from the profile and at /privacy (also /datenschutz, the link on Google's consent screen). */
 const { t } = useI18n()
 const router = useRouter()
 
@@ -12,7 +12,7 @@ const sections = ['hosting', 'map', 'location', 'chat', 'account', 'device', 'le
 
 function back() {
   if (window.history.state?.back) router.back()
-  else void router.push('/profil')
+  else void router.push('/profile')
 }
 </script>
 

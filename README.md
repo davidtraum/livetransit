@@ -41,7 +41,7 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Fuß geht, orange/rot bei knappem oder gefährdetem Anschluss), Umstiege mit Umsteigezeit, Fußweg und „Alternative finden“
   (plant den Rest ab dem Ausstieg vor diesem Umstieg neu); „Jetzt“ dort, wo man gerade ist (nächster
   Halt, Abfahrt in …), Erledigtes blass; ein Kartensymbol öffnet ein fahrendes Fahrzeug live auf der Karte.
-  **Fahrt auf der Karte:** „Karte“ oben neben dem Ziel zeigt die ganze Fahrt auf der Karte (`#/fahrt/karte`): jede
+  **Fahrt auf der Karte:** „Karte“ oben neben dem Ziel zeigt die ganze Fahrt auf der Karte (`#/journey/map`): jede
   Fahrt entlang der Gleise in der Farbe ihres Verkehrsmittels (Erledigtes grau), Halte unterwegs als kleine Punkte,
   Start und Ziel gefüllt, Umstiege als Ring mit „Umstieg · 12 min“, Fußwege zwischen zwei Bahnhöfen gepunktet. Die
   Karte zeigt dann nur die Fahrt: keine anderen Fahrzeuge und Bahnhöfe, keine Suchleiste, keine Status-Pillen und kein

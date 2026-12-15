@@ -19,7 +19,7 @@ const router = useRouter()
 
 function back() {
   if (window.history.state?.back) router.back()
-  else void router.push('/profil')
+  else void router.push('/profile')
 }
 
 const { rides, loading, failed, now, load } = useRideHistory()
@@ -284,7 +284,7 @@ const openRecord = ref<string | null>(null)
             </li>
           </ul>
 
-          <RouterLink class="btn all-rides" to="/profil/fahrten">{{ t('rides.open') }}</RouterLink>
+          <RouterLink class="btn all-rides" to="/profile/rides">{{ t('rides.open') }}</RouterLink>
         </template>
       </template>
     </div>

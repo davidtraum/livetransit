@@ -18,7 +18,7 @@ const router = useRouter()
 
 function back() {
   if (window.history.state?.back) router.back()
-  else void router.push('/profil')
+  else void router.push('/profile')
 }
 
 const { rides, loading, failed, load, remove } = useRideHistory()

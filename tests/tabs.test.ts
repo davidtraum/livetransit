@@ -23,13 +23,13 @@ function makeRouter(history: RouterHistory = createMemoryHistory()) {
       { path: '/trip/:id', name: 'trip', component: page },
       { path: '/stop/:id', name: 'stop', component: page },
       { path: '/chat', name: 'chat', component: page },
-      { path: '/verbindungen', name: 'planner', component: page },
-      { path: '/fahrt', name: 'journey', component: page },
-      { path: '/fahrt/karte', name: 'journeyMap', component: page },
-      { path: '/profil', name: 'profile', component: page },
-      { path: '/profil/statistik', name: 'stats', component: page },
-      { path: '/profil/fahrten', name: 'rides', component: page },
-      { path: '/datenschutz', name: 'privacy', component: page },
+      { path: '/connections', name: 'planner', component: page },
+      { path: '/journey', name: 'journey', component: page },
+      { path: '/journey/map', name: 'journeyMap', component: page },
+      { path: '/profile', name: 'profile', component: page },
+      { path: '/profile/stats', name: 'stats', component: page },
+      { path: '/profile/rides', name: 'rides', component: page },
+      { path: '/privacy', name: 'privacy', component: page },
     ],
   })
 }
@@ -79,12 +79,12 @@ describe('the tab looked at last', () => {
   it('opens a profile page as the profile', async () => {
     const first = makeRouter()
     await restoreTab(first)
-    await first.push('/profil/statistik')
+    await first.push('/profile/stats')
     expect(stored.get(KEY)).toBe('profile')
 
     const next = makeRouter()
     await restoreTab(next)
-    expect(next.currentRoute.value.fullPath).toBe('/profil')
+    expect(next.currentRoute.value.fullPath).toBe('/profile')
   })
 
   it('gives way to a link the app was started with', async () => {
@@ -100,10 +100,10 @@ describe('the tab looked at last', () => {
   it('remembers every change of tab, but not pages outside the tabs', async () => {
     const router = makeRouter()
     await restoreTab(router)
-    await router.push('/fahrt')
+    await router.push('/journey')
     expect(stored.get(KEY)).toBe('journey')
     await router.push('/chat')
-    await router.push('/datenschutz')
+    await router.push('/privacy')
     expect(stored.get(KEY)).toBe('journey')
     await router.push('/trip/abc')
     expect(stored.get(KEY)).toBe('map')
