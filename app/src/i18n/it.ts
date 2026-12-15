@@ -539,7 +539,7 @@ const it: Messages = {
       hint: 'Tocca “Check-in”',
     },
     chat: {
-      title: 'Condividi le tue pene con tutto il treno',
+      title: 'Mal comune, mezzo gaudio',
       text: 'Di nuovo in ritardo? Nella chat di bordo scrivi con tutti quelli che hanno fatto il check-in sullo stesso mezzo: guasti, coincidenze perse o semplicemente per sfogarti.',
       hintField: 'Tocca il campo di testo',
       hintSend: 'Tocca “Invia”',

@@ -543,7 +543,7 @@ const pl: Messages = {
       hint: 'Dotknij „Zamelduj się”',
     },
     chat: {
-      title: 'Ponarzekaj z całym pociągiem',
+      title: 'Dzielony smutek to pół smutku',
       text: 'Znowu opóźnienie? Na czacie pokładowym piszesz ze wszystkimi zameldowanymi w tym samym pojeździe – o utrudnieniach, uciekających przesiadkach albo po prostu, żeby się wygadać.',
       hintField: 'Dotknij pola tekstowego',
       hintSend: 'Dotknij „Wyślij”',

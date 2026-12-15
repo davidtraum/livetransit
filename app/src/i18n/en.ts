@@ -533,7 +533,7 @@ const en: Messages = {
       hint: 'Tap “Check in”',
     },
     chat: {
-      title: 'Share the pain with the whole train',
+      title: 'A trouble shared is a trouble halved',
       text: 'Delayed again? In the on-board chat you write with everyone checked in on the same vehicle – about disruptions, missed connections or just to let off steam.',
       hintField: 'Tap the text field',
       hintSend: 'Tap “Send”',

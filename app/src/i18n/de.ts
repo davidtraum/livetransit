@@ -537,7 +537,7 @@ const de = {
       hint: 'Tipp auf „Einchecken“',
     },
     chat: {
-      title: 'Teil dein Leid mit dem ganzen Zug',
+      title: 'Geteiltes Leid ist halbes Leid',
       text: 'Schon wieder Verspätung? Im Chat an Bord schreibst du mit allen, die im selben Fahrzeug eingecheckt sind – über Störungen, verpasste Anschlüsse oder einfach, um Dampf abzulassen.',
       hintField: 'Tipp ins Textfeld',
       hintSend: 'Tipp auf „Senden“',
