@@ -50,7 +50,7 @@ function error(status: number, message: string): Response {
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 /** Bump when the response format changes, so edge-cached entries of the old format are ignored. */
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
 
 async function handleTile(z: number, x: number, y: number, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!isValidTile(z, x, y)) return error(400, 'invalid tile')

@@ -33,6 +33,7 @@ const de = {
     tram: 'Tram',
     bus: 'Bus',
     coach: 'Fernbus',
+    other: 'Unbekanntes Verkehrsmittel',
   },
   time: {
     today: 'Heute',
@@ -142,6 +143,7 @@ const de = {
     suburban: 'Meine S-Bahn',
     subway: 'Meine U-Bahn',
     monorail: 'Meine Schwebebahn',
+    other: 'Meine Fahrt',
     tram: 'Meine Tram',
     bus: 'Mein Bus',
     open: 'Fahrt öffnen',

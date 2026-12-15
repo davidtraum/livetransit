@@ -28,7 +28,8 @@ function toJourneyStop(p: UpPlace, use: 'dep' | 'arr', withId = false): JourneyS
 
 /** null = a vehicle we cannot show (e.g. a ferry), so the whole connection is dropped. */
 function toLeg(leg: UpPlanLeg): JourneyLeg | null {
-  const group = toModeGroup(leg.mode)
+  const line = (leg.displayName || leg.routeShortName || '').trim()
+  const group = toModeGroup(leg.mode, line)
   if (group && leg.tripId) {
     const from = toJourneyStop(leg.from, 'dep', true)
     const to = toJourneyStop(leg.to, 'arr', true)
@@ -37,7 +38,7 @@ function toLeg(leg: UpPlanLeg): JourneyLeg | null {
     return {
       kind: 'transit',
       tripId: leg.tripId,
-      line: (leg.displayName || leg.routeShortName || '').trim() || '?',
+      line: line || '?',
       mode: group,
       headsign: leg.headsign?.trim() || null,
       operator: leg.agencyName?.trim() || null,
