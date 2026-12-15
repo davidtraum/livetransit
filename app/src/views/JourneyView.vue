@@ -9,6 +9,7 @@ import AlightSheet from '@/components/AlightSheet.vue'
 import AlternativesSheet from '@/components/AlternativesSheet.vue'
 import Icon from '@/components/Icon.vue'
 import LineBadge from '@/components/LineBadge.vue'
+import NavSheet from '@/components/NavSheet.vue'
 import { chatUnread } from '@/composables/useChat'
 import { checkin, endCheckin, startCheckin as checkInTo } from '@/composables/useCheckin'
 import {
@@ -43,7 +44,7 @@ import {
   unboardable,
   type JourneyIssue,
 } from '@/lib/journey'
-import { mapsNavLink } from '@/lib/navigation'
+import type { NavTarget } from '@/lib/navigation'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
@@ -240,11 +241,15 @@ const guide = computed(() => {
 const inTime = (seconds: number) => formatDuration(Math.max(60, seconds))
 const rideAt = (i: number) => j.value?.legs[i] as JourneyTransitLeg
 
-/** The way there in Google Maps: to the spot of the stop from the vehicle's live data if loaded, else by its name. */
-function navLink(leg: JourneyTransitLeg): string {
+/** Where the way there leads: the spot of the stop from the vehicle's live data if loaded, else its name. */
+const navTarget = ref<NavTarget | null>(null)
+const navOpen = ref(false)
+
+function openNav(leg: JourneyTransitLeg) {
   const trip = journeyTrips.value[leg.tripId]
   const stop = trip ? trip.stops[findStop(trip.stops, leg.from, 'dep')] : undefined
-  return mapsNavLink({ name: leg.from.name, lat: stop?.lat, lon: stop?.lon })
+  navTarget.value = { name: leg.from.name, lat: stop?.lat, lon: stop?.lon }
+  navOpen.value = true
 }
 
 /** "Gleis" or "Steig", and whether it is another one than planned */
@@ -631,16 +636,16 @@ function searchConnection() {
                   <span class="dep-label">{{ trackLabel(guideView.ride) }}</span>
                   <b class="dep-value">{{ guideView.ride.from.track }}</b>
                 </p>
-                <a
+                <button
                   class="dep-nav"
-                  :href="navLink(guideView.ride)"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  type="button"
+                  aria-haspopup="dialog"
                   :title="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
                   :aria-label="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
+                  @click="openNav(guideView.ride)"
                 >
                   <Icon name="navigate" />
-                </a>
+                </button>
               </div>
             </template>
             <div v-if="guideView.checkin" class="guide-action">
@@ -872,6 +877,7 @@ function searchConnection() {
         <button class="end-btn" type="button" @click="end">{{ t('current.end') }}</button>
 
         <AlternativesSheet :open="altOpen" :at="altAt" @close="closeAlternatives" @live="showOnMap" />
+        <NavSheet :open="navOpen" :target="navTarget" @close="navOpen = false" />
         <AlightSheet
           v-if="checkinPick"
           :open="pickOpen"
@@ -1705,6 +1711,9 @@ h1 {
 .dep-nav {
   display: flex;
   flex: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
   flex-direction: column;
   align-items: center;
   justify-content: center;

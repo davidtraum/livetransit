@@ -480,7 +480,16 @@ const de = {
       bayChanged: 'Neuer Steig',
       sameTrack: 'Gleiches Gleis',
       sameBay: 'Gleicher Steig',
-      navigateTitle: 'Weg zu {stop} in Google Maps',
+      navigateTitle: 'Weg zu {stop}',
+      navigateHint: 'Öffnen mit …',
+      navApp: {
+        google: 'Google Maps',
+        apple: 'Apple Karten',
+        citymapper: 'Citymapper',
+        here: 'HERE WeGo',
+        osm: 'OpenStreetMap',
+        geo: 'Andere App …',
+      },
       blocked: {
         change: 'Umstieg in {stop} nicht möglich',
         start: 'Diese Verbindung klappt so nicht',
