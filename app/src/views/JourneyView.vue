@@ -158,12 +158,7 @@ const rows = computed<Row[]>(() => {
       return
     }
     if (prev === null) {
-      // to the first stop: from the address searched from; done once the clock says so
-      for (const w of walks) {
-        const past = pos.kind !== 'before' || w.leg.arr <= now.value
-        out.push({ kind: 'walk', key: `w${w.i}`, leg: w.leg, place: w.leg.from ?? a.value?.fromLabel ?? null, to: false, past })
-      }
-      // then waiting there, until it leaves
+      // no walk to the first stop (the guide on top tells when to set off): only waiting there, until it leaves
       if (pos.kind === 'before' && !unboardable(leg)) out.push({ kind: 'wait', key: `s${i}`, leg, past: false })
     } else {
       const c = changeTimes(jj, prev, i)
@@ -211,8 +206,8 @@ const rows = computed<Row[]>(() => {
 const showGoal = computed(() => !!gap.value || ended.value || rows.value[rows.value.length - 1]?.kind !== 'ride')
 
 /**
- * The row with the circle beside it: where you are. On a ride its card, changing the change; before the start on
- * the way to the first stop, then waiting there; after the last ride on the way to the goal, then at the goal.
+ * The row with the circle beside it: where you are. On a ride its card, changing the change; before the start
+ * waiting at the first stop; after the last ride on the way to the goal, then at the goal.
  */
 const here = computed<string | null>(() => {
   const pos = journeyPos.value
@@ -220,10 +215,7 @@ const here = computed<string | null>(() => {
   if (pos.kind === 'ride') return `r${pos.leg}`
   if (pos.kind === 'change') return `c${pos.leg}`
   const list = rows.value
-  if (pos.kind === 'before') {
-    const walk = list.find((r) => r.kind === 'walk' && !r.to && !r.past)
-    return walk?.key ?? list.find((r) => r.kind === 'wait')?.key ?? `r${pos.leg}`
-  }
+  if (pos.kind === 'before') return list.find((r) => r.kind === 'wait')?.key ?? `r${pos.leg}`
   const walk = list.find((r) => r.kind === 'walk' && r.to && !r.past)
   return walk?.key ?? (gap.value ? 'gap' : 'goal')
 })
@@ -701,6 +693,7 @@ function searchConnection() {
             <p v-else-if="r.kind === 'wait'" class="line">
               <span class="line-text">
                 <b :class="{ changed: r.leg.from.trackChanged }">{{ waitText(r.leg) }}</b>
+                <template v-if="r.leg.from.track"> · {{ r.leg.from.name }}</template>
               </span>
               <!-- how long still, once you are there (on the way there, the guide on top tells when to set off) -->
               <b v-if="here === r.key" class="line-end">{{ inTime((r.leg.from.time ?? r.leg.from.scheduled ?? now) - now) }}</b>
