@@ -281,6 +281,42 @@ npm test
 npm run typecheck
 ```
 
+### Store-Screenshots
+
+Die Screenshots für App Store und Google Play zeigen die echte App, aber ohne Server: im Screenshot-Modus
+(`app/shot.html`, nur im Dev-Server) steht die Uhr auf einem aufgezeichneten Moment, die API antwortet aus
+`app/src/screenshots/data/scene.json`, der Gerätespeicher ist leer und das GPS sitzt im Zug. Um jede Szene kommt ein
+Rahmen mit Überschrift auf Bahnpilot-Grün und einem iPhone, iPad oder Android-Gerät.
+
+| Nr. | Szene  | Überschrift (`screenshots.*` in den Sprachdateien) | Was die App zeigt                                       |
+| --- | ------ | -------------------------------------------------- | ------------------------------------------------------- |
+| 1   | `find` | Wo ist dein Zug?                                   | Karte von Köln mit allen Fahrzeugen                     |
+| 2   | `chat` | Geteiltes Leid ist halbes Leid                     | Chat an Bord der verspäteten S-Bahn                     |
+| 3   | `live` | Check-in mit Live-Updates                          | Fahrt-Tab: eingecheckt, Verspätung, Umstieg             |
+| 4   | `gps`  | Verbesserte Positionsdaten über GPS                | Fahrt-Sheet mit „GPS“-Plakette, Kamera folgt dem Zug    |
+
+Formate (`app/src/screenshots/formats.ts`): App Store iPhone 6,9" (1320×2868) und iPad 13" (2064×2752), Google Play
+Phone (1080×1920) und Tablet 10" (1600×2560). Die Chatnachrichten sind die des Onboardings (`onboarding.chat.*`).
+
+```bash
+npm run dev            # dann http://localhost:5173/screenshots.html: alle Szenen, Format und Sprache wählbar
+npm run screenshots    # alle Formate × Sprachen × Szenen als PNG nach store-screenshots/<store>/<format>/<lang>/
+npm run screenshots -- --format iphone-6.9,android-phone --lang de --scene chat   # nur ein Teil
+```
+
+`npm run screenshots` nutzt einen laufenden Dev-Server oder startet einen eigenen. Es braucht einmalig
+`npx playwright install chromium` (oder `CHROMIUM_PATH=…` für ein anderes Chromium) und Internet für die
+Kartenkacheln. Die PNGs haben keinen Alphakanal, wie es beide Stores verlangen.
+
+```bash
+npm run screenshots:record                                         # neue Daten: Köln Hbf, jetzt
+npm run screenshots:record -- --lat 52.525 --lon 13.369 --name Berlin
+```
+
+Nimmt Fahrzeuge und Bahnhöfe rund um den Punkt von `https://bahnpilot.com` auf und sucht eine S-Bahn oder einen
+Regionalzug in der Nähe als Zug zum Einchecken, mit Umstieg am Ausstieg. Dieser Zug ist dann überall 12 min zu
+spät, wie es der Chat sagt. Am besten tagsüber unter der Woche aufnehmen, dann ist die Karte voll.
+
 ## Deployment
 
 ### Web-App + API (ein Worker)

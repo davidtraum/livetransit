@@ -573,6 +573,13 @@ const en: Messages = {
       university: 'University',
     },
   },
+  screenshots: {
+    find: 'Where’s your train?',
+    chat: 'A trouble shared is a trouble halved',
+    live: 'Check in for live updates',
+    gps: 'More accurate positions via GPS',
+    me: 'Noah',
+  },
   privacy: {
     title: 'Privacy policy',
     updated: 'Last updated: 15 December 2026',

@@ -577,6 +577,15 @@ const de = {
       university: 'Universität',
     },
   },
+  screenshots: {
+    /** headlines of the store screenshots (npm run screenshots), not shown in the app */
+    find: 'Wo ist dein Zug?',
+    chat: 'Geteiltes Leid ist halbes Leid',
+    live: 'Check-in mit Live-Updates',
+    gps: 'Verbesserte Positionsdaten über GPS',
+    /** your own name in the chat of the screenshots */
+    me: 'Lena',
+  },
   privacy: {
     title: 'Datenschutz',
     updated: 'Stand: 15. Dezember 2026',

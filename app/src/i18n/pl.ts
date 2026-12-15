@@ -583,6 +583,13 @@ const pl: Messages = {
       university: 'Uniwersytet',
     },
   },
+  screenshots: {
+    find: 'Gdzie jest twój pociąg?',
+    chat: 'Dzielony smutek to pół smutku',
+    live: 'Zameldowanie i\u00a0aktualizacje na żywo',
+    gps: 'Dokładniejsza pozycja dzięki GPS',
+    me: 'Zosia',
+  },
   privacy: {
     title: 'Polityka prywatności',
     updated: 'Stan na: 15 grudnia 2026',

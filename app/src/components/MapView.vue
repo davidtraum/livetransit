@@ -802,7 +802,8 @@ function onMapClick(e: MapMouseEvent) {
 
 function setUserPosition() {
   const p = userPosition.value
-  if (!map || !p) return
+  // a fix can come before the style has loaded (a check-in resumed at start); the load handler draws it then
+  if (!map || !p || !map.getLayer('me-accuracy')) return
   void source('me')?.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: {} })
   // radius in pixels doubles with every zoom level: r(z) = r(0) * 2^z
   const r0 = (p.accuracy * 512) / (40_075_016.686 * Math.cos((p.lat * Math.PI) / 180))

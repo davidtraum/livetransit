@@ -10,3 +10,6 @@ app/android/app/build/
 app/android/.gradle/
 app/ios/App/build/
 app/ios/App/Pods/
+
+# store screenshots (npm run screenshots)
+store-screenshots/

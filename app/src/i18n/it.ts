@@ -579,6 +579,13 @@ const it: Messages = {
       university: 'Università',
     },
   },
+  screenshots: {
+    find: 'Dov’è il tuo treno?',
+    chat: 'Mal comune, mezzo gaudio',
+    live: 'Check-in con aggiornamenti in tempo reale',
+    gps: 'Posizioni più precise grazie al GPS',
+    me: 'Luca',
+  },
   privacy: {
     title: 'Informativa sulla privacy',
     updated: 'Aggiornata al 15 dicembre 2026',
