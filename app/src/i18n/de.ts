@@ -196,7 +196,7 @@ const de = {
       nameRejected: 'Dieser Name ist nicht erlaubt. Bitte wähl einen anderen.',
       nameRejectedLater: 'Dein Name ist nicht erlaubt. Wähl bitte einen anderen, deine Nachricht bleibt stehen.',
       textInvalid: 'Eine Nachricht darf höchstens {max} Zeichen haben.',
-      rejected: 'Nachricht abgelehnt: Sie ist anstößig. Bitte formulier sie anders.',
+      rejected: 'Nachricht abgelehnt',
       rateLimited: 'Nicht so schnell. Warte einen Moment.',
       failed: 'Senden hat nicht geklappt. Bist du online?',
       profileNameRejected: 'Dein Name ist nicht erlaubt. Ändere ihn im Profil.',

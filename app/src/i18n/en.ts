@@ -192,7 +192,7 @@ const en: Messages = {
       nameRejected: 'This name is not allowed. Please choose another one.',
       nameRejectedLater: 'Your name is not allowed. Please choose another one, your message is kept.',
       textInvalid: 'A message can have at most {max} characters.',
-      rejected: 'Message turned down: it is offensive. Please put it differently.',
+      rejected: 'Message turned down',
       rateLimited: 'Not so fast. Wait a moment.',
       failed: 'Sending did not work. Are you online?',
       profileNameRejected: 'Your name is not allowed. Change it in your profile.',

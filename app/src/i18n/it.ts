@@ -198,7 +198,7 @@ const it: Messages = {
       nameRejected: 'Questo nome non è consentito. Scegline un altro.',
       nameRejectedLater: 'Il tuo nome non è consentito. Scegline un altro, il tuo messaggio resta qui.',
       textInvalid: 'Un messaggio può avere al massimo {max} caratteri.',
-      rejected: 'Messaggio rifiutato perché offensivo. Prova a riformularlo.',
+      rejected: 'Messaggio rifiutato',
       rateLimited: 'Non così in fretta. Aspetta un momento.',
       failed: 'Invio non riuscito. Sei online?',
       profileNameRejected: 'Il tuo nome non è consentito. Cambialo nel profilo.',

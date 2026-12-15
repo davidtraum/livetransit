@@ -201,7 +201,7 @@ const pl: Messages = {
       nameRejected: 'Ta nazwa jest niedozwolona. Wybierz inną.',
       nameRejectedLater: 'Twoja nazwa jest niedozwolona. Wybierz inną, wiadomość zostanie zachowana.',
       textInvalid: 'Wiadomość może mieć maksymalnie {max} znaków.',
-      rejected: 'Wiadomość odrzucona: jest obraźliwa. Sformułuj ją inaczej.',
+      rejected: 'Wiadomość odrzucona',
       rateLimited: 'Nie tak szybko. Poczekaj chwilę.',
       failed: 'Nie udało się wysłać. Czy masz połączenie z internetem?',
       profileNameRejected: 'Twoja nazwa jest niedozwolona. Zmień ją w profilu.',
