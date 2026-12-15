@@ -671,7 +671,7 @@ function searchConnection() {
           </button>
         </div>
 
-        <!-- the course: a card per ride, what lies between as a line, and on the left a blinking dot where you are -->
+        <!-- the course: a card per ride, what lies between as a line; where you are, a green bar along its left edge -->
         <ol class="course">
           <li
             v-for="r in rows"
@@ -680,7 +680,8 @@ function searchConnection() {
             :class="[r.kind, r.kind === 'change' ? r.issue?.severity : null, { past: r.past, here: here === r.key }]"
           >
             <template v-if="here === r.key">
-              <span class="mark" aria-hidden="true" />
+              <!-- on a ride, the bar sits inside its card -->
+              <span v-if="r.kind !== 'ride'" class="mark" aria-hidden="true" />
               <span class="sr-only">{{ t('current.here') }}</span>
             </template>
 
@@ -728,6 +729,7 @@ function searchConnection() {
               :class="{ current: r.current, cancelled: r.leg.cancelled, 'has-actions': !r.past }"
               :style="{ '--accent': MODE_STYLE[r.leg.mode].color }"
             >
+              <span v-if="here === r.key" class="mark" aria-hidden="true" />
               <div class="card-head">
                 <div class="ride-head">
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
@@ -1094,49 +1096,62 @@ h1 {
   color: var(--red-dark);
 }
 
-/* ---- the course: a card per ride, lines between, on the left a blinking dot where you are ---- */
+/* ---- the course: a card per ride, lines between, a green bar along the edge of where you are ---- */
 .course {
-  /* room on the left for the dot, also where it is not, so nothing moves when it moves on */
-  --gutter: 40px;
+  /* the bar on the left: narrow, inside the inset the lines have anyway, so it takes no room and nothing moves when it moves on */
+  --mark-w: 4px;
+  /* lines start as far in as the content of the cards (their border and padding), clear of the bar */
+  --inset: 13px;
   list-style: none;
   margin: 14px 0 0;
   padding: 0;
 }
 
 .step {
-  display: grid;
-  grid-template-columns: var(--gutter) minmax(0, 1fr);
-  align-items: start;
-  padding-bottom: 10px;
+  --step-gap: 10px;
+  position: relative;
+  padding-bottom: var(--step-gap);
 }
 
 .step:last-child {
-  padding-bottom: 0;
-}
-
-.step > :not(.mark) {
-  grid-column: 2;
+  --step-gap: 0px;
 }
 
 .step.past {
   opacity: 0.5;
 }
 
-/* where you are: a ring with a dot, blinking, halfway down the step it stands before */
+/* where you are: a green bar, gently pulsing, along the left edge of the step */
 .mark {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: center;
-  justify-self: start;
-  box-sizing: border-box;
-  width: 22px;
-  height: 22px;
-  margin-left: 4px;
-  border: 3px solid var(--green);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--green) 0 4px, var(--surface) 4.5px);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 50%, transparent);
-  animation: ping 1.8s ease-out infinite;
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: var(--step-gap);
+  left: 0;
+  width: var(--mark-w);
+  border-radius: calc(var(--mark-w) / 2);
+  background: var(--green);
+  animation: beat 1.8s ease-in-out infinite;
+}
+
+.gap-box {
+  padding-left: var(--inset);
+}
+
+/* on a ride: inside its card, cut to its rounded corners */
+.step.here > .card {
+  overflow: hidden;
+}
+
+.card > .mark {
+  bottom: 0;
+  border-radius: 0;
+}
+
+@keyframes beat {
+  50% {
+    opacity: 0.55;
+  }
 }
 
 .sr-only {
@@ -1161,7 +1176,7 @@ h1 {
   gap: 4px 8px;
   min-height: 24px;
   margin: 0;
-  padding: 0 4px;
+  padding: 0 4px 0 var(--inset);
   font-size: 15px;
   font-weight: 500;
   color: var(--ink-soft);
