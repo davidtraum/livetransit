@@ -896,9 +896,9 @@ function searchConnection() {
                 >
                   <Icon name="follow" />
                 </button>
-                <!-- other ways instead of this ride: the alternatives -->
+                <!-- other ways instead of this ride: the alternatives (in the bar along the bottom, when the card has one) -->
                 <button
-                  v-if="canEdit(r)"
+                  v-if="canEdit(r) && !hasActions(r)"
                   class="edit"
                   type="button"
                   aria-haspopup="dialog"
@@ -992,6 +992,18 @@ function searchConnection() {
                   <Icon name="chat" />
                   <span class="act-label">{{ t('chat.open') }}</span>
                   <span v-if="chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
+                </button>
+                <!-- other ways instead of this ride: the alternatives, just an icon at the far end -->
+                <button
+                  v-if="canEdit(r)"
+                  class="act act-icon"
+                  type="button"
+                  aria-haspopup="dialog"
+                  :title="t('current.editRide', { line: lineName(r.leg.line) || modeLabel(r.leg.mode) })"
+                  :aria-label="t('current.editRide', { line: lineName(r.leg.line) || modeLabel(r.leg.mode) })"
+                  @click="editRide(r, $event)"
+                >
+                  <Icon name="edit" />
                 </button>
               </div>
             </article>
@@ -2058,6 +2070,14 @@ button.change:focus-visible {
   font-weight: 600;
 }
 
+/* the icon-only button at the far end: only as wide as it needs, its icon muted like in the card head */
+.act.act-icon {
+  flex: 0 0 auto;
+  width: 52px;
+  padding: 0;
+  color: var(--ink-mute);
+}
+
 .act .unread {
   min-width: 18px;
   height: 18px;
@@ -2191,7 +2211,7 @@ button.change:focus-visible {
 
 /* a very narrow screen: in the bar the icons go above their labels, so the labels still fit */
 @media (max-width: 360px) {
-  .act {
+  .act:not(.act-icon) {
     flex-direction: column;
     gap: 2px;
     min-height: 54px;
