@@ -1,5 +1,5 @@
 import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_WINDOW_SECONDS, tileBounds } from '../../shared/tiles'
-import type { StopEventKind, StopTile } from '../../shared/types'
+import type { StopEventKind, StopInfo, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { ACCOUNT } from '../../shared/account'
 import { cleanSavedState, SAVED } from '../../shared/saved'
@@ -11,13 +11,14 @@ import type { PostResult } from './chatRoom'
 import { parseClaim, parseEnd, parseReport, parseStarted } from './checkins'
 import { searchOrigin, toPlaceMatches, UPSTREAM_RESULTS } from './geocode'
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
-import { boardRequests, DbTracks, planRequests, tripRequests, type TrackRequest } from './dbTracks'
+import { boardRequests, DbTracks, planRequests, stopPlaceDhid, tripRequests, type TrackRequest } from './dbTracks'
+import { buildFacilities, DbApiError, DbStations, type StadaStation } from './dbStations'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
 import { ALL_MODE_GROUPS, parseModeGroups } from '../../shared/modes'
 import { buildTripDetails } from './trip'
 import { jevAsk, moderate } from './moderation'
-import { OpenBoards, openBoardsAuth } from './openBoards'
+import { OpenBoards, openBoardsAuth, OpenBoardsError } from './openBoards'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
 import { loadTile } from './vehicles'
 
@@ -140,15 +141,70 @@ function validStopId(id: string | null): id is string {
   return !!id && id.length <= 300
 }
 
+const stopInfoCached = (id: string, env: Env, ctx: ExecutionContext) =>
+  cached(`v${CACHE_VERSION}:stop:${id}`, DAY, ctx, async () => JSON.stringify(buildStopInfo(await new Upstream(env).stopDetails(id))))
+
 async function handleStopInfo(id: string | null, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!validStopId(id)) return error(400, 'missing stop id')
   try {
-    const { body, source } = await cached(`v${CACHE_VERSION}:stop:${id}`, DAY, ctx, async () =>
-      JSON.stringify(buildStopInfo(await new Upstream(env).stopDetails(id))),
-    )
+    const { body, source } = await stopInfoCached(id, env, ctx)
     return json(body, { maxAge: 3600, source })
   } catch (e) {
     if (isNotFound(e)) return error(404, 'stop not found')
+    throw e
+  }
+}
+
+/* ---- facilities of German stations from DB (see dbStations.ts) ---- */
+
+/** Elevators break and get fixed: the answer is kept this long. */
+const STATION_TTL_SECONDS = 300
+/** The board that names the StaDa number of a stop place: from a little before now to this far ahead (OpenBoards allows 8 h). */
+const NUMBER_BOARD_SECONDS = 6 * 3600
+
+/** The StaDa number of a stop: from an OpenBoards board, else by searching StaDa near the stop; null if DB does not know it. */
+async function stationNumber(id: string, dhid: string, db: DbStations, env: Env, ctx: ExecutionContext): Promise<number | null> {
+  const auth = openBoardsAuth(env)!
+  const { body } = await cached(`v${CACHE_VERSION}:db:stada-number:${dhid}`, DAY, ctx, async () => {
+    const now = nowSeconds()
+    try {
+      const n = await new OpenBoards(auth).stationNumber(dhid, now - 1800, now + NUMBER_BOARD_SECONDS)
+      if (n) return JSON.stringify(n)
+    } catch (e) {
+      console.warn(`db station number ${dhid}`, e instanceof Error ? e.message : e)
+    }
+    const info = JSON.parse((await stopInfoCached(id, env, ctx)).body) as StopInfo
+    const found = await db.findStation(info.name, info.lon, info.lat)
+    return JSON.stringify(found?.number ?? null)
+  })
+  return JSON.parse(body) as number | null
+}
+
+async function handleStation(id: string | null, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (!validStopId(id)) return error(400, 'missing stop id')
+  const auth = openBoardsAuth(env)
+  const dhid = stopPlaceDhid(id)
+  // not in Germany, or no access to the DB API
+  if (!auth || !dhid) return json(JSON.stringify(buildFacilities(id, null, null, nowSeconds())), { maxAge: 3600 })
+  try {
+    const { body, source } = await cached(`v${CACHE_VERSION}:station:${id}`, STATION_TTL_SECONDS, ctx, async () => {
+      const db = new DbStations(auth)
+      const number = await stationNumber(id, dhid, db, env, ctx)
+      if (!number) return JSON.stringify(buildFacilities(id, null, null, nowSeconds()))
+      const station = await cached(`v${CACHE_VERSION}:db:stada:${number}`, DAY, ctx, async () => JSON.stringify(await db.station(number)))
+      let equipment = null
+      try {
+        equipment = await db.equipment(number)
+      } catch (e) {
+        // the station's facilities are still worth showing
+        console.warn(`db fasta ${number}`, e instanceof Error ? e.message : e)
+      }
+      return JSON.stringify(buildFacilities(id, JSON.parse(station.body) as StadaStation | null, equipment, nowSeconds()))
+    })
+    return json(body, { maxAge: 60, source })
+  } catch (e) {
+    if (isNotFound(e)) return error(404, 'stop not found')
+    if (e instanceof DbApiError || e instanceof OpenBoardsError) return error(e.status === 429 ? 503 : 502, `db: ${e.message}`)
     throw e
   }
 }
@@ -592,6 +648,7 @@ export default {
       const stopTile = path.match(/^\/api\/stops\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/)
       if (stopTile) return await handleStopTile(Number(stopTile[1]), Number(stopTile[2]), Number(stopTile[3]), env, ctx)
       if (path === '/api/stop') return await handleStopInfo(url.searchParams.get('id'), env, ctx)
+      if (path === '/api/station') return await handleStation(url.searchParams.get('id'), env, ctx)
       if (path === '/api/stoptimes') return await handleStopTimes(url, env, ctx)
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
       if (path === '/api/gps') return await handleGps(env, ctx)

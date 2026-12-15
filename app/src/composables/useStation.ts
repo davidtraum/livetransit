@@ -1,13 +1,19 @@
-import type { StopEvent, StopEventKind, StopInfo } from '@shared/types'
+import type { StationFacilities, StopEvent, StopEventKind, StopInfo } from '@shared/types'
 import { ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
-import { fetchStopBoard, fetchStopInfo } from '@/lib/api'
+import { fetchStationFacilities, fetchStopBoard, fetchStopInfo } from '@/lib/api'
 
 const REFRESH_MS = 30_000
+/** Facilities older than this are loaded again when the info tab opens (elevators break and get fixed). */
+const FACILITIES_MAX_AGE_MS = 120_000
+
+/** Tabs of the station sheet: the two boards and the station's facilities. */
+export type StopTab = StopEventKind | 'info'
 
 /** Station currently shown in the sheet (null = none). */
 export const selectedStopId = ref<string | null>(null)
 export const stopInfo = shallowRef<StopInfo | null>(null)
+export const stopTab = ref<StopTab>('departures')
 export const boardKind = ref<StopEventKind>('departures')
 export const boardEvents = shallowRef<StopEvent[]>([])
 /** Which board the loaded events belong to: after a tab switch the old ones stay until the new ones arrive. */
@@ -18,8 +24,17 @@ export const boardError = ref<string | null>(null)
 export const boardCursor = ref<string | null>(null)
 export const boardLoadingMore = ref(false)
 
+/** Facilities of the station shown (from DB), loaded when the info tab opens. */
+export const facilities = shallowRef<StationFacilities | null>(null)
+export const facilitiesLoading = ref(false)
+export const facilitiesError = ref(false)
+
 let timer: ReturnType<typeof setInterval> | undefined
 let infoController: AbortController | null = null
+let facilitiesController: AbortController | null = null
+let facilitiesLoadedAt = 0
+/** The tab went back to the board because another station was chosen, which loads its board anyway. */
+let freshStation = false
 let boardController: AbortController | null = null
 /** Pages loaded beyond the first one; a refresh must keep them. */
 let extraPages = false
@@ -35,6 +50,32 @@ async function loadInfo(id: string) {
   } catch {
     // the board still works without the line list
   }
+}
+
+async function loadFacilities(id: string) {
+  facilitiesController?.abort()
+  facilitiesController = new AbortController()
+  facilitiesLoading.value = true
+  facilitiesError.value = false
+  try {
+    const f = await fetchStationFacilities(id, facilitiesController.signal)
+    if (selectedStopId.value !== id) return
+    facilities.value = f
+    facilitiesLoadedAt = Date.now()
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return
+    if (selectedStopId.value === id) facilitiesError.value = true
+  } finally {
+    if (selectedStopId.value === id) facilitiesLoading.value = false
+  }
+}
+
+/** Loads the facilities of the station shown, unless fresh ones are there. */
+export function refreshFacilities() {
+  const id = selectedStopId.value
+  if (!id) return
+  if (facilities.value?.stopId === id && Date.now() - facilitiesLoadedAt < FACILITIES_MAX_AGE_MS) return
+  void loadFacilities(id)
 }
 
 async function loadBoard(id: string, kind: StopEventKind, initial: boolean) {
@@ -100,7 +141,8 @@ function restartBoard(id: string, keep = false) {
   extraPages = false
   void loadBoard(id, boardKind.value, true)
   timer = setInterval(() => {
-    if (document.visibilityState === 'visible') void loadBoard(id, boardKind.value, false)
+    // the info tab hides the board: no need to keep it fresh meanwhile
+    if (document.visibilityState === 'visible' && stopTab.value !== 'info') void loadBoard(id, boardKind.value, false)
   }, REFRESH_MS)
 }
 
@@ -108,8 +150,15 @@ watch(selectedStopId, (id, old) => {
   if (id === old) return
   infoController?.abort()
   boardController?.abort()
+  facilitiesController?.abort()
   clearInterval(timer)
   stopInfo.value = null
+  facilities.value = null
+  facilitiesLoading.value = false
+  facilitiesError.value = false
+  // a new station starts with its departures (its board is loaded below, not by the tab switch)
+  if (stopTab.value === 'info') freshStation = true
+  stopTab.value = 'departures'
   if (!id) {
     boardKind.value = 'departures'
     boardEvents.value = []
@@ -118,11 +167,23 @@ watch(selectedStopId, (id, old) => {
   }
   void loadInfo(id)
   boardEvents.value = []
-  // a new station starts with its departures; switching the tab reloads the board on its own
+  // switching the board reloads it on its own
   if (boardKind.value !== 'departures') boardKind.value = 'departures'
   else restartBoard(id)
 })
 
 watch(boardKind, () => {
   if (selectedStopId.value) restartBoard(selectedStopId.value, boardEvents.value.length > 0)
+})
+
+watch(stopTab, (tab, old) => {
+  const fresh = freshStation
+  freshStation = false
+  if (tab === 'info') {
+    refreshFacilities()
+    return
+  }
+  if (tab !== boardKind.value) boardKind.value = tab
+  // back from the info tab to the same board: it was not refreshed meanwhile
+  else if (old === 'info' && !fresh && selectedStopId.value) void loadBoard(selectedStopId.value, tab, false)
 })

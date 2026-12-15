@@ -38,6 +38,11 @@ defineProps<{
     | 'list'
     | 'speed'
     | 'navigate'
+    | 'info'
+    | 'elevator'
+    | 'escalator'
+    | 'accessible'
+    | 'phone'
 }>()
 </script>
 
@@ -149,6 +154,28 @@ defineProps<{
     <template v-else-if="name === 'logout'">
       <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" />
       <path d="M14.5 16.5 19 12l-4.5-4.5M19 12H9.5" />
+    </template>
+    <template v-else-if="name === 'info'">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5" />
+      <circle cx="12" cy="7.8" r="0.6" fill="currentColor" />
+    </template>
+    <template v-else-if="name === 'elevator'">
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
+      <path d="m8.5 9 2-2.5 2 2.5M11.5 15l2 2.5 2-2.5" />
+    </template>
+    <template v-else-if="name === 'escalator'">
+      <path d="M3.5 19.5h4l9-11h4" />
+      <circle cx="11" cy="6" r="1.6" />
+    </template>
+    <template v-else-if="name === 'accessible'">
+      <circle cx="12" cy="4.5" r="1.6" />
+      <path d="M12 7.5v6h5l2 5" />
+      <path d="M12 10.5h4.5" />
+      <path d="M8.5 11a5 5 0 1 0 6.8 6.5" />
+    </template>
+    <template v-else-if="name === 'phone'">
+      <path d="M5 4h3.5l1.7 4.3-2.2 1.4a11 11 0 0 0 6.3 6.3l1.4-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4Z" />
     </template>
     <template v-else-if="name === 'check'">
       <path d="m5 12.5 4.5 4.5L19 7.5" />

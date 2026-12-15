@@ -18,6 +18,7 @@ import {
   loadMoreEvents,
   selectedStopId,
   stopInfo,
+  stopTab,
 } from '@/composables/useStation'
 import { getStop } from '@/composables/useStops'
 import { following } from '@/composables/useTrip'
@@ -27,6 +28,7 @@ import { MODE_STYLE } from '@/lib/theme'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
 import MapSheet from './MapSheet.vue'
+import StationInfo from './StationInfo.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -48,6 +50,9 @@ const kindLabel = computed(() => {
   if (!modes.value.length) return t('stop.label')
   return isRailStop(modes.value) ? t('stop.station') : t('stop.label')
 })
+
+/** Facilities, elevators etc. come from DB: only stations have them. */
+const hasInfoTab = computed(() => isRailStop(modes.value))
 
 const distanceLabel = computed(() => {
   const p = userPosition.value
@@ -108,7 +113,11 @@ watch(selectedStopId, () => {
   showAllLines.value = false
   board.value?.scrollTo({ top: 0 })
 })
-watch(boardKind, () => board.value?.scrollTo({ top: 0 }))
+watch(stopTab, () => board.value?.scrollTo({ top: 0 }))
+// the details may show it is no station after all
+watch(hasInfoTab, (has) => {
+  if (!has && stopTab.value === 'info') stopTab.value = 'departures'
+})
 
 onBeforeUnmount(() => clearInterval(nowTimer))
 </script>
@@ -169,74 +178,88 @@ onBeforeUnmount(() => clearInterval(nowTimer))
     <div class="tabs" role="tablist" :aria-label="t('stop.board')">
       <button
         class="tab"
-        :class="{ active: boardKind === 'departures' }"
+        :class="{ active: stopTab === 'departures' }"
         type="button"
         role="tab"
-        :aria-selected="boardKind === 'departures'"
-        @click="boardKind = 'departures'"
+        :aria-selected="stopTab === 'departures'"
+        @click="stopTab = 'departures'"
       >
         {{ t('stop.departures') }}
       </button>
       <button
         class="tab"
-        :class="{ active: boardKind === 'arrivals' }"
+        :class="{ active: stopTab === 'arrivals' }"
         type="button"
         role="tab"
-        :aria-selected="boardKind === 'arrivals'"
-        @click="boardKind = 'arrivals'"
+        :aria-selected="stopTab === 'arrivals'"
+        @click="stopTab = 'arrivals'"
       >
         {{ t('stop.arrivals') }}
+      </button>
+      <button
+        v-if="hasInfoTab"
+        class="tab"
+        :class="{ active: stopTab === 'info' }"
+        type="button"
+        role="tab"
+        :aria-selected="stopTab === 'info'"
+        @click="stopTab = 'info'"
+      >
+        {{ t('stop.info') }}
       </button>
     </div>
 
     <div ref="board" class="board">
-      <div v-if="boardLoading && !events.length" class="skeleton">
-        <span v-for="n in 5" :key="n" />
-      </div>
-      <p v-else-if="boardError && !events.length" class="note error">{{ boardError }}</p>
-      <p v-else-if="!events.length" class="note">
-        {{ boardKind === 'departures' ? t('stop.noDepartures') : t('stop.noArrivals') }}
-      </p>
+      <StationInfo v-if="stopTab === 'info'" />
+      <template v-else>
+        <div v-if="boardLoading && !events.length" class="skeleton">
+          <span v-for="n in 5" :key="n" />
+        </div>
+        <p v-else-if="boardError && !events.length" class="note error">{{ boardError }}</p>
+        <p v-else-if="!events.length" class="note">
+          {{ boardKind === 'departures' ? t('stop.noDepartures') : t('stop.noArrivals') }}
+        </p>
 
-      <!-- after a tab switch the old events stay, dimmed, until the new ones are there: the sheet keeps its height -->
-      <ol v-if="events.length" class="events" :class="{ stale: boardEventsKind !== boardKind }" :aria-busy="boardEventsKind !== boardKind">
-        <li v-for="e in events" :key="`${e.tripId}|${e.scheduled}`">
-          <button class="event" :class="{ cancelled: e.cancelled }" type="button" @click="openTrip(e)">
-            <span class="time">
-              <template v-for="d in [delay(e)]" :key="String(d)">
-                <span class="sched" :class="{ strike: d !== null && d !== 0, ontime: d === 0 }">{{ formatTime(e.scheduled) }}</span>
-                <span v-if="d !== null && d !== 0" class="rt" :class="d > 0 ? 'late' : 'early'">{{ formatTime(e.time) }}</span>
-              </template>
-            </span>
-            <span class="badge-col">
-              <LineBadge class="badge" :mode="e.mode" :line="e.line" size="sm" />
-            </span>
-            <span class="main">
-              <span class="direction-row">
-                <span class="direction">
-                  <template v-if="boardEventsKind === 'arrivals'">{{ t('stop.from', { place: shortDirection(e.direction) || modeLabel(e.mode) }) }}</template>
-                  <template v-else>{{ shortDirection(e.direction) || modeLabel(e.mode) }}</template>
-                </span>
-                <span v-if="e.realtime && !e.cancelled" class="live-dot" role="img" :title="t('common.live')" :aria-label="t('common.live')" />
+        <!-- after a tab switch the old events stay, dimmed, until the new ones are there: the sheet keeps its height -->
+        <ol v-if="events.length" class="events" :class="{ stale: boardEventsKind !== boardKind }" :aria-busy="boardEventsKind !== boardKind">
+          <li v-for="e in events" :key="`${e.tripId}|${e.scheduled}`">
+            <button class="event" :class="{ cancelled: e.cancelled }" type="button" @click="openTrip(e)">
+              <span class="time">
+                <template v-for="d in [delay(e)]" :key="String(d)">
+                  <span class="sched" :class="{ strike: d !== null && d !== 0, ontime: d === 0 }">{{ formatTime(e.scheduled) }}</span>
+                  <span v-if="d !== null && d !== 0" class="rt" :class="d > 0 ? 'late' : 'early'">{{ formatTime(e.time) }}</span>
+                </template>
               </span>
-              <span v-if="trackLabel(e)" class="track" :class="{ changed: e.trackChanged }">{{ trackLabel(e) }}</span>
-            </span>
-            <span v-if="e.cancelled" class="in late">{{ t('stop.cancelled') }}</span>
-            <span v-else class="in" :class="{ now: countdown(e) === t('stop.now') }">{{ countdown(e) }}</span>
-          </button>
-        </li>
-      </ol>
+              <span class="badge-col">
+                <LineBadge class="badge" :mode="e.mode" :line="e.line" size="sm" />
+              </span>
+              <span class="main">
+                <span class="direction-row">
+                  <span class="direction">
+                    <template v-if="boardEventsKind === 'arrivals'">{{ t('stop.from', { place: shortDirection(e.direction) || modeLabel(e.mode) }) }}</template>
+                    <template v-else>{{ shortDirection(e.direction) || modeLabel(e.mode) }}</template>
+                  </span>
+                  <span v-if="e.realtime && !e.cancelled" class="live-dot" role="img" :title="t('common.live')" :aria-label="t('common.live')" />
+                </span>
+                <span v-if="trackLabel(e)" class="track" :class="{ changed: e.trackChanged }">{{ trackLabel(e) }}</span>
+              </span>
+              <span v-if="e.cancelled" class="in late">{{ t('stop.cancelled') }}</span>
+              <span v-else class="in" :class="{ now: countdown(e) === t('stop.now') }">{{ countdown(e) }}</span>
+            </button>
+          </li>
+        </ol>
 
-      <button
-        v-if="events.length && boardCursor && boardEventsKind === boardKind"
-        class="btn later"
-        type="button"
-        :disabled="boardLoadingMore"
-        @click="loadMoreEvents"
-      >
-        <Icon v-if="boardLoadingMore" name="spinner" class="later-icon" />
-        {{ t('common.later') }}
-      </button>
+        <button
+          v-if="events.length && boardCursor && boardEventsKind === boardKind"
+          class="btn later"
+          type="button"
+          :disabled="boardLoadingMore"
+          @click="loadMoreEvents"
+        >
+          <Icon v-if="boardLoadingMore" name="spinner" class="later-icon" />
+          {{ t('common.later') }}
+        </button>
+      </template>
     </div>
   </MapSheet>
 </template>
