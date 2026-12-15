@@ -47,6 +47,7 @@ import {
 } from '@/lib/journey'
 import type { NavTarget } from '@/lib/navigation'
 import { normalize } from '@/lib/recents'
+import { shortStation } from '@/lib/stationName'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
 /**
@@ -315,7 +316,7 @@ const guideView = computed(() => {
   const stop = blockedGuide.value
   if (stop) return stop
   if (g.kind === 'walk') {
-    return { title: t('current.guide.almost'), text: t('current.guide.walkLeft', { walk: walkText(tail.value!), place: a.value?.toLabel ?? '' }), ride: null, change: null, checkin: null, ask: false }
+    return { title: t('current.guide.almost'), text: t('current.guide.walkLeft', { walk: walkText(tail.value!), place: shortStation(a.value?.toLabel ?? '') }), ride: null, change: null, checkin: null, ask: false }
   }
   const leg = rideAt(g.ride)
   const line = lineName(leg.line)
@@ -326,7 +327,7 @@ const guideView = computed(() => {
         : g.departsIn >= 60
           ? t('current.guide.departsIn', { duration: formatDuration(g.departsIn) })
           : t('current.now.departsNow')
-    const stop = leg.from.name
+    const stop = shortStation(leg.from.name)
     const text = g.boarding
       ? t('current.guide.board', { stop })
       : g.setOff
@@ -336,14 +337,14 @@ const guideView = computed(() => {
   }
   if (g.kind === 'change') {
     const text = g.departsIn >= 60 ? t('current.guide.nextIn', { duration: formatDuration(g.departsIn) }) : t('current.now.departsNow')
-    return { title: t('current.guide.change', { stop: g.at }), text, ride: leg, change: null, checkin: g.boarding ? leg : null, ask: true, line }
+    return { title: t('current.guide.change', { stop: shortStation(g.at) }), text, ride: leg, change: null, checkin: g.boarding ? leg : null, ask: true, line }
   }
   const next = g.next === null ? null : rideAt(g.next)
   const change = next ? changeView(g.ride, g.next!) : null
   const text = next
-    ? t('current.guide.changeIn', { duration: inTime(g.in), stop: g.at })
-    : t('current.guide.arriveIn', { duration: inTime(g.in), stop: g.at })
-  const after = !next && tail.value ? t('current.guide.thenWalk', { walk: walkText(tail.value), place: a.value?.toLabel ?? '' }) : null
+    ? t('current.guide.changeIn', { duration: inTime(g.in), stop: shortStation(g.at) })
+    : t('current.guide.arriveIn', { duration: inTime(g.in), stop: shortStation(g.at) })
+  const after = !next && tail.value ? t('current.guide.thenWalk', { walk: walkText(tail.value), place: shortStation(a.value?.toLabel ?? '') }) : null
   return {
     title: g.checkedIn ? t('current.guide.checkedIn') : t('current.guide.sitIn', { line }),
     text: after ? `${text} ${after}` : text,
@@ -367,10 +368,10 @@ const blockedGuide = computed(() => {
   const next = g.kind === 'onboard' ? problem(g.next, ['cancelled', 'skipped', 'missed']) : null
   const issue = own ?? next
   if (!issue) return null
-  const at = g.kind === 'change' || (g.kind === 'onboard' && !own) ? g.at : null
+  const at = g.kind === 'change' || (g.kind === 'onboard' && !own) ? shortStation(g.at) : null
   const title =
     issue.kind === 'missed'
-      ? t('current.guide.blocked.missed', { stop: issue.place ?? at ?? '' })
+      ? t('current.guide.blocked.missed', { stop: issue.place ? shortStation(issue.place) : (at ?? '') })
       : at
         ? t('current.guide.blocked.change', { stop: at })
         : t('current.guide.blocked.start')
@@ -406,16 +407,22 @@ function departsText(s: JourneyStop): string {
 function nextStop(leg: JourneyTransitLeg): { text: string; time: number | null } {
   if (!departed(leg.from)) return { text: departsText(leg.from), time: null }
   const stop = [...leg.intermediate, leg.to].find((s) => (s.time ?? s.scheduled ?? 0) > now.value) ?? leg.to
-  return { text: t('current.now.nextStop', { stop: stop.name }), time: stop.time ?? stop.scheduled }
+  return { text: t('current.now.nextStop', { stop: shortStation(stop.name) }), time: stop.time ?? stop.scheduled }
 }
 
 const viaNames = computed(() => new Set((a.value?.via ?? []).map(normalize)))
 
 /* ---- times and tracks ---- */
 
+/** One time to read: the live one when it differs from the timetable (coloured), with the planned one small below. */
 function times(s: JourneyStop) {
-  const late = delayClass(s.time, s.scheduled)
-  return { scheduled: formatTime(s.scheduled ?? s.time), actual: late && late !== 'ontime' ? formatTime(s.time) : null, cls: late }
+  const cls = delayClass(s.time, s.scheduled)
+  const off = cls === 'late' || cls === 'early'
+  return {
+    main: formatTime(off ? s.time : (s.scheduled ?? s.time)),
+    was: off ? formatTime(s.scheduled) : null,
+    cls: s.cancelled ? 'strike' : off ? cls : '',
+  }
 }
 
 const walkText = (w: JourneyWalkLeg) => walkFor(w.arr - w.dep, w.distance)
@@ -428,11 +435,26 @@ function walkFor(seconds: number, distance: number | null): string {
 /** Before the first ride: "Warten an Gleis 1", or at the stop when its track is not known. */
 function waitText(leg: JourneyTransitLeg): string {
   const track = leg.from.track
-  if (!track) return t('current.wait.stop', { stop: leg.from.name })
+  if (!track) return t('current.wait.stop', { stop: shortStation(leg.from.name) })
   return t(RAIL_MODE_GROUPS.has(leg.mode) ? 'current.wait.track' : 'current.wait.bay', { track })
 }
 
 type RideRow = Extract<Row, { kind: 'ride' }>
+type ChangeRow = Extract<Row, { kind: 'change' }>
+
+/**
+ * What a change comes to, short: "12 min zu knapp" when it cannot be made, "Nur 4 min zum Umsteigen" when it is tight,
+ * else the time there ("7 min zum Umsteigen", "Aufenthalt in Mainz · 30 min" at a stop picked as a via).
+ */
+function changeText(r: ChangeRow): string {
+  if (r.issue?.kind === 'missed') return t('current.change.short', { duration: formatDuration(Math.max(60, r.walk - r.seconds)) })
+  if (r.issue?.kind === 'tight') return t('current.change.tight', { duration: formatDuration(r.seconds) })
+  if (viaNames.value.has(normalize(r.at))) {
+    const stay = t('journey.stayAt', { place: shortStation(r.at) })
+    return r.seconds > 0 ? `${stay} · ${formatDuration(r.seconds)}` : stay
+  }
+  return r.seconds > 0 ? t('current.guide.changeTime', { duration: formatDuration(r.seconds) }) : t('journey.transfer')
+}
 
 const openStops = reactive(new Set<number>())
 function toggleStops(i: number) {
@@ -482,6 +504,12 @@ function openAlternatives(e: MouseEvent, at: number | null = null) {
  */
 const canEdit = (r: RideRow) => !r.past && (!r.current || altAfter.value != null)
 const editRide = (r: RideRow, e: MouseEvent) => openAlternatives(e, r.current ? null : r.index)
+
+/** the ride that comes next or that you are on: the first one not behind you */
+const nextRide = computed(() => rows.value.find((r): r is RideRow => r.kind === 'ride' && !r.past)?.index ?? null)
+
+/** Check-in, map and chat as a bar under the card: on the next ride only, and on one you are checked in to. */
+const hasActions = (r: RideRow) => !r.past && (r.index === nextRide.value || checkedIn(r.leg))
 
 function closeAlternatives() {
   altOpen.value = false
@@ -619,7 +647,7 @@ function searchConnection() {
       <template v-if="a && j">
         <header class="head">
           <div class="head-text">
-            <h1>{{ t('current.heading', { place: a.toLabel }) }}</h1>
+            <h1>{{ t('current.heading', { place: shortStation(a.toLabel) }) }}</h1>
             <p v-if="arrival" class="sub">
               <i18n-t keypath="current.arrival" tag="span" scope="global" class="nowrap">
                 <template #time>
@@ -656,7 +684,7 @@ function searchConnection() {
 
         <button v-if="otherCheckin" class="checked-other" type="button" @click="showOnMap(otherCheckin.tripId)">
           <LineBadge :mode="otherCheckin.mode" :line="otherCheckin.line" size="sm" />
-          <span class="checked-other-text">{{ t('current.checkedIn', { stop: otherCheckin.alightName }) }}</span>
+          <span class="checked-other-text">{{ t('current.checkedIn', { stop: shortStation(otherCheckin.alightName) }) }}</span>
           <Icon name="chevron" class="chev" />
         </button>
 
@@ -692,7 +720,7 @@ function searchConnection() {
             <template v-if="guideView.ride">
               <p class="guide-ride">
                 <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
-                <span class="dep-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
+                <span class="dep-headsign">{{ guideView.ride.headsign ? `→ ${shortStation(guideView.ride.headsign)}` : modeLabel(guideView.ride.mode) }}</span>
               </p>
               <div class="dep">
                 <p class="dep-fact">
@@ -763,52 +791,65 @@ function searchConnection() {
               <Icon name="walk" />
               <span class="line-text">
                 <b>{{ walkText(r.leg) }}</b>
-                <template v-if="r.place"> · {{ r.to ? t('journey.walkTo', { place: r.place }) : t('journey.walkFrom', { place: r.place }) }}</template>
+                <template v-if="r.place"> · {{ t(r.to ? 'journey.walkTo' : 'journey.walkFrom', { place: shortStation(r.place) }) }}</template>
               </span>
             </p>
 
             <p v-else-if="r.kind === 'wait'" class="line">
               <span class="line-text">
                 <b :class="{ changed: r.leg.from.trackChanged }">{{ waitText(r.leg) }}</b>
-                <template v-if="r.leg.from.track"> · {{ r.leg.from.name }}</template>
+                <template v-if="r.leg.from.track"> · {{ shortStation(r.leg.from.name) }}</template>
               </span>
               <!-- how long still, once you are there (on the way there, the guide on top tells when to set off) -->
               <b v-if="here === r.key" class="line-end">{{ inTime((r.leg.from.time ?? r.leg.from.scheduled ?? now) - now) }}</b>
             </p>
 
-            <div v-else-if="r.kind === 'change'" class="lines">
-              <p class="line wrap">
-                <span class="line-text">
-                  <Icon v-if="r.issue" name="alert" />
-                  <b>{{ r.issue ? issueText(r.issue) : viaNames.has(normalize(r.at)) ? t('journey.stayAt', { place: r.at }) : t('journey.transfer') }}</b>
-                  <template v-if="r.seconds > 0"> · {{ formatDuration(r.seconds) }}</template>
-                </span>
-                <span v-if="r.same" class="line-end tracks">
-                  <span class="track" :class="{ changed: r.fromChanged || r.toChanged }">{{ r.same }}</span>
-                </span>
-                <span v-else-if="r.from || r.to" class="line-end tracks">
-                  <span class="track" :class="{ changed: r.fromChanged }">{{ r.from ?? '?' }}</span>
-                  <span aria-hidden="true">→</span>
-                  <span class="track" :class="{ changed: r.toChanged }">{{ r.to ?? '?' }}</span>
-                </span>
-              </p>
-              <p v-if="r.walk" class="line">
-                <Icon name="walk" />
-                <span class="line-text">{{ walkFor(r.walk, r.distance) }}</span>
-              </p>
-            </div>
+            <!-- a change in one line: how much time (or how much is missing), the walk, from which track to which;
+                 when it does not work out, the line leads to other ways from there -->
+            <component
+              :is="r.issue ? 'button' : 'p'"
+              v-else-if="r.kind === 'change'"
+              class="line change"
+              v-bind="r.issue ? { type: 'button', 'aria-haspopup': 'dialog', title: t('current.alternatives') } : {}"
+              @click="r.issue && openAlternatives($event, r.index)"
+            >
+              <span class="line-text">
+                <Icon v-if="r.issue" name="alert" />
+                <b>{{ changeText(r) }}</b> <span v-if="r.walk" class="change-walk"><Icon name="walk" />{{ walkFor(r.walk, r.distance) }}</span>
+              </span>
+              <span v-if="r.same" class="line-end tracks">
+                <span class="track" :class="{ changed: r.fromChanged || r.toChanged }">{{ r.same }}</span>
+              </span>
+              <span v-else-if="r.from || r.to" class="line-end tracks">
+                <span class="track" :class="{ changed: r.fromChanged }">{{ r.from ?? '?' }}</span>
+                <span aria-hidden="true">→</span>
+                <span class="track" :class="{ changed: r.toChanged }">{{ r.to ?? '?' }}</span>
+              </span>
+              <Icon v-if="r.issue" name="chevron" class="chev" />
+            </component>
 
             <article
               v-else
               class="card"
-              :class="{ current: r.current, cancelled: r.leg.cancelled, 'has-actions': !r.past }"
+              :class="{ current: r.current, cancelled: r.leg.cancelled, 'has-actions': hasActions(r) }"
               :style="{ '--accent': MODE_STYLE[r.leg.mode].color }"
             >
               <div class="card-head">
                 <div class="ride-head">
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
-                  <span class="headsign">{{ r.leg.headsign ? `→ ${r.leg.headsign}` : modeLabel(r.leg.mode) }}</span>
+                  <span class="headsign">{{ r.leg.headsign ? `→ ${shortStation(r.leg.headsign)}` : modeLabel(r.leg.mode) }}</span>
                 </div>
+                <!-- a later ride already on its way (the bus you change to, say): where it is, without the bar of the next one -->
+                <button
+                  v-if="!hasActions(r) && !r.past && isLive(r.leg)"
+                  class="edit"
+                  type="button"
+                  :title="t('current.map')"
+                  :aria-label="t('current.map')"
+                  @click="showOnMap(r.leg.tripId)"
+                >
+                  <Icon name="follow" />
+                </button>
                 <!-- other ways instead of this ride: the alternatives -->
                 <button
                   v-if="canEdit(r)"
@@ -826,11 +867,11 @@ function searchConnection() {
               <div class="route">
                 <div class="stop-row">
                   <span v-for="tm in [times(r.leg.from)]" :key="0" class="t">
-                    <span :class="{ strike: r.leg.from.cancelled }">{{ tm.scheduled }}</span>
-                    <span v-if="tm.actual" class="rt" :class="tm.cls">{{ tm.actual }}</span>
+                    <span :class="tm.cls">{{ tm.main }}</span>
+                    <s v-if="tm.was" class="t-was">{{ tm.was }}</s>
                   </span>
                   <span class="node" />
-                  <span class="stop-name">{{ r.leg.from.name }}</span>
+                  <span class="stop-name">{{ shortStation(r.leg.from.name) }}</span>
                   <span v-if="r.leg.from.track" class="track" :class="{ changed: r.leg.from.trackChanged }">
                     {{ trackOf(r.leg, r.leg.from) }}
                   </span>
@@ -866,26 +907,26 @@ function searchConnection() {
                     <li v-for="(m, mi) in r.leg.intermediate" :key="mi" :class="{ past: departed(m), cancelled: m.cancelled }">
                       <span class="t small">{{ formatTime(m.time ?? m.scheduled) }}</span>
                       <span class="mini-node" />
-                      <span class="mid-name">{{ m.name }}</span>
+                      <span class="mid-name">{{ shortStation(m.name) }}</span>
                     </li>
                   </ul>
                 </div>
 
                 <div class="stop-row">
                   <span v-for="tm in [times(r.leg.to)]" :key="0" class="t">
-                    <span :class="{ strike: r.leg.to.cancelled }">{{ tm.scheduled }}</span>
-                    <span v-if="tm.actual" class="rt" :class="tm.cls">{{ tm.actual }}</span>
+                    <span :class="tm.cls">{{ tm.main }}</span>
+                    <s v-if="tm.was" class="t-was">{{ tm.was }}</s>
                   </span>
                   <span class="node" />
-                  <span class="stop-name">{{ r.leg.to.name }}</span>
+                  <span class="stop-name">{{ shortStation(r.leg.to.name) }}</span>
                   <span v-if="r.leg.to.track" class="track" :class="{ changed: r.leg.to.trackChanged }">
                     {{ trackOf(r.leg, r.leg.to) }}
                   </span>
                 </div>
               </div>
 
-              <!-- what to do on a ride still ahead: one bar along the bottom of its card -->
-              <div v-if="!r.past" class="ride-actions">
+              <!-- what to do on the next ride (or the one you are checked in to): one bar along the bottom of its card -->
+              <div v-if="hasActions(r)" class="ride-actions">
                 <button
                   class="act checkin"
                   :class="{ on: checkedIn(r.leg) }"
@@ -900,16 +941,11 @@ function searchConnection() {
                   <Icon name="follow" />
                   <span class="act-label">{{ t('nav.map') }}</span>
                 </button>
-                <button
-                  class="act chat"
-                  type="button"
-                  :disabled="!checkedIn(r.leg)"
-                  :title="checkedIn(r.leg) ? t('chat.openTitle') : t('chat.notCheckedIn')"
-                  @click="router.push({ name: 'chat' })"
-                >
+                <!-- the chat is for the people on board: only once you are checked in -->
+                <button v-if="checkedIn(r.leg)" class="act chat" type="button" :title="t('chat.openTitle')" @click="router.push({ name: 'chat' })">
                   <Icon name="chat" />
                   <span class="act-label">{{ t('chat.open') }}</span>
-                  <span v-if="checkedIn(r.leg) && chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
+                  <span v-if="chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
                 </button>
               </div>
             </article>
@@ -934,7 +970,7 @@ function searchConnection() {
             </template>
             <p class="line">
               <Icon name="pin" class="goal-pin" />
-              <span class="line-text goal-name">{{ a.toLabel }}</span>
+              <span class="line-text goal-name">{{ shortStation(a.toLabel) }}</span>
               <span v-if="arrival" class="line-end goal-time">
                 <s v-if="delayClass(arrival.time, arrival.scheduled) && delayClass(arrival.time, arrival.scheduled) !== 'ontime'" class="was">{{ formatTime(arrival.scheduled) }}</s>
                 <b :class="delayClass(arrival.time, arrival.scheduled)">{{ formatTime(arrival.time ?? arrival.scheduled) }}</b>
@@ -1271,12 +1307,6 @@ h1 {
 }
 
 /* between the cards: walks, waiting, changes – a line of text */
-.lines {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .line {
   display: flex;
   align-items: center;
@@ -1308,13 +1338,45 @@ h1 {
   vertical-align: -3px;
 }
 
-/* the tracks of a change: beside a short text, below a long one */
-.line.wrap {
-  flex-wrap: wrap;
+/* a change that does not work out: the whole line leads to the alternatives */
+button.change {
+  width: 100%;
+  padding-block: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
 }
 
-.line.wrap .line-text {
-  flex-basis: auto;
+button.change:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+button.change:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.change .chev {
+  color: inherit;
+}
+
+/* the walk of a change after its time, its icon as the divider; on a narrow screen on a line of its own */
+.change-walk {
+  margin-left: 2px;
+  white-space: nowrap;
+}
+
+.change-walk > svg {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 3px;
+  vertical-align: -3px;
 }
 
 .line b {
@@ -1417,16 +1479,20 @@ h1 {
   flex-shrink: 0;
   width: 40px;
   height: 40px;
-  margin-right: -4px;
+  margin-right: -8px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--ink-soft);
+  background: none;
+  color: var(--ink-mute);
+}
+
+.edit + .edit {
+  margin-left: -8px;
 }
 
 .edit:hover {
-  background: var(--surface-soft);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink);
 }
 
@@ -1480,8 +1546,11 @@ h1 {
   line-height: 1.15;
 }
 
-.t .rt {
-  font-size: 13px;
+/* the planned time under a live one that differs: small, struck through */
+.t .t-was {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-mute);
 }
 
 .t.small {

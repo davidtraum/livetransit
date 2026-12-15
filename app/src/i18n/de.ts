@@ -511,6 +511,10 @@ const de = {
     map: 'Auf der Karte zeigen',
     alternatives: 'Alternativen',
     editRide: 'Alternativen zu {line}',
+    change: {
+      short: '{duration} zu knapp',
+      tight: 'Nur {duration} zum Umsteigen',
+    },
     here: 'Du bist hier',
     wait: {
       track: 'Warten an Gleis {track}',

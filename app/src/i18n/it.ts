@@ -513,6 +513,10 @@ const it: Messages = {
     map: 'Mostra sulla mappa',
     alternatives: 'Alternative',
     editRide: 'Alternative a {line}',
+    change: {
+      short: '{duration} troppo tardi',
+      tight: 'Solo {duration} per il cambio',
+    },
     here: 'Sei qui',
     wait: {
       track: 'Attendi al binario {track}',

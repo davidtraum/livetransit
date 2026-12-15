@@ -28,6 +28,7 @@ import {
   type TripsById,
 } from '@/lib/journey'
 import { loadJson, saveJson } from '@/lib/storage'
+import { shortStation } from '@/lib/stationName'
 import { splitLineName } from '@/lib/theme'
 import { checkin, type ActiveCheckin } from './useCheckin'
 import { toast } from './useToast'
@@ -92,7 +93,7 @@ export const journeyArrival = computed(() => {
 /** A problem on the journey in words. */
 export function issueText(i: JourneyIssue): string {
   const line = i.line ? splitLineName(i.line).line : ''
-  return t(`current.issue.${i.kind}`, { line, place: i.place ?? '', track: i.track ?? '', n: i.minutes ?? 0 })
+  return t(`current.issue.${i.kind}`, { line, place: i.place ? shortStation(i.place) : '', track: i.track ?? '', n: i.minutes ?? 0 })
 }
 
 /** Bumped whenever the journey is replaced, so late answers for an old one are dropped. */

@@ -517,6 +517,10 @@ const pl: Messages = {
     map: 'Pokaż na mapie',
     alternatives: 'Alternatywy',
     editRide: 'Alternatywy dla {line}',
+    change: {
+      short: 'Brakuje {duration}',
+      tight: 'Tylko {duration} na przesiadkę',
+    },
     here: 'Jesteś tutaj',
     wait: {
       track: 'Czekaj przy torze {track}',

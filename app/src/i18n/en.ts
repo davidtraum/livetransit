@@ -507,6 +507,10 @@ const en: Messages = {
     map: 'Show on the map',
     alternatives: 'Alternatives',
     editRide: 'Alternatives to {line}',
+    change: {
+      short: 'Short by {duration}',
+      tight: 'Only {duration} to change',
+    },
     here: 'You are here',
     wait: {
       track: 'Wait at platform {track}',
