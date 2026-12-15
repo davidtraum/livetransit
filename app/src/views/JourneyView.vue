@@ -25,6 +25,7 @@ import {
   journeyRestored,
   journeyTrips,
   journeyViewOpen,
+  reloadJourney,
 } from '@/composables/useJourney'
 import { plannerTab } from '@/composables/usePlanner'
 import { toast } from '@/composables/useToast'
@@ -88,6 +89,62 @@ const remaining = computed(() => {
   const arr = arrival.value?.time
   return arr != null && arr > now.value ? formatDuration(arr - now.value) : null
 })
+
+/* ---- pull to refresh: pulled down at the top, the live data is loaded again ---- */
+
+/** how far the pull must go (after the resistance) to refresh */
+const PULL_TRIGGER = 64
+/** soft resistance: approaches 96px however far you pull */
+const rubber = (px: number) => (96 * px) / (px + 160)
+
+const page = ref<HTMLElement | null>(null)
+const pull = ref(0)
+const pulling = ref(false)
+const reloading = ref(false)
+let pullStartY: number | null = null
+let pullStartX = 0
+/** how far a finger moves before it counts as a pull (a tap or a sideways swipe is none) */
+const PULL_SLOP = 10
+
+function onTouchStart(e: TouchEvent) {
+  if (reloading.value || e.touches.length !== 1 || (page.value?.scrollTop ?? 0) > 0) return
+  pullStartY = e.touches[0].clientY
+  pullStartX = e.touches[0].clientX
+}
+
+function onTouchMove(e: TouchEvent) {
+  if (pullStartY == null) return
+  const dy = e.touches[0].clientY - pullStartY
+  if (!pulling.value) {
+    const dx = Math.abs(e.touches[0].clientX - pullStartX)
+    // scrolling up or swiping sideways: no pull
+    if (dy < 0 || dx > dy || (page.value?.scrollTop ?? 0) > 0) {
+      if (dy < 0 || dx > PULL_SLOP) pullStartY = null
+      return
+    }
+    if (dy < PULL_SLOP) return
+    pulling.value = true
+  }
+  if (e.cancelable) e.preventDefault()
+  pull.value = rubber(Math.max(0, dy - PULL_SLOP))
+}
+
+async function onTouchEnd() {
+  if (pullStartY == null) return
+  pullStartY = null
+  if (!pulling.value) return
+  pulling.value = false
+  if (pull.value < PULL_TRIGGER) {
+    pull.value = 0
+    return
+  }
+  pull.value = PULL_TRIGGER
+  reloading.value = true
+  const ok = await reloadJourney()
+  reloading.value = false
+  pull.value = 0
+  if (!ok) toast(t('current.refreshFailed'))
+}
 
 /* ---- status: one line, the worst first ---- */
 
@@ -536,8 +593,29 @@ function searchConnection() {
 </script>
 
 <template>
-  <section class="page" :aria-label="t('current.title')">
-    <div class="inner">
+  <section
+    ref="page"
+    class="page"
+    :aria-label="t('current.title')"
+    :aria-busy="reloading"
+    @touchstart="onTouchStart"
+    @touchmove="onTouchMove"
+    @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
+  >
+    <!-- pull to refresh: the circle that comes down with the pull and turns while it loads -->
+    <div
+      v-if="pull > 0 || reloading"
+      class="pull"
+      :class="{ ready: pull >= PULL_TRIGGER, loading: reloading, dragging: pulling }"
+      :style="{ transform: `translate(-50%, ${pull - 44}px)` }"
+      aria-hidden="true"
+    >
+      <Icon v-if="reloading" name="spinner" />
+      <Icon v-else name="refresh" :style="{ transform: `rotate(${pull * 4}deg)` }" />
+    </div>
+    <span v-if="reloading" class="sr-only" role="status">{{ t('current.refreshing') }}</span>
+    <div class="inner" :class="{ dragging: pulling }" :style="pull > 0 ? { transform: `translateY(${pull}px)` } : undefined">
       <template v-if="a && j">
         <header class="head">
           <div class="head-text">
@@ -896,9 +974,54 @@ function searchConnection() {
 }
 
 .inner {
+  transition: transform 0.25s ease;
   max-width: 720px;
   margin: 0 auto;
   padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) 24px calc(var(--safe-left) + 12px);
+}
+
+/* ---- pull to refresh ---- */
+.inner.dragging {
+  transition: none;
+}
+
+.pull {
+  position: absolute;
+  top: calc(var(--safe-top) + 8px);
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-soft);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  transition: transform 0.25s ease;
+}
+
+.pull.dragging {
+  transition: none;
+}
+
+.pull.ready,
+.pull.loading {
+  color: var(--ink);
+}
+
+.pull svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inner,
+  .pull {
+    transition: none;
+  }
 }
 
 /* ---- header ---- */

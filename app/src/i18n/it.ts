@@ -445,6 +445,8 @@ const it: Messages = {
     arrival: 'Arrivo {time}',
     heading: 'Per {place}',
     remaining: 'ancora {duration}',
+    refreshing: 'Aggiornamento …',
+    refreshFailed: 'Aggiornamento non riuscito. Sei online?',
     ok: 'Tutto secondo i piani',
     arrived: 'Arrivato',
     more: '+{n}',

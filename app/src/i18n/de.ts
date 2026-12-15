@@ -443,6 +443,8 @@ const de = {
     arrival: 'Ankunft {time}',
     heading: 'Nach {place}',
     remaining: 'noch {duration}',
+    refreshing: 'Wird aktualisiert …',
+    refreshFailed: 'Aktualisieren hat nicht geklappt. Bist du online?',
     ok: 'Alles im Plan',
     arrived: 'Angekommen',
     more: '+{n}',

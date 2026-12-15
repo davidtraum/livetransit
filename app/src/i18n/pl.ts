@@ -449,6 +449,8 @@ const pl: Messages = {
     arrival: 'Przyjazd {time}',
     heading: 'Do {place}',
     remaining: 'jeszcze {duration}',
+    refreshing: 'Odświeżanie …',
+    refreshFailed: 'Nie udało się odświeżyć. Czy masz połączenie z internetem?',
     ok: 'Wszystko zgodnie z planem',
     arrived: 'Na miejscu',
     more: '+{n}',

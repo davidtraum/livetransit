@@ -439,6 +439,8 @@ const en: Messages = {
     arrival: 'Arrival {time}',
     heading: 'To {place}',
     remaining: '{duration} to go',
+    refreshing: 'Refreshing …',
+    refreshFailed: 'Couldn’t refresh. Are you online?',
     ok: 'All on track',
     arrived: 'Arrived',
     more: '+{n}',

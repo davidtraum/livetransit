@@ -7,6 +7,7 @@ defineProps<{
     | 'locate'
     | 'layers'
     | 'spinner'
+    | 'refresh'
     | 'stop'
     | 'pin'
     | 'chevron'
@@ -57,6 +58,10 @@ defineProps<{
     </template>
     <template v-else-if="name === 'spinner'">
       <path d="M12 3a9 9 0 1 0 9 9" class="spin" style="transform-origin: 12px 12px" />
+    </template>
+    <template v-else-if="name === 'refresh'">
+      <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+      <path d="M20 4v4.5h-4.5" />
     </template>
     <template v-else-if="name === 'stop'">
       <rect x="5" y="3.5" width="14" height="14" rx="4" />
