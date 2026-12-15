@@ -18,6 +18,7 @@ import {
   replanPoint,
   rideKey,
   rideOnTrip,
+  sameTrack,
   sameWay,
   shiftedTail,
   splitTail,
@@ -344,6 +345,29 @@ describe('checking in to another vehicle', () => {
     expect(suggestedAlights(j, goal, 'ice', options, min(10))).toEqual([3])
     // on another one: where the journey can be joined again, or its goal
     expect(suggestedAlights(j, goal, 'other', options, min(10))).toEqual([3, 4])
+  })
+})
+
+describe('sameTrack', () => {
+  const into = (track: string | null, over: Partial<JourneyStop> = {}) => ride('a', 'RE 1', stop('A', min(0)), stop('Mannheim Hbf', min(40), { id: 'M1', track, ...over }))
+  const out = (track: string | null, over: Partial<JourneyStop> = {}, leg: Partial<JourneyTransitLeg> = {}) =>
+    ride('b', 'RE 2', stop('Mannheim Hbf', min(50), { id: 'M2', track, ...over }), stop('B', min(80)), leg)
+
+  it('is the same track at the same station, whatever the stop ids', () => {
+    expect(sameTrack(into('1'), out('1'))).toBe(true)
+    expect(sameTrack(into('4a'), out(' 4A'))).toBe(true)
+  })
+
+  it('is not with another track, an unknown one or at another station', () => {
+    expect(sameTrack(into('1'), out('2'))).toBe(false)
+    expect(sameTrack(into(null), out('1'))).toBe(false)
+    expect(sameTrack(into('1'), out(null))).toBe(false)
+    expect(sameTrack(into('1'), out('1', { name: 'Mannheim ARENA/Maimarkt', id: 'X' }))).toBe(false)
+  })
+
+  it("does not take a train's track for a bus's bay", () => {
+    expect(sameTrack(into('1'), out('1', {}, { mode: 'bus' }))).toBe(false)
+    expect(sameTrack(into('1'), out('1', {}, { mode: 'suburban' }))).toBe(true)
   })
 })
 

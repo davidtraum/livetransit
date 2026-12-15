@@ -483,6 +483,8 @@ const pl: Messages = {
       departure: 'Odjazd',
       trackChanged: 'Nowy tor',
       bayChanged: 'Nowe stanowisko',
+      sameTrack: 'Ten sam tor',
+      sameBay: 'To samo stanowisko',
       navigate: 'Nawiguj',
       navigateTitle: 'Trasa do: {stop} w Mapach Google',
     },

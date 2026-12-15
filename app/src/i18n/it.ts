@@ -479,6 +479,8 @@ const it: Messages = {
       departure: 'Partenza',
       trackChanged: 'Nuovo binario',
       bayChanged: 'Nuovo stallo',
+      sameTrack: 'Stesso binario',
+      sameBay: 'Stesso stallo',
       navigate: 'Naviga',
       navigateTitle: 'Percorso verso {stop} su Google Maps',
     },

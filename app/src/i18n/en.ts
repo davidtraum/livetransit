@@ -473,6 +473,8 @@ const en: Messages = {
       departure: 'Departure',
       trackChanged: 'New platform',
       bayChanged: 'New bay',
+      sameTrack: 'Same platform',
+      sameBay: 'Same bay',
       navigate: 'Navigate',
       navigateTitle: 'Directions to {stop} in Google Maps',
     },
