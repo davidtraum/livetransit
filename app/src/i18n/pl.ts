@@ -34,7 +34,7 @@ const pl: Messages = {
     tram: 'Tramwaj',
     bus: 'Autobus',
     coach: 'Autokar',
-    other: 'Nieznany środek transportu',
+    other: 'Nieznany',
   },
   time: {
     today: 'Dziś',
