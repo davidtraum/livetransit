@@ -3,6 +3,7 @@ import worker from '../worker/src/index'
 import {
   boardRequests,
   DbTracks,
+  formatReport,
   planRequests,
   stopPlaceDhid,
   trainNumber,
@@ -166,7 +167,7 @@ describe('DbTracks', () => {
   it('fills in the track of a regional train where it arrives', async () => {
     const { api, calls } = fakeApi({ [`arrivals|${KOELN_DHID}`]: board('arrivals', [RE5_ARRIVES]) })
     const plan = re5Plan()
-    expect(await tracks(api).fill(planRequests(plan), 10)).toBe(1)
+    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ requests: 2, stations: 2, entries: 1, matched: 1, filled: 1, errors: [] })
     expect(arrivalOf(plan)).toMatchObject({ name: 'Köln Hbf', track: '1 A-C', trackChanged: false })
     // planned 11:28 is near the end of the window 11:00–11:30, so 11:30–12:00 is asked too (and has the late train)
     expect(calls.filter((c) => c.kind === 'arrivals').map((c) => c.start)).toEqual(['2026-12-15T10:00:00.000Z', '2026-12-15T10:30:00.000Z'])
@@ -195,7 +196,7 @@ describe('DbTracks', () => {
     const otherTime = place(KOELN, { scheduledArrival: '2026-12-15T10:20:00Z' })
     const ride = (to: UpPlace, over: Partial<UpPlanLeg> = {}) => ({ startTime: '', endTime: '', transfers: 0, legs: [leg({ from: place(ANDERNACH), to, ...over })] })
     const plan: UpPlan = { itineraries: [ride(known), ride(otherTrain, { tripShortName: '028516', displayName: 'RE5 (28516)' }), ride(otherTime)] }
-    expect(await tracks(api).fill(planRequests(plan), 10)).toBe(0)
+    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ requests: 2, entries: 1, matched: 0, filled: 0 })
     expect(known.track).toBe('4 A-C')
     expect(otherTrain.track).toBeUndefined()
     expect(otherTime.track).toBeUndefined()
@@ -240,7 +241,7 @@ describe('DbTracks', () => {
       ],
     }
     expect(boardRequests(res, 'departures').map((r) => r.number)).toEqual([1234, 1235])
-    expect(await tracks(api).fill(boardRequests(res, 'departures'), 4)).toBe(0)
+    expect((await tracks(api).fill(boardRequests(res, 'departures'), 4)).filled).toBe(0)
     expect(calls).toEqual([])
   })
 
@@ -251,7 +252,9 @@ describe('DbTracks', () => {
       },
     }
     const plan = re5Plan()
-    expect(await tracks(api).fill(planRequests(plan), 10)).toBe(0)
+    const report = await tracks(api).fill(planRequests(plan), 10)
+    expect(report).toMatchObject({ filled: 0, errors: ['down'] })
+    expect(formatReport(report)).toBe('requests=2; stations=2; entries=0; matched=0; filled=0; error=down')
     expect(arrivalOf(plan)?.track).toBeNull()
   })
 })
@@ -357,18 +360,20 @@ describe('/api/plan with DB credentials', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as ReturnType<typeof buildJourneyPlan>
     const ride = body.journeys[0].legs[0]
-    return { to: ride.kind === 'transit' ? ride.to : null, urls }
+    return { to: ride.kind === 'transit' ? ride.to : null, urls, header: res.headers.get('x-db-tracks') }
   }
 
   it('fills in the arrival track from DB', async () => {
-    const { to, urls } = await search({ DB_CLIENT_ID: 'client', DB_API_KEY: 'key' }, 'andernach-1')
+    const { to, urls, header } = await search({ DB_CLIENT_ID: 'client', DB_API_KEY: 'key' }, 'andernach-1')
     expect(to).toMatchObject({ name: 'Köln Hbf', track: '1 A-C' })
+    expect(header).toBe("requests=2; stations=2; entries=2; matched=1; filled=1")
     expect(urls.some((u) => u.startsWith('https://apis.deutschebahn.com/'))).toBe(true)
   })
 
   it('does not call DB without credentials', async () => {
-    const { to, urls } = await search({}, 'andernach-2')
+    const { to, urls, header } = await search({}, 'andernach-2')
     expect(to?.track).toBeNull()
+    expect(header).toBe('off')
     expect(urls.every((u) => u.startsWith('https://upstream.test/'))).toBe(true)
   })
 })
