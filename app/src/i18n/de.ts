@@ -519,9 +519,9 @@ const de = {
     alternatives: 'Alternativen',
     editRide: 'Alternativen zu {line}',
     change: {
-      short: '{duration} zu knapp',
       at: 'Umstieg in {place}',
-      tight: 'Knapp',
+      tight: 'Sehr knapp',
+      missed: 'Nicht möglich',
       walkDistance: '{duration} ({distance})',
     },
     here: 'Du bist hier',

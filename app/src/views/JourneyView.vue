@@ -494,9 +494,9 @@ function changeTitle(r: ChangeRow): string {
   return viaNames.value.has(normalize(r.at)) ? t('journey.stayAt', { place }) : t('current.change.at', { place })
 }
 
-/** How it stands with a change, on a line below: "Knapp" when it is tight, "4 min zu knapp" when it cannot be made. */
+/** How it stands with a change, on a line below: "Sehr knapp", "Nicht möglich"; nothing when it works out. */
 function changeTag(r: ChangeRow): string | null {
-  if (r.issue?.kind === 'missed') return t('current.change.short', { duration: formatDuration(Math.max(60, r.walk - r.seconds)) })
+  if (r.issue?.kind === 'missed') return t('current.change.missed')
   return r.issue?.kind === 'tight' ? t('current.change.tight') : null
 }
 
@@ -867,9 +867,9 @@ function searchConnection() {
             >
               <span class="line-text">
                 <b class="change-at">{{ changeTitle(r) }}</b>
-                <span v-if="r.seconds > 0 || r.walk" class="change-meta">
-                  <span v-if="r.seconds > 0" class="change-part"><Icon name="clock" />{{ formatDuration(r.seconds) }}</span><template v-if="r.seconds > 0 && r.walk">, </template>
-                  <span v-if="r.walk" class="change-part"><Icon name="walk" />{{ changeWalk(r) }}<span class="sr-only"> {{ t('journey.walkOnly') }}</span></span>
+                <span class="change-meta">
+                  <span class="change-part"><Icon name="clock" />{{ formatDuration(r.seconds) }}</span>,
+                  <span class="change-part"><Icon name="walk" />{{ changeWalk(r) }}<span class="sr-only"> {{ t('journey.walkOnly') }}</span></span>
                 </span>
                 <!-- how it stands, only when it is tight or cannot be made: a line of its own below -->
                 <span v-if="changeTag(r)" class="change-state"><Icon name="alert" />{{ changeTag(r) }}</span>

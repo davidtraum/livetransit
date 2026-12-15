@@ -521,9 +521,9 @@ const it: Messages = {
     alternatives: 'Alternative',
     editRide: 'Alternative a {line}',
     change: {
-      short: '{duration} troppo tardi',
       at: 'Cambio a {place}',
-      tight: 'Stretto',
+      tight: 'Molto stretto',
+      missed: 'Non possibile',
       walkDistance: '{duration} ({distance})',
     },
     here: 'Sei qui',

@@ -525,9 +525,9 @@ const pl: Messages = {
     alternatives: 'Alternatywy',
     editRide: 'Alternatywy dla {line}',
     change: {
-      short: 'Brakuje {duration}',
       at: 'Przesiadka: {place}',
-      tight: 'Ciasno',
+      tight: 'Bardzo ciasno',
+      missed: 'Niemożliwe',
       walkDistance: '{duration} ({distance})',
     },
     here: 'Jesteś tutaj',
