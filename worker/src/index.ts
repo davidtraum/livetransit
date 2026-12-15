@@ -9,7 +9,7 @@ import type { AccountResult } from './accountObject'
 import { authorTag, parseAfter, parseChatPost, parseNameCheck, RateLimiter } from './chat'
 import type { PostResult } from './chatRoom'
 import { parseClaim, parseEnd, parseReport, parseStarted } from './checkins'
-import { searchOrigin, toPlaceMatches } from './geocode'
+import { searchOrigin, toPlaceMatches, UPSTREAM_RESULTS } from './geocode'
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
 import { boardRequests, DbTracks, planRequests, tripRequests, type TrackRequest } from './dbTracks'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
@@ -184,8 +184,8 @@ async function handleGeocode(req: Request, url: URL, env: Env, ctx: ExecutionCon
   if (q.length > 100) return error(400, 'query too long')
   const origin = searchOrigin(url, req.cf as IncomingRequestCfProperties | undefined)
   const biasKey = origin ? `${origin.lat},${origin.lon}` : '-'
-  const { body, source } = await cached(`v${CACHE_VERSION}:geo2:${q.toLowerCase()}@${biasKey}`, 86_400, ctx, async () => {
-    const matches = await new Upstream(env).geocode(q, origin?.lat, origin?.lon)
+  const { body, source } = await cached(`v${CACHE_VERSION}:geo3:${q.toLowerCase()}@${biasKey}`, 86_400, ctx, async () => {
+    const matches = await new Upstream(env).geocode(q, origin?.lat, origin?.lon, UPSTREAM_RESULTS)
     return JSON.stringify(toPlaceMatches(matches, origin ?? undefined))
   })
   return json(body, { maxAge: 3600, source })

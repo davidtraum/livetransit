@@ -1,10 +1,22 @@
 import { distance } from '../../shared/geo'
 import { toModeGroup } from '../../shared/modes'
+import { placeRank } from '../../shared/places'
 import type { ModeGroup, PlaceMatch } from '../../shared/types'
 import type { UpMatch } from './upstream'
 
 /** Stops closer than this with the same idea of a name are treated as one. */
 const DUPLICATE_RADIUS_M = 250
+
+/**
+ * How many matches we ask the upstream geocoder for. It ranks exact words
+ * above prefixes, so for "düssel" a café called "Düssel-Café" beats
+ * "Düsseldorf Hbf"; asking for more lets stations that are still being typed
+ * make it into the list.
+ */
+export const UPSTREAM_RESULTS = 30
+
+/** How many matches the app gets: stations first, then stops, then the rest. */
+export const MAX_RESULTS = 10
 
 function coord(v: unknown, max: number): number | null {
   if (v === null || v === undefined || v === '') return null
@@ -52,7 +64,11 @@ export function sortByDistance(places: PlaceMatch[], from: { lat: number; lon: n
     .map((x) => x.p)
 }
 
-export function toPlaceMatches(matches: UpMatch[], near?: { lat: number; lon: number }): PlaceMatch[] {
+export function toPlaceMatches(
+  matches: UpMatch[],
+  near?: { lat: number; lon: number },
+  limit = MAX_RESULTS,
+): PlaceMatch[] {
   const places = matches.map((m): PlaceMatch => {
     const areas = m.areas ?? []
     const area = areas.find((a) => a.default) ?? areas[areas.length - 1]
@@ -77,8 +93,12 @@ export function toPlaceMatches(matches: UpMatch[], near?: { lat: number; lon: nu
   }
   const keep = new Set(keptStops)
 
-  // stops first (in upstream relevance order), then everything else
-  const ordered = places.filter((p) => keep.has(p))
-  ordered.push(...places.filter((p) => p.type !== 'STOP'))
+  // stations, then other stops, then everything else (each in upstream relevance order)
+  const ordered = places
+    .filter((p) => p.type !== 'STOP' || keep.has(p))
+    .map((p, i) => ({ p, i, r: placeRank(p) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.p)
   return near ? sortByDistance(ordered, near) : ordered
 }

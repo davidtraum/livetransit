@@ -201,6 +201,22 @@ describe('toPlaceMatches', () => {
     expect(out.map((p) => p.id)).toEqual(['s1', 'p'])
     expect(out[0]).toMatchObject({ area: 'Frankfurt am Main', modes: ['subway', 'tram'] })
   })
+
+  it('keeps a station that the upstream ranks below exact-word places', () => {
+    // "düssel": the upstream ranks cafés named "Düssel…" above Düsseldorf Hbf
+    const poi = (name: string, i: number) => ({ type: 'PLACE' as const, name, id: `p${i}`, lat: 51.22, lon: 6.77 + i / 100 })
+    const out = toPlaceMatches(
+      [
+        poi('Düssel', 0),
+        { type: 'STOP', name: 'Wülfrath Düssel', id: 'bus', lat: 51.27, lon: 7.04, modes: ['BUS'] },
+        ...['Haus Düssel', 'Düssel-Quelle', 'Düsseldorf', 'Düssel Cut', 'Düssel-Café', 'Düssel Nails', 'Düssel-Kiosk', 'Groß Düssel', 'Klärwerk Düssel', 'Düsseltal'].map((n, i) => poi(n, i + 1)),
+        { type: 'STOP', name: 'Düsseldorf Hbf', id: 'hbf', lat: 51.2198, lon: 6.7944, modes: ['LONG_DISTANCE', 'REGIONAL_RAIL', 'SUBWAY'] },
+      ],
+      undefined,
+      4,
+    )
+    expect(out.map((p) => p.id)).toEqual(['hbf', 'bus', 'p0', 'p1'])
+  })
 })
 
 describe('search near the user', () => {

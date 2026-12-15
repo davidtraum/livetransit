@@ -317,8 +317,8 @@ export class Upstream {
     return this.get('/api/v6/stop', { stopId, language: 'de' })
   }
 
-  geocode(text: string, lat?: number, lon?: number): Promise<UpMatch[]> {
-    const params: Record<string, string | number> = { text, language: 'de', numResults: 8 }
+  geocode(text: string, lat?: number, lon?: number, numResults = 8): Promise<UpMatch[]> {
+    const params: Record<string, string | number> = { text, language: 'de', numResults }
     if (lat !== undefined && lon !== undefined) {
       params.place = `${lat.toFixed(3)},${lon.toFixed(3)}`
       params.placeBias = 3
