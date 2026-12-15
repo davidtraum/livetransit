@@ -60,8 +60,6 @@ export const journeyNow = ref(serverNow())
 export const journeyViewOpen = ref(false)
 /** what was stored on the device has been read: no journey from then on means there is none */
 export const journeyRestored = ref(false)
-/** when the live data of the journey was last loaded (server seconds); null until it was */
-export const journeyUpdatedAt = ref<number | null>(null)
 
 /** The journey with the live data of its vehicles. */
 export const currentJourney = computed(() => (activeJourney.value ? liveJourney(activeJourney.value.journey, journeyTrips.value) : null))
@@ -105,7 +103,6 @@ function store(a: ActiveJourney | null, replaced = true) {
   activeJourney.value = a
   saveJson(STORAGE_KEY, a)
   if (replaced) {
-    journeyUpdatedAt.value = null
     // only the vehicles of this journey
     const ids = new Set(a?.journey.legs.filter(isRide).map((l) => l.tripId))
     journeyTrips.value = Object.fromEntries(Object.entries(journeyTrips.value).filter(([id]) => ids.has(id)))
@@ -229,11 +226,7 @@ async function loadTrips(force: boolean): Promise<boolean> {
     .legs.filter(isRide)
     .filter((l) => (l.to.time ?? l.to.scheduled ?? 0) + AFTER_RIDE_SECONDS > now)
     .map((l) => l.tripId)
-  // nothing ahead to load: what there is, is up to date
-  if (!ids.length) {
-    journeyUpdatedAt.value = now
-    return true
-  }
+  if (!ids.length) return true
   const results = await Promise.allSettled(ids.map((id) => fetchTrip(id)))
   if (gen !== generation) return true
   const next: Record<string, TripDetails> = { ...journeyTrips.value }
@@ -245,7 +238,6 @@ async function loadTrips(force: boolean): Promise<boolean> {
     }
   })
   journeyTrips.value = next
-  if (loaded) journeyUpdatedAt.value = serverNow()
   return loaded
 }
 

@@ -24,7 +24,6 @@ import {
   journeyRealtime,
   journeyRestored,
   journeyTrips,
-  journeyUpdatedAt,
   journeyViewOpen,
   reloadJourney,
 } from '@/composables/useJourney'
@@ -146,8 +145,6 @@ async function onTouchEnd() {
   pull.value = 0
   if (!ok) toast(t('current.refreshFailed'))
 }
-
-const updatedAt = computed(() => (journeyUpdatedAt.value != null ? formatTime(journeyUpdatedAt.value) : null))
 
 /* ---- status: one line, the worst first ---- */
 
@@ -623,16 +620,14 @@ function searchConnection() {
         <header class="head">
           <div class="head-text">
             <h1>{{ t('current.heading', { place: a.toLabel }) }}</h1>
-            <p v-if="arrival || updatedAt" class="sub">
-              <i18n-t v-if="arrival" keypath="current.arrival" tag="span" scope="global" class="nowrap">
+            <p v-if="arrival" class="sub">
+              <i18n-t keypath="current.arrival" tag="span" scope="global" class="nowrap">
                 <template #time>
                   <b :class="delayClass(arrival.time, arrival.scheduled)">{{ formatTime(arrival.time) }}</b>
                   <s v-if="delayClass(arrival.time, arrival.scheduled) === 'late'" class="was">{{ formatTime(arrival.scheduled) }}</s>
                 </template>
               </i18n-t>
-              <span v-if="arrival && remaining" class="nowrap"> · {{ t('current.remaining', { duration: remaining }) }}</span>
-              <!-- when the live data was last loaded -->
-              <span v-if="updatedAt" class="nowrap updated"><template v-if="arrival"> · </template>{{ t('current.updatedAt', { time: updatedAt }) }}</span>
+              <span v-if="remaining" class="nowrap"> · {{ t('current.remaining', { duration: remaining }) }}</span>
             </p>
           </div>
           <div class="head-actions">

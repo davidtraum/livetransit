@@ -442,7 +442,6 @@ const pl: Messages = {
     arrival: 'Przyjazd {time}',
     heading: 'Do {place}',
     remaining: 'jeszcze {duration}',
-    updatedAt: 'Stan na {time}',
     refreshing: 'Odświeżanie …',
     refreshFailed: 'Nie udało się odświeżyć. Czy masz połączenie z internetem?',
     ok: 'Wszystko zgodnie z planem',
