@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { savedKey } from '@shared/saved'
 import type { Journey } from '@shared/types'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import ActionSheet from '@/components/ActionSheet.vue'
 import Icon from '@/components/Icon.vue'
 import JourneyBanner from '@/components/JourneyBanner.vue'
 import JourneyCard from '@/components/JourneyCard.vue'
@@ -42,7 +44,7 @@ import {
   type PlannerTab,
   type PlannerVia,
 } from '@/composables/usePlanner'
-import { followJourney } from '@/composables/useJourney'
+import { activeJourney, followJourney, journeyPos } from '@/composables/useJourney'
 import {
   dropExpiredSaved,
   forgetSavedSearch,
@@ -61,6 +63,7 @@ import {
 import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
+import { startMode } from '@/lib/journey'
 
 /**
  * The journey tab while you are on no journey (else it opens the journey, `JourneyView`): connection search
@@ -132,8 +135,29 @@ const placeName = (p: { name: string; mine?: boolean }) => (p.mine ? t('common.m
 /** A connection can be followed as the journey you are on while it is not over (and has a ride). */
 const startable = (j: Journey) => j.legs.some((l) => l.kind === 'transit') && Math.max(j.arr, j.scheduledArr) > now.value
 
+/** a connection to start, waiting for the answer whether it may replace the journey you are on */
+const replacing = shallowRef<{ journey: Journey; labels: SavedLabels } | null>(null)
+const replaceOpen = ref(false)
+
+/** Starts a connection as the journey you are on; asks first while another one is still on its way. */
 function start(j: Journey, labels: SavedLabels) {
+  const mode = startMode(activeJourney.value, journeyPos.value, savedKey(j))
+  if (mode === 'open') void router.push({ name: 'journey' })
+  else if (mode === 'start') follow(j, labels)
+  else {
+    replacing.value = { journey: j, labels }
+    replaceOpen.value = true
+  }
+}
+
+function follow(j: Journey, labels: SavedLabels) {
   if (followJourney(j, labels)) void router.push({ name: 'journey' })
+}
+
+function confirmReplace() {
+  const r = replacing.value
+  replaceOpen.value = false
+  if (r) follow(r.journey, r.labels)
 }
 
 const resultLabels = (): SavedLabels | null => {
@@ -496,6 +520,19 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
         </div>
       </section>
     </div>
+
+    <ActionSheet :open="replaceOpen" :title="t('current.replace.title')" @close="replaceOpen = false">
+      <p class="sheet-hint">
+        <template v-if="replacing">
+          <b>{{ replacing.labels.fromLabel }} → {{ replacing.labels.toLabel }}</b><br />
+        </template>
+        {{ t('current.replace.text', { place: activeJourney?.toLabel ?? '' }) }}
+      </p>
+      <div class="sheet-actions">
+        <button class="btn" type="button" @click="replaceOpen = false">{{ t('common.cancel') }}</button>
+        <button class="btn btn-primary" type="button" @click="confirmReplace">{{ t('current.replace.confirm') }}</button>
+      </div>
+    </ActionSheet>
   </section>
 </template>
 
@@ -1184,6 +1221,30 @@ h1 {
 .recent-remove svg {
   width: 16px;
   height: 16px;
+}
+
+/* ---- replacing the journey you are on ---- */
+.sheet-hint {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.sheet-hint b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sheet-actions .btn {
+  flex: 1 1 140px;
 }
 
 .skeleton {

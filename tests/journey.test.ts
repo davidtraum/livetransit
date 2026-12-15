@@ -21,6 +21,7 @@ import {
   sameWay,
   shiftedTail,
   splitTail,
+  startMode,
   suggestedAlights,
 } from '../app/src/lib/journey'
 
@@ -133,6 +134,30 @@ describe('splitTail / activeJourneyOf', () => {
 
   it('does not take a connection without a ride', () => {
     expect(activeJourneyOf('k', journeyOf([walk(T, T + 600, null, null)]), { fromLabel: 'a', toLabel: 'b' }, T)).toBeNull()
+  })
+})
+
+describe('startMode', () => {
+  const a = activeJourneyOf('k', plan(), { fromLabel: 'Home', toLabel: 'Office' }, T)!
+
+  it('starts right away with no journey on', () => {
+    expect(startMode(null, null, 'k')).toBe('start')
+  })
+
+  it('asks before replacing a journey still on its way', () => {
+    expect(startMode(a, { kind: 'before', leg: 0 }, 'other')).toBe('ask')
+    expect(startMode(a, { kind: 'ride', leg: 0 }, 'other')).toBe('ask')
+    expect(startMode(a, { kind: 'change', leg: 2 }, 'other')).toBe('ask')
+    // the way to the goal is missing: not there yet
+    expect(startMode({ ...a, incomplete: true }, { kind: 'end' }, 'other')).toBe('ask')
+  })
+
+  it('replaces a journey at its goal without asking', () => {
+    expect(startMode(a, { kind: 'end' }, 'other')).toBe('start')
+  })
+
+  it('opens the journey you are on instead of starting it again', () => {
+    expect(startMode(a, { kind: 'ride', leg: 0 }, 'k')).toBe('open')
   })
 })
 

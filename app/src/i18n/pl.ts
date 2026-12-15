@@ -433,6 +433,11 @@ const pl: Messages = {
     followCheckin: 'Śledź jako podróż',
     followFailed: 'Nie udało się wczytać podróży. Czy masz internet?',
     searchOther: 'Szukaj innego połączenia',
+    replace: {
+      title: 'Zastąpić bieżącą podróż?',
+      text: 'Jesteś teraz w podróży do: {place}. Rozpoczęcie tego połączenia ją zakończy.',
+      confirm: 'Rozpocznij nową podróż',
+    },
     arrival: 'Przyjazd {time}',
     heading: 'Do {place}',
     remaining: 'jeszcze {duration}',

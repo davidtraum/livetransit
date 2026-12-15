@@ -429,6 +429,11 @@ const it: Messages = {
     followCheckin: 'Segui come viaggio',
     followFailed: 'Non è stato possibile caricare il viaggio. Sei online?',
     searchOther: 'Cerca un altro collegamento',
+    replace: {
+      title: 'Sostituire il viaggio in corso?',
+      text: 'Sei in viaggio verso {place}. Se inizi questo collegamento, il viaggio in corso termina.',
+      confirm: 'Inizia nuovo viaggio',
+    },
     arrival: 'Arrivo {time}',
     heading: 'Per {place}',
     remaining: 'ancora {duration}',

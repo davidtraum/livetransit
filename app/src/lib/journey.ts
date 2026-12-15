@@ -194,6 +194,17 @@ export function shiftedTail(j: Journey, tail: JourneyWalkLeg | null): JourneyWal
   return { ...tail, dep: start, arr: start + (tail.arr - tail.dep) }
 }
 
+/**
+ * What "Fahrt starten" on the connection `key` does while journey `a` is on (at `pos`): the same
+ * connection opens as it goes now; another one replaces a journey still on its way only once asked
+ * (not yet at its goal, or with the way there missing); else it starts right away.
+ */
+export function startMode(a: ActiveJourney | null, pos: JourneyPosition | null, key: string): 'start' | 'open' | 'ask' {
+  if (!a) return 'start'
+  if (a.key === key) return 'open'
+  return pos?.kind === 'end' && !a.incomplete ? 'start' : 'ask'
+}
+
 /** Picks a connection as the journey you are on. Null for one without any ride. */
 export function activeJourneyOf(
   key: string,

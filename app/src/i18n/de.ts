@@ -427,6 +427,11 @@ const de = {
     followCheckin: 'Als Fahrt verfolgen',
     followFailed: 'Die Fahrt konnte nicht geladen werden. Bist du online?',
     searchOther: 'Andere Verbindung suchen',
+    replace: {
+      title: 'Laufende Fahrt ersetzen?',
+      text: 'Du bist gerade auf deiner Fahrt nach {place}. Startest du diese Verbindung, endet sie.',
+      confirm: 'Neue Fahrt starten',
+    },
     arrival: 'Ankunft {time}',
     heading: 'Nach {place}',
     remaining: 'noch {duration}',

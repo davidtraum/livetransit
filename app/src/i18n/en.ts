@@ -423,6 +423,11 @@ const en: Messages = {
     followCheckin: 'Follow as trip',
     followFailed: 'The trip could not be loaded. Are you online?',
     searchOther: 'Find another connection',
+    replace: {
+      title: 'Replace your current trip?',
+      text: 'You are on your trip to {place} right now. Starting this connection ends it.',
+      confirm: 'Start new trip',
+    },
     arrival: 'Arrival {time}',
     heading: 'To {place}',
     remaining: '{duration} to go',
