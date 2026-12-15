@@ -93,7 +93,7 @@ const status = computed(() => {
   return { cls: 'ok', icon: 'check' as const, text: t('current.ok'), more: 0 }
 })
 
-/* ---- the course of the journey: a card per ride, what lies between as a line ---- */
+/* ---- the course of the journey: a card per ride, what lies between as a line, a dot where you are ---- */
 
 type Row =
   | { kind: 'walk'; key: string; leg: JourneyWalkLeg; place: string | null; to: boolean; past: boolean }
@@ -333,24 +333,7 @@ function waitText(leg: JourneyTransitLeg): string {
   return t(RAIL_MODE_GROUPS.has(leg.mode) ? 'current.wait.track' : 'current.wait.bay', { track })
 }
 
-/* ---- a ride picked in the course: its actions, like the ride you are on ---- */
-
 type RideRow = Extract<Row, { kind: 'ride' }>
-
-/** One pick at a time, by index and vehicle: a journey that changes (another connection taken) drops the selection. */
-const selected = ref<string | null>(null)
-const pickKey = (r: RideRow) => `${r.index}:${r.leg.tripId}`
-/** only what is still ahead; not the ride you are on either (its actions show anyway) */
-const selectable = (r: RideRow) => !r.past && !r.current
-const isSelected = (r: RideRow) => selectable(r) && selected.value === pickKey(r)
-
-/** A tap anywhere on a ride's card selects it (again: unselects), except on its own buttons. */
-function onPick(r: RideRow, e: MouseEvent) {
-  if (!selectable(r)) return
-  const button = (e.target as Element).closest('button')
-  if (button && !button.classList.contains('pick-head')) return
-  selected.value = isSelected(r) ? null : pickKey(r)
-}
 
 const openStops = reactive(new Set<number>())
 function toggleStops(i: number) {
@@ -630,7 +613,7 @@ function searchConnection() {
           </button>
         </div>
 
-        <!-- the course: a card per ride, what lies between as a line, and on the left a circle where you are -->
+        <!-- the course: a card per ride, what lies between as a line, and on the left a blinking dot where you are -->
         <ol class="course">
           <li
             v-for="r in rows"
@@ -638,8 +621,10 @@ function searchConnection() {
             class="step"
             :class="[r.kind, r.kind === 'change' ? r.issue?.severity : null, { past: r.past, here: here === r.key }]"
           >
-            <span class="mark" aria-hidden="true" />
-            <span v-if="here === r.key" class="sr-only">{{ t('current.here') }}</span>
+            <template v-if="here === r.key">
+              <span class="mark" aria-hidden="true" />
+              <span class="sr-only">{{ t('current.here') }}</span>
+            </template>
 
             <p v-if="r.kind === 'walk'" class="line">
               <Icon name="walk" />
@@ -679,19 +664,14 @@ function searchConnection() {
             <article
               v-else
               class="card"
-              :class="{ current: r.current, selected: isSelected(r), pickable: selectable(r), cancelled: r.leg.cancelled }"
+              :class="{ current: r.current, cancelled: r.leg.cancelled, 'has-actions': !r.past }"
               :style="{ '--accent': MODE_STYLE[r.leg.mode].color }"
-              @click="onPick(r, $event)"
             >
               <div class="card-head">
-                <component
-                  :is="selectable(r) ? 'button' : 'div'"
-                  class="ride-head pick-head"
-                  v-bind="selectable(r) ? { type: 'button', 'aria-expanded': isSelected(r) } : {}"
-                >
+                <div class="ride-head">
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
                   <span class="headsign">{{ r.leg.headsign ? `→ ${r.leg.headsign}` : modeLabel(r.leg.mode) }}</span>
-                </component>
+                </div>
                 <!-- other ways instead of this ride: the alternatives -->
                 <button
                   v-if="canEdit(r)"
@@ -767,8 +747,8 @@ function searchConnection() {
                 </div>
               </div>
 
-              <!-- what to do on the ride you are on, or on one picked in the course -->
-              <div v-if="r.current || isSelected(r)" class="ride-actions">
+              <!-- what to do on a ride still ahead: one bar along the bottom of its card -->
+              <div v-if="!r.past" class="ride-actions">
                 <button
                   class="act checkin"
                   :class="{ on: checkedIn(r.leg) }"
@@ -777,11 +757,11 @@ function searchConnection() {
                   @click="onCheckin(r.leg, $event)"
                 >
                   <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
-                  {{ checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn') }}
+                  <span class="act-label">{{ checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn') }}</span>
                 </button>
                 <button class="act map" type="button" :disabled="!isLive(r.leg)" @click="showOnMap(r.leg.tripId)">
                   <Icon name="follow" />
-                  {{ t('nav.map') }}
+                  <span class="act-label">{{ t('nav.map') }}</span>
                 </button>
                 <button
                   class="act chat"
@@ -791,7 +771,7 @@ function searchConnection() {
                   @click="router.push({ name: 'chat' })"
                 >
                   <Icon name="chat" />
-                  {{ t('chat.open') }}
+                  <span class="act-label">{{ t('chat.open') }}</span>
                   <span v-if="checkedIn(r.leg) && chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
                 </button>
               </div>
@@ -799,8 +779,10 @@ function searchConnection() {
           </li>
 
           <li v-if="gap" class="step gap" :class="{ here: here === 'gap' }">
-            <span class="mark" aria-hidden="true" />
-            <span v-if="here === 'gap'" class="sr-only">{{ t('current.here') }}</span>
+            <template v-if="here === 'gap'">
+              <span class="mark" aria-hidden="true" />
+              <span class="sr-only">{{ t('current.here') }}</span>
+            </template>
             <div class="gap-box">
               <Icon name="alert" />
               <b class="gap-text">{{ issueText(gap) }}</b>
@@ -809,9 +791,12 @@ function searchConnection() {
           </li>
 
           <li v-if="showGoal" class="step goal" :class="{ here: here === 'goal' }">
-            <span class="mark" aria-hidden="true"><Icon v-if="here !== 'goal'" name="pin" /></span>
-            <span v-if="here === 'goal'" class="sr-only">{{ t('current.here') }}</span>
+            <template v-if="here === 'goal'">
+              <span class="mark" aria-hidden="true" />
+              <span class="sr-only">{{ t('current.here') }}</span>
+            </template>
             <p class="line">
+              <Icon name="pin" class="goal-pin" />
               <span class="line-text goal-name">{{ a.toLabel }}</span>
               <span v-if="arrival" class="line-end goal-time">
                 <s v-if="delayClass(arrival.time, arrival.scheduled) && delayClass(arrival.time, arrival.scheduled) !== 'ontime'" class="was">{{ formatTime(arrival.scheduled) }}</s>
@@ -1031,18 +1016,16 @@ h1 {
   color: var(--red-dark);
 }
 
-/* ---- the course: a card per ride, lines between, a circle on the left where you are ---- */
+/* ---- the course: a card per ride, lines between, on the left a blinking dot where you are ---- */
 .course {
-  --gutter: 28px;
+  /* room on the left for the dot, also where it is not, so nothing moves when it moves on */
+  --gutter: 40px;
   list-style: none;
   margin: 14px 0 0;
   padding: 0;
 }
 
 .step {
-  /* how far down the step its mark sits */
-  --mark-y: 12px;
-  position: relative;
   display: grid;
   grid-template-columns: var(--gutter) minmax(0, 1fr);
   align-items: start;
@@ -1057,96 +1040,25 @@ h1 {
   grid-column: 2;
 }
 
-/* the line on the left, from the first mark to the last */
-.step::before {
-  content: '';
-  position: absolute;
-  left: calc(var(--gutter) / 2 - 1px);
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--line-dark);
-}
-
-.step:first-child::before {
-  top: var(--mark-y);
-}
-
-.step:last-child::before {
-  bottom: auto;
-  height: var(--mark-y);
-}
-
-.step:only-child::before {
-  display: none;
-}
-
 .step.past {
   opacity: 0.5;
 }
 
-/* a ride's mark beside the line of its card */
-.step.ride {
-  --mark-y: 31px;
-}
-
-.step.gap {
-  --mark-y: 22px;
-}
-
+/* where you are: a ring with a dot, blinking, halfway down the step it stands before */
 .mark {
   grid-column: 1;
   grid-row: 1;
-  position: relative;
-  z-index: 1;
-  justify-self: center;
+  align-self: center;
+  justify-self: start;
   box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  margin-top: calc(var(--mark-y) - 6px);
-  border: 2px solid var(--ink-mute);
-  border-radius: 50%;
-  background: var(--surface-soft);
-}
-
-.step.past .mark {
-  background: var(--ink-mute);
-}
-
-.step.warning .mark {
-  border-color: var(--orange);
-}
-
-.step.problem .mark,
-.step.gap .mark {
-  border-color: var(--red);
-}
-
-/* where you are: a ring with a dot, pulsing */
-.step.here .mark {
-  width: 24px;
-  height: 24px;
-  margin-top: calc(var(--mark-y) - 12px);
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
   border: 3px solid var(--green);
-  background: radial-gradient(circle, var(--green) 0 4.5px, var(--surface) 5px);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--green) 0 4px, var(--surface) 4.5px);
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 50%, transparent);
   animation: ping 1.8s ease-out infinite;
-}
-
-/* the goal: a pin at the end of the line */
-.step.goal:not(.here) .mark {
-  display: grid;
-  width: 22px;
-  height: 22px;
-  margin-top: calc(var(--mark-y) - 11px);
-  border: 0;
-  background: none;
-  color: var(--red);
-}
-
-.step.goal .mark svg {
-  width: 22px;
-  height: 22px;
 }
 
 .sr-only {
@@ -1245,6 +1157,12 @@ h1 {
   font-size: 16px;
 }
 
+.line > svg.goal-pin {
+  width: 20px;
+  height: 20px;
+  color: var(--red);
+}
+
 /* ---- a ride: its card ---- */
 .card {
   position: relative;
@@ -1260,15 +1178,10 @@ h1 {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
 
-/* a ride picked in the course: outlined in its colour */
-.card.selected {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-/* every ride still ahead but the one you are on can be picked */
-.card.pickable {
-  cursor: pointer;
+/* the bar of buttons closes the card at the bottom */
+.card.has-actions {
+  padding-bottom: 0;
+  overflow: hidden;
 }
 
 .card-head {
@@ -1284,19 +1197,6 @@ h1 {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-button.ride-head:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 6px;
 }
 
 .headsign {
@@ -1739,28 +1639,50 @@ button.ride-head:focus-visible {
   height: 18px;
 }
 
+/* one bar along the bottom of the card, edge to edge, the buttons divided by thin lines */
 .ride-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 8px;
+  --divider: color-mix(in srgb, var(--accent) 22%, var(--line));
+  display: flex;
+  margin: 10px -10px 0 -12px;
+  border-top: 1px solid var(--divider);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
 }
 
+/* as wide as its label, the rest of the bar shared out evenly */
 .act {
   position: relative;
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
+  min-width: 0;
+  min-height: 48px;
   padding: 0 8px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  background: var(--surface);
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--ink);
   font-weight: 600;
   font-size: 14px;
   white-space: nowrap;
+}
+
+.act + .act {
+  border-left: 1px solid var(--divider);
+}
+
+.act:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.act:not(:disabled):active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.act:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
 }
 
 .act svg {
@@ -1769,27 +1691,29 @@ button.ride-head:focus-visible {
   flex-shrink: 0;
 }
 
-/* the main action, green like the check-in on the vehicle; light while checked in (then it checks out) */
+/* on a very narrow screen a long label is cut short rather than run into the next button */
+.act-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the main action, green like the check-in on the vehicle; tinted while checked in (then it checks out) */
 .act.checkin {
-  border-color: var(--green);
-  background: var(--green);
-  color: #fff;
+  color: var(--green-dark);
+  font-weight: 700;
 }
 
 .act.checkin.on {
-  border-color: var(--green);
   background: var(--green-soft);
-  color: var(--green-dark);
 }
 
 .act:disabled {
-  opacity: 0.5;
+  color: var(--ink-mute);
+  font-weight: 600;
 }
 
 .act .unread {
-  position: absolute;
-  top: -6px;
-  right: -6px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -1918,6 +1842,17 @@ button.ride-head:focus-visible {
   height: 18px;
   flex-shrink: 0;
   color: var(--ink-mute);
+}
+
+/* a very narrow screen: in the bar the icons go above their labels, so the labels still fit */
+@media (max-width: 360px) {
+  .act {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 54px;
+    padding: 6px 4px;
+    font-size: 12px;
+  }
 }
 
 @media (min-width: 768px) {
