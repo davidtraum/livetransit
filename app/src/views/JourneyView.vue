@@ -252,6 +252,21 @@ function walkFor(seconds: number, distance: number | null): string {
   return distance ? t('journey.walkDistance', { duration, distance: formatDistance(distance) }) : t('journey.walk', { duration })
 }
 
+/* ---- a ride picked in the course: its actions, like the ride you are on ---- */
+
+/** index and vehicle: a journey that changes (another connection taken) drops the selection */
+const selectedRide = ref<string | null>(null)
+const rideKeyOf = (r: { index: number; leg: JourneyTransitLeg }) => `${r.index}:${r.leg.tripId}`
+const isSelected = (r: Extract<Row, { kind: 'ride' }>) => !r.current && selectedRide.value === rideKeyOf(r)
+
+/** A tap anywhere on a ride selects it (again: unselects), except on its own buttons. */
+function onRideClick(r: Extract<Row, { kind: 'ride' }>, e: MouseEvent) {
+  if (r.current) return
+  const button = (e.target as Element).closest('button')
+  if (button && !button.classList.contains('ride-head')) return
+  selectedRide.value = isSelected(r) ? null : rideKeyOf(r)
+}
+
 const openStops = reactive(new Set<number>())
 function toggleStops(i: number) {
   if (openStops.has(i)) openStops.delete(i)
@@ -526,8 +541,9 @@ async function startCheckin() {
             <li
               v-else
               class="ride"
-              :class="{ past: r.past, current: r.current, cancelled: r.leg.cancelled }"
+              :class="{ past: r.past, current: r.current, selected: isSelected(r), cancelled: r.leg.cancelled }"
               :style="{ '--accent': MODE_STYLE[r.leg.mode].color }"
+              @click="onRideClick(r, $event)"
             >
               <div class="stop-row">
                 <span v-for="tm in [times(r.leg.from)]" :key="0" class="t">
@@ -542,32 +558,14 @@ async function startCheckin() {
               </div>
 
               <div class="ride-body">
-                <div class="ride-head">
+                <component
+                  :is="r.current ? 'div' : 'button'"
+                  class="ride-head"
+                  v-bind="r.current ? {} : { type: 'button', 'aria-expanded': isSelected(r) }"
+                >
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
                   <span class="headsign">{{ r.leg.headsign ? `→ ${r.leg.headsign}` : modeLabel(r.leg.mode) }}</span>
-                  <button
-                    v-if="!r.current && (checkedIn(r.leg) || (!r.past && isLive(r.leg)))"
-                    class="checkin-btn"
-                    :class="{ on: checkedIn(r.leg) }"
-                    type="button"
-                    :title="checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn')"
-                    :aria-label="checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn')"
-                    :disabled="loadingTrip === r.leg.tripId"
-                    @click="onCheckin(r.leg, $event)"
-                  >
-                    <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
-                  </button>
-                  <button
-                    v-if="!r.current && !r.past && isLive(r.leg)"
-                    class="map-btn"
-                    type="button"
-                    :title="t('current.map')"
-                    :aria-label="t('current.map')"
-                    @click="showOnMap(r.leg.tripId)"
-                  >
-                    <Icon name="map" />
-                  </button>
-                </div>
+                </component>
                 <p v-if="checkin && checkedIn(r.leg)" class="checked-in">
                   <Icon name="checkin" />
                   {{ t('current.checkedInLeg') }}
@@ -640,6 +638,33 @@ async function startCheckin() {
                   <Icon name="chat" />
                   {{ t('chat.open') }}
                   <span v-if="checkedIn(r.leg) && chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
+                </button>
+              </div>
+
+              <!-- the same for a ride picked in the course -->
+              <div v-else-if="isSelected(r)" class="ride-actions picked" :class="{ rows2: !r.past || checkedIn(r.leg) }">
+                <button
+                  class="act checkin"
+                  :class="{ on: checkedIn(r.leg) }"
+                  type="button"
+                  :disabled="loadingTrip === r.leg.tripId || (!checkedIn(r.leg) && (r.past || !isLive(r.leg)))"
+                  @click="onCheckin(r.leg, $event)"
+                >
+                  <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
+                  {{ checkedIn(r.leg) ? t('trip.checkOut') : t('trip.checkIn') }}
+                </button>
+                <button class="act map" type="button" :disabled="!isLive(r.leg)" @click="showOnMap(r.leg.tripId)">
+                  <Icon name="map" />
+                  {{ t('nav.map') }}
+                </button>
+                <button v-if="!r.past" class="act alt-act" type="button" aria-haspopup="dialog" @click="openAlternatives($event, r.index)">
+                  <Icon name="search" />
+                  {{ t('current.findAlternative') }}
+                </button>
+                <button v-if="checkedIn(r.leg)" class="act chat" type="button" :title="t('chat.openTitle')" @click="router.push({ name: 'chat' })">
+                  <Icon name="chat" />
+                  {{ t('chat.open') }}
+                  <span v-if="chatUnread" class="unread">{{ chatUnread > 9 ? '9+' : chatUnread }}</span>
                 </button>
               </div>
             </li>
@@ -1054,6 +1079,24 @@ h1 {
   gap: 8px;
   min-width: 0;
   width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* every ride but the one you are on can be picked */
+.ride:not(.current) {
+  cursor: pointer;
+}
+
+button.ride-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .headsign {
@@ -1064,51 +1107,6 @@ h1 {
   white-space: nowrap;
   font-weight: 600;
   font-size: 15px;
-}
-
-.map-btn {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
-  background: var(--green-soft);
-  color: var(--green-dark);
-}
-
-.map-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-/* check in to a vehicle on its way; filled while checked in to it */
-.checkin-btn {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--blue) 45%, transparent);
-  background: var(--blue-soft);
-  color: var(--blue-dark);
-}
-
-.checkin-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-.checkin-btn.on {
-  border-color: var(--blue-dark);
-  background: var(--blue);
-  color: #fff;
-}
-
-.checkin-btn:disabled {
-  opacity: 0.6;
 }
 
 /* the vehicle you are checked in to */
@@ -1303,6 +1301,34 @@ h1 {
 .ride.current::before {
   left: calc(var(--rail-x) + 15px);
   bottom: calc(10px + 8px + 44px + 20px);
+}
+
+/* a ride picked in the course: boxed like the one you are on, but only outlined in its colour */
+.ride.selected {
+  margin: 4px -10px;
+  padding: 6px 10px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  opacity: 1;
+}
+
+.ride.selected::before {
+  left: calc(var(--rail-x) + 15px);
+  bottom: calc(10px + 8px + 44px + 20px);
+}
+
+.ride.selected:has(.rows2)::before {
+  bottom: calc(10px + 8px + 44px + 8px + 44px + 20px);
+}
+
+/* two to a row: the labels are longer here */
+.ride-actions.picked {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.ride-actions.picked .act:last-child:nth-child(odd) {
+  grid-column: span 2;
 }
 
 .ride-actions {
