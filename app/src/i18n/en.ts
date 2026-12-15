@@ -502,7 +502,7 @@ const en: Messages = {
     yourJourney: 'Your trip',
     alt: {
       title: 'Alternatives',
-      from: 'From {place} · {time}',
+      from: 'From {place} to {goal} · {time}',
       loading: 'Looking for alternatives …',
       failed: 'Alternatives could not be loaded.',
       empty: 'No alternative found.',

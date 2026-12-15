@@ -508,7 +508,7 @@ const it: Messages = {
     yourJourney: 'Il tuo viaggio',
     alt: {
       title: 'Alternative',
-      from: 'Da {place} · {time}',
+      from: 'Da {place} a {goal} · {time}',
       loading: 'Cerco alternative …',
       failed: 'Non è stato possibile caricare le alternative.',
       empty: 'Nessuna alternativa trovata.',

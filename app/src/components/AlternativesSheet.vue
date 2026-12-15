@@ -133,7 +133,7 @@ const goalName = computed(() => activeJourney.value?.goal.name ?? '')
 
 <template>
   <ActionSheet :open="open" :title="t('current.alt.title')" @close="emit('close')">
-    <p v-if="point" class="from">{{ t('current.alt.from', { place: point.name, time: formatTime(point.time) }) }}</p>
+    <p v-if="point" class="from">{{ t('current.alt.from', { place: point.name, time: formatTime(point.time), goal: goalName }) }}</p>
 
     <p v-if="!point && !loading" class="info">{{ t('current.alt.none') }}</p>
     <p v-else-if="loading" class="info"><Icon name="spinner" /> {{ t('current.alt.loading') }}</p>

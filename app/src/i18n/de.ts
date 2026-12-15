@@ -506,7 +506,7 @@ const de = {
     yourJourney: 'Deine Fahrt',
     alt: {
       title: 'Alternativen',
-      from: 'Ab {place} · {time}',
+      from: 'Ab {place} nach {goal} · {time}',
       loading: 'Suche Alternativen …',
       failed: 'Alternativen konnten nicht geladen werden.',
       empty: 'Keine Alternative gefunden.',

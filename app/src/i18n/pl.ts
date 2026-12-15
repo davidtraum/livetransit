@@ -512,7 +512,7 @@ const pl: Messages = {
     yourJourney: 'Twoja podróż',
     alt: {
       title: 'Alternatywy',
-      from: 'Z: {place} · {time}',
+      from: 'Z: {place} do: {goal} · {time}',
       loading: 'Szukam alternatyw …',
       failed: 'Nie udało się wczytać alternatyw.',
       empty: 'Nie znaleziono alternatywy.',
