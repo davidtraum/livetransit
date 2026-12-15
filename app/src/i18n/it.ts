@@ -481,7 +481,16 @@ const it: Messages = {
       bayChanged: 'Nuovo stallo',
       sameTrack: 'Stesso binario',
       sameBay: 'Stesso stallo',
-      navigateTitle: 'Percorso verso {stop} su Google Maps',
+      navigateTitle: 'Percorso verso {stop}',
+      navigateHint: 'Apri con …',
+      navApp: {
+        google: 'Google Maps',
+        apple: 'Mappe di Apple',
+        citymapper: 'Citymapper',
+        here: 'HERE WeGo',
+        osm: 'OpenStreetMap',
+        geo: 'Altra app …',
+      },
       blocked: {
         change: 'Cambio a {stop} non possibile',
         start: 'Questo collegamento non funziona',

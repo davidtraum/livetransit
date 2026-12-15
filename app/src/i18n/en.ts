@@ -475,7 +475,16 @@ const en: Messages = {
       bayChanged: 'New bay',
       sameTrack: 'Same platform',
       sameBay: 'Same bay',
-      navigateTitle: 'Directions to {stop} in Google Maps',
+      navigateTitle: 'Directions to {stop}',
+      navigateHint: 'Open with …',
+      navApp: {
+        google: 'Google Maps',
+        apple: 'Apple Maps',
+        citymapper: 'Citymapper',
+        here: 'HERE WeGo',
+        osm: 'OpenStreetMap',
+        geo: 'Other app …',
+      },
       blocked: {
         change: 'Change at {stop} not possible',
         start: 'This connection won’t work',

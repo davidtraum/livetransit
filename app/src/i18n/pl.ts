@@ -485,7 +485,16 @@ const pl: Messages = {
       bayChanged: 'Nowe stanowisko',
       sameTrack: 'Ten sam tor',
       sameBay: 'To samo stanowisko',
-      navigateTitle: 'Trasa do: {stop} w Mapach Google',
+      navigateTitle: 'Trasa do: {stop}',
+      navigateHint: 'Otwórz w …',
+      navApp: {
+        google: 'Mapy Google',
+        apple: 'Mapy Apple',
+        citymapper: 'Citymapper',
+        here: 'HERE WeGo',
+        osm: 'OpenStreetMap',
+        geo: 'Inna aplikacja …',
+      },
       blocked: {
         change: 'Przesiadka w: {stop} niemożliwa',
         start: 'To połączenie nie zadziała',
