@@ -192,6 +192,16 @@ function navLink(leg: JourneyTransitLeg): string {
   return mapsNavLink({ name: leg.from.name, lat: stop?.lat, lon: stop?.lon })
 }
 
+/** "Gl. 5" for trains, "Steig A" for buses and the like */
+const trackChip = (leg: JourneyTransitLeg, s: JourneyStop) => t(RAIL_MODE_GROUPS.has(leg.mode) ? 'common.track' : 'common.bay', { track: s.track ?? '' })
+
+/** "Gleis" or "Steig", and whether it is another one than planned */
+function trackLabel(leg: JourneyTransitLeg): string {
+  const rail = RAIL_MODE_GROUPS.has(leg.mode)
+  const changed = leg.from.trackChanged
+  return t(`current.guide.${rail ? 'track' : 'bay'}${changed ? 'Changed' : 'Label'}`)
+}
+
 /** Title, one sentence, the vehicle that matters next and whether to offer the check-in (and to ask about it). */
 const guideView = computed(() => {
   const g = guide.value
@@ -520,36 +530,37 @@ function searchConnection() {
               </template>
               <b class="guide-time" :class="{ late: guideView.change.issue }">{{ guideView.change.time }}</b>
             </p>
-            <!-- the next departure: where to (track), when, and the way there -->
-            <div v-if="guideView.ride" class="dep">
-              <div v-if="guideView.ride.from.track" class="dep-track" :class="{ changed: guideView.ride.from.trackChanged }">
-                <span class="dep-track-label">{{ t(RAIL_MODE_GROUPS.has(guideView.ride.mode) ? 'current.guide.trackLabel' : 'current.guide.bayLabel') }}</span>
-                <span class="dep-track-no">{{ guideView.ride.from.track }}</span>
-              </div>
-              <div class="dep-info">
-                <p class="dep-time-row">
-                  <b class="dep-time" :class="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled)">{{ formatTime(guideView.ride.from.time ?? guideView.ride.from.scheduled) }}</b>
-                  <s v-if="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled) === 'late'" class="was">{{ formatTime(guideView.ride.from.scheduled) }}</s>
-                  <span v-if="guideView.ride.from.trackChanged" class="dep-changed">{{ t('current.guide.trackChanged') }}</span>
+            <!-- the next departure: the vehicle, when and from which track, and the way there -->
+            <template v-if="guideView.ride">
+              <p class="guide-ride">
+                <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
+                <span class="dep-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
+              </p>
+              <div class="dep">
+                <p class="dep-fact">
+                  <span class="dep-label">
+                    {{ t('current.guide.departure') }}
+                    <s v-if="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled) === 'late'" class="was">{{ formatTime(guideView.ride.from.scheduled) }}</s>
+                  </span>
+                  <b class="dep-value" :class="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled)">{{ formatTime(guideView.ride.from.time ?? guideView.ride.from.scheduled) }}</b>
                 </p>
-                <p class="dep-line">
-                  <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
-                  <span class="guide-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
+                <p v-if="guideView.ride.from.track" class="dep-fact" :class="{ changed: guideView.ride.from.trackChanged }">
+                  <span class="dep-label">{{ trackLabel(guideView.ride) }}</span>
+                  <b class="dep-value">{{ guideView.ride.from.track }}</b>
                 </p>
-                <p class="dep-stop">{{ guideView.ride.from.name }}</p>
+                <a
+                  class="dep-nav"
+                  :href="navLink(guideView.ride)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
+                  :aria-label="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
+                >
+                  <Icon name="navigate" />
+                  <span>{{ t('current.guide.navigate') }}</span>
+                </a>
               </div>
-              <a
-                class="dep-nav"
-                :href="navLink(guideView.ride)"
-                target="_blank"
-                rel="noopener noreferrer"
-                :title="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
-                :aria-label="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
-              >
-                <Icon name="navigate" />
-                <span>{{ t('current.guide.navigate') }}</span>
-              </a>
-            </div>
+            </template>
             <div v-if="guideView.checkin" class="guide-action">
               <span v-if="guideView.ask" class="guide-ask">{{ t('current.guide.sitIn', { line: guideView.line }) }}</span>
               <button
@@ -638,7 +649,7 @@ function searchConnection() {
                 <span class="node" />
                 <span class="stop-name">{{ r.leg.from.name }}</span>
                 <span v-if="r.leg.from.track" class="track" :class="{ changed: r.leg.from.trackChanged }">
-                  {{ t('common.track', { track: r.leg.from.track }) }}
+                  {{ trackChip(r.leg, r.leg.from) }}
                 </span>
               </div>
 
@@ -693,7 +704,7 @@ function searchConnection() {
                 <span class="node" />
                 <span class="stop-name">{{ r.leg.to.name }}</span>
                 <span v-if="r.leg.to.track" class="track" :class="{ changed: r.leg.to.trackChanged }">
-                  {{ t('common.track', { track: r.leg.to.track }) }}
+                  {{ trackChip(r.leg, r.leg.to) }}
                 </span>
               </div>
 
@@ -1292,122 +1303,87 @@ button.ride-head:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.dep-headsign {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* when and from which track, as big as the title, with the way there beside it */
 .dep {
   display: flex;
-  align-items: stretch;
-  gap: 12px;
-  margin: 4px 0 0 20px;
-  padding: 10px;
-  border: 1px solid var(--line);
+  gap: 8px;
+  margin-top: 4px;
+  padding-left: 20px;
+}
+
+.dep-fact {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
   border-radius: var(--radius);
   background: var(--surface-soft);
 }
 
-.dep p {
-  margin: 0;
-}
-
-/* the track like the sign on the platform */
-.dep-track {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-width: 64px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: var(--blue-dark);
-  color: #fff;
-  line-height: 1;
-}
-
-.dep-track.changed {
-  background: var(--red-dark);
-}
-
-.dep-track-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
-
-.dep-track-no {
-  margin-top: 4px;
-  font-size: 28px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.dep-info {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-}
-
-.dep-time-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-}
-
-.dep-time {
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.dep-changed {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--red-dark);
-}
-
-.dep-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.dep-stop {
+.dep-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ink-mute);
+}
+
+.dep-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dep-fact.changed {
+  background: var(--red-soft);
+}
+
+.dep-fact.changed .dep-label,
+.dep-fact.changed .dep-value {
+  color: var(--red-dark);
 }
 
 .dep-nav {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  flex-shrink: 0;
-  min-width: 64px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: var(--blue);
-  color: #fff;
-  font-size: 12px;
+  min-width: 68px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-size: 13px;
   font-weight: 700;
   text-decoration: none;
 }
 
+.dep-nav:active {
+  filter: brightness(0.95);
+}
+
+.dep-nav:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
+  outline-offset: 2px;
+}
+
 .dep-nav svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .guide-action {
