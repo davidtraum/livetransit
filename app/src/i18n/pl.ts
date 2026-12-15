@@ -176,7 +176,7 @@ const pl: Messages = {
     unread: 'Brak nowych wiadomości | Jedna nowa wiadomość | {n} nowe wiadomości | {n} nowych wiadomości',
     label: 'Czat na pokładzie',
     title: 'Czat na pokładzie',
-    rules: 'Wszyscy zameldowani tutaj mogą czytać. Obraźliwe wiadomości i nazwy są odrzucane.',
+    rules: 'Wszyscy zameldowani tutaj mogą czytać.',
     empty: 'Brak wiadomości. Przywitaj się!',
     placeholder: 'Wiadomość do wszystkich na pokładzie',
     send: 'Wyślij',
@@ -188,7 +188,7 @@ const pl: Messages = {
     toMap: 'Do mapy',
     nameTitle: 'Jak mają cię nazywać inni?',
     nameHint:
-      'Twoja nazwa jest widoczna dla wszystkich w pojeździe i zostaje zapisana na tym urządzeniu. Obraźliwe nazwy są odrzucane.',
+      'Twoja nazwa jest widoczna dla wszystkich w pojeździe i zostaje zapisana na tym urządzeniu.',
     namePlaceholder: 'Twoja nazwa',
     nameSave: 'Dalej',
     checking: 'Sprawdzanie …',
