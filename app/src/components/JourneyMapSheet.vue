@@ -213,6 +213,9 @@ watch(expanded, scrollToNow)
   <MapSheet v-if="a && j" v-model:expanded="expanded" :label="t('journeyMap.label')" peek="36%" :search-bar="false" @close="close">
     <template #header>
       <header>
+        <button class="icon-btn back" type="button" :aria-label="t('journeyMap.back')" :title="t('journeyMap.back')" @pointerdown.stop @click="close">
+          <Icon name="chevron" />
+        </button>
         <div class="title">
           <h2>{{ t('current.heading', { place: a.toLabel }) }}</h2>
           <p v-if="arrival" class="sub">
@@ -224,9 +227,6 @@ watch(expanded, scrollToNow)
             <span v-if="remaining" class="nowrap"> · {{ t('current.remaining', { duration: remaining }) }}</span>
           </p>
         </div>
-        <button class="icon-btn close" type="button" :aria-label="t('journeyMap.back')" :title="t('journeyMap.back')" @pointerdown.stop @click="close">
-          <Icon name="close" />
-        </button>
       </header>
     </template>
 
@@ -358,15 +358,17 @@ h2 {
   white-space: nowrap;
 }
 
-.close {
+.back {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
+  margin-left: -8px;
 }
 
-.close svg {
-  width: 20px;
-  height: 20px;
+.back svg {
+  width: 22px;
+  height: 22px;
+  transform: rotate(180deg);
 }
 
 .late {
