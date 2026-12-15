@@ -419,10 +419,6 @@ const de = {
     unsave: 'Nicht mehr merken',
     start: 'Fahrt starten',
     saved: 'Gemerkt',
-    saveHint: 'Bleibt bis 24 Stunden nach Ankunft sichtbar.',
-    savedHint: 'Gemerkt bis 24 Stunden nach Ankunft.',
-    saveHintSynced: 'Bleibt auf all deinen Geräten bis 24 Stunden nach Ankunft sichtbar.',
-    savedHintSynced: 'Auf all deinen Geräten gemerkt, bis 24 Stunden nach Ankunft.',
   },
   current: {
     title: 'Fahrt',

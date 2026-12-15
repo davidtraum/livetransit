@@ -421,10 +421,6 @@ const it: Messages = {
     unsave: 'Rimuovi dai salvati',
     start: 'Inizia il viaggio',
     saved: 'Salvato',
-    saveHint: 'Resta visibile fino a 24 ore dopo l’arrivo.',
-    savedHint: 'Salvato fino a 24 ore dopo l’arrivo.',
-    saveHintSynced: 'Resta visibile su tutti i tuoi dispositivi fino a 24 ore dopo l’arrivo.',
-    savedHintSynced: 'Salvato su tutti i tuoi dispositivi fino a 24 ore dopo l’arrivo.',
   },
   current: {
     title: 'Viaggio',

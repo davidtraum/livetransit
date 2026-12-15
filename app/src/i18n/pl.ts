@@ -425,10 +425,6 @@ const pl: Messages = {
     unsave: 'Nie zapamiętuj',
     start: 'Rozpocznij podróż',
     saved: 'Zapamiętane',
-    saveHint: 'Pozostaje widoczne do 24 godzin po przyjeździe.',
-    savedHint: 'Zapamiętane do 24 godzin po przyjeździe.',
-    saveHintSynced: 'Pozostaje widoczne na wszystkich Twoich urządzeniach do 24 godzin po przyjeździe.',
-    savedHintSynced: 'Zapamiętane na wszystkich Twoich urządzeniach do 24 godzin po przyjeździe.',
   },
   current: {
     title: 'Podróż',

@@ -415,10 +415,6 @@ const en: Messages = {
     unsave: 'Remove from saved',
     start: 'Start trip',
     saved: 'Saved',
-    saveHint: 'Stays visible until 24 hours after arrival.',
-    savedHint: 'Saved until 24 hours after arrival.',
-    saveHintSynced: 'Stays visible on all your devices until 24 hours after arrival.',
-    savedHintSynced: 'Saved on all your devices until 24 hours after arrival.',
   },
   current: {
     title: 'Trip',
