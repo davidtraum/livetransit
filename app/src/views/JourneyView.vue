@@ -400,9 +400,30 @@ const blockedGuide = computed(() => {
       : at
         ? t('current.guide.blocked.change', { stop: at })
         : t('current.guide.blocked.start')
-  const text = issue.kind === 'missed' ? t('current.guide.blocked.missedText') : t('current.guide.blocked.text', { issue: issueText(issue) })
+  const text = issue.kind === 'missed' ? missedText(issue.leg) : t('current.guide.blocked.text', { issue: issueText(issue) })
   return { title, text, ride: null, change: null, checkin: null, ask: false, line: '' }
 })
+
+/** Why a change is too tight: how long there is from which track to which, and how long the way takes. */
+function missedText(next: number): string {
+  const jj = j.value!
+  let prev = next - 1
+  while (prev >= 0 && !isRide(jj.legs[prev])) prev--
+  if (prev < 0) return t('current.guide.blocked.missedText')
+  const a = rideAt(prev)
+  const b = rideAt(next)
+  const c = changeTimes(jj, prev, next)
+  const from = trackOf(a, a.to)
+  const to = trackOf(b, b.from)
+  const time =
+    c.available <= 0
+      ? t('current.guide.blocked.gone')
+      : from && to && !sameTrack(a, b)
+        ? t('current.guide.blocked.timeTracks', { duration: formatDuration(c.available), from, to })
+        : t('current.guide.blocked.time', { duration: formatDuration(c.available) })
+  const walk = c.available > 0 && c.needed > 0 ? ` ${t('current.guide.blocked.walk', { duration: formatDuration(c.needed) })}` : ''
+  return `${time}${walk} ${t('current.guide.blocked.missedText')}`
+}
 
 /** The change after the ride you are on: from which track to which, and how long you have. */
 function changeView(prev: number, next: number) {
