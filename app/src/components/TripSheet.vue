@@ -115,6 +115,9 @@ const positionSource = computed<PositionSource | null>(() => {
   return realtime ? 'realtime' : 'timetable'
 })
 
+/** Live: the position comes from GPS on board or realtime data, not just the timetable. */
+const isLive = computed(() => positionSource.value === 'gps' || positionSource.value === 'realtime')
+
 const positionLabel = computed(() => {
   switch (positionSource.value) {
     case 'gps':
@@ -270,6 +273,7 @@ onBeforeUnmount(() => {
             <template v-if="trip?.headsign">→ {{ trip.headsign }}</template>
             <template v-else-if="tripLoading">{{ t('trip.loading') }}</template>
             <template v-else>{{ modeLabel(mode) }}</template>
+            <span v-if="isLive" class="live-dot" role="img" :title="t('trip.live')" :aria-label="t('trip.live')" />
           </div>
           <div class="sub">
             {{ modeLabel(mode) }}<template v-if="trainNumber"> {{ trainNumber }}</template>
@@ -431,6 +435,16 @@ header {
   font-size: 19px;
   font-weight: 700;
   line-height: 1.2;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  vertical-align: 0.15em;
 }
 
 .sub {
