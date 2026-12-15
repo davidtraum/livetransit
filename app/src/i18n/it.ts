@@ -523,8 +523,9 @@ const it: Messages = {
     change: {
       short: '{duration} troppo tardi',
       at: 'Cambio a {place}',
-      only: 'solo {duration}',
-      walk: 'circa {duration} a piedi',
+      tight: 'Stretto',
+      walk: '{duration} a piedi',
+      walkDistance: '{duration} a piedi ({distance})',
     },
     here: 'Sei qui',
     wait: {

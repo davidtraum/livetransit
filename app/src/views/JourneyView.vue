@@ -494,12 +494,18 @@ function changeTitle(r: ChangeRow): string {
   return viaNames.value.has(normalize(r.at)) ? t('journey.stayAt', { place }) : t('current.change.at', { place })
 }
 
-/** The time there, short: "7 min", "nur 4 min" when it is tight, "12 min zu knapp" when it cannot be made; null when none. */
-function changeTime(r: ChangeRow): string | null {
+/** How it stands with a change, after its head: "Knapp" when it is tight, "4 min zu knapp" when it cannot be made. */
+function changeTag(r: ChangeRow): string | null {
   if (r.issue?.kind === 'missed') return t('current.change.short', { duration: formatDuration(Math.max(60, r.walk - r.seconds)) })
-  if (r.seconds <= 0) return null
-  const duration = formatDuration(r.seconds)
-  return r.issue?.kind === 'tight' ? t('current.change.only', { duration }) : duration
+  return r.issue?.kind === 'tight' ? t('current.change.tight') : null
+}
+
+/** The walk of a change: "5 min zu Fuß (350 m)", the distance when it is known. */
+function changeWalk(r: ChangeRow): string {
+  const duration = formatDuration(r.walk)
+  return r.distance
+    ? t('current.change.walkDistance', { duration, distance: formatDistance(r.distance) })
+    : t('current.change.walk', { duration })
 }
 
 const openStops = reactive(new Set<number>())
@@ -852,7 +858,7 @@ function searchConnection() {
               <b v-if="here === r.key" class="line-end">{{ inTime((r.leg.from.time ?? r.leg.from.scheduled ?? now) - now) }}</b>
             </p>
 
-            <!-- a change in one line: how much time (or how much is missing), the walk, from which track to which;
+            <!-- a change: where (and how it stands), then the time there and the walk; on the right from which track to which;
                  when it does not work out, the line leads to other ways from there -->
             <component
               :is="r.issue ? 'button' : 'p'"
@@ -862,10 +868,10 @@ function searchConnection() {
               @click="r.issue && openAlternatives($event, r.index)"
             >
               <span class="line-text">
-                <b class="change-at"><Icon v-if="r.issue" name="alert" />{{ changeTitle(r) }}</b>
-                <span v-if="changeTime(r) || r.walk" class="change-meta">
-                  <span v-if="changeTime(r)" class="change-part"><Icon name="clock" />{{ changeTime(r) }}</span><template v-if="changeTime(r) && r.walk">, </template>
-                  <span v-if="r.walk" class="change-part"><Icon name="walk" />{{ t('current.change.walk', { duration: formatDuration(r.walk) }) }}</span>
+                <b class="change-at"><Icon v-if="r.issue" name="alert" />{{ changeTitle(r) }}<span v-if="changeTag(r)" class="change-tag">{{ changeTag(r) }}</span></b>
+                <span v-if="r.seconds > 0 || r.walk" class="change-meta">
+                  <span v-if="r.seconds > 0" class="change-part"><Icon name="clock" />{{ formatDuration(r.seconds) }}</span><template v-if="r.seconds > 0 && r.walk">, </template>
+                  <span v-if="r.walk" class="change-part"><Icon name="walk" />{{ changeWalk(r) }}</span>
                 </span>
               </span>
               <span v-if="r.same" class="line-end tracks">
@@ -1418,6 +1424,20 @@ button.change:focus-visible {
   height: 16px;
   margin-right: 4px;
   vertical-align: -3px;
+}
+
+/* how it stands, as a small tag after the head, in the colour of the line */
+.change-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  vertical-align: 1px;
+  white-space: nowrap;
 }
 
 .change-meta {

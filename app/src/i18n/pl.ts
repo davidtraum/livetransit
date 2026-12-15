@@ -527,8 +527,9 @@ const pl: Messages = {
     change: {
       short: 'Brakuje {duration}',
       at: 'Przesiadka: {place}',
-      only: 'tylko {duration}',
-      walk: 'ok. {duration} pieszo',
+      tight: 'Ciasno',
+      walk: '{duration} pieszo',
+      walkDistance: '{duration} pieszo ({distance})',
     },
     here: 'Jesteś tutaj',
     wait: {

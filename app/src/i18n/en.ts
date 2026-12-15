@@ -517,8 +517,9 @@ const en: Messages = {
     change: {
       short: 'Short by {duration}',
       at: 'Change at {place}',
-      only: 'only {duration}',
-      walk: 'approx. {duration} on foot',
+      tight: 'Tight',
+      walk: '{duration} on foot',
+      walkDistance: '{duration} on foot ({distance})',
     },
     here: 'You are here',
     wait: {

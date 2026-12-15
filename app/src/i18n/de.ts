@@ -521,8 +521,9 @@ const de = {
     change: {
       short: '{duration} zu knapp',
       at: 'Umstieg in {place}',
-      only: 'nur {duration}',
-      walk: 'ca. {duration} zu Fuß',
+      tight: 'Knapp',
+      walk: '{duration} zu Fuß',
+      walkDistance: '{duration} zu Fuß ({distance})',
     },
     here: 'Du bist hier',
     wait: {
