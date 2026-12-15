@@ -31,6 +31,7 @@ import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
 import { alternativesAfter, changeTimes, findStop, isRide, journeyGuide, shiftedTail, suggestedAlights, type JourneyIssue } from '@/lib/journey'
+import { mapsNavLink } from '@/lib/navigation'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
 
@@ -181,6 +182,13 @@ const guide = computed(() => {
 /** "10 min", at least a minute */
 const inTime = (seconds: number) => formatDuration(Math.max(60, seconds))
 const rideAt = (i: number) => j.value?.legs[i] as JourneyTransitLeg
+
+/** The way there in Google Maps: to the spot of the stop from the vehicle's live data if loaded, else by its name. */
+function navLink(leg: JourneyTransitLeg): string {
+  const trip = journeyTrips.value[leg.tripId]
+  const stop = trip ? trip.stops[findStop(trip.stops, leg.from, 'dep')] : undefined
+  return mapsNavLink({ name: leg.from.name, lat: stop?.lat, lon: stop?.lon })
+}
 
 /** Title, one sentence, the vehicle that matters next and whether to offer the check-in (and to ask about it). */
 const guideView = computed(() => {
@@ -518,14 +526,36 @@ async function startCheckin() {
               </template>
               <b class="guide-time" :class="{ late: guideView.change.issue }">{{ guideView.change.time }}</b>
             </p>
-            <p v-if="guideView.ride" class="guide-ride">
-              <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
-              <span class="guide-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
-              <b class="guide-time" :class="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled)">{{ formatTime(guideView.ride.from.time ?? guideView.ride.from.scheduled) }}</b>
-              <span v-if="guideView.ride.from.track" class="track" :class="{ changed: guideView.ride.from.trackChanged }">
-                {{ t('common.track', { track: guideView.ride.from.track }) }}
-              </span>
-            </p>
+            <!-- the next departure: where to (track), when, and the way there -->
+            <div v-if="guideView.ride" class="dep">
+              <div v-if="guideView.ride.from.track" class="dep-track" :class="{ changed: guideView.ride.from.trackChanged }">
+                <span class="dep-track-label">{{ t(RAIL_MODE_GROUPS.has(guideView.ride.mode) ? 'current.guide.trackLabel' : 'current.guide.bayLabel') }}</span>
+                <span class="dep-track-no">{{ guideView.ride.from.track }}</span>
+              </div>
+              <div class="dep-info">
+                <p class="dep-time-row">
+                  <b class="dep-time" :class="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled)">{{ formatTime(guideView.ride.from.time ?? guideView.ride.from.scheduled) }}</b>
+                  <s v-if="delayClass(guideView.ride.from.time, guideView.ride.from.scheduled) === 'late'" class="was">{{ formatTime(guideView.ride.from.scheduled) }}</s>
+                  <span v-if="guideView.ride.from.trackChanged" class="dep-changed">{{ t('current.guide.trackChanged') }}</span>
+                </p>
+                <p class="dep-line">
+                  <LineBadge :mode="guideView.ride.mode" :line="guideView.ride.line" size="sm" />
+                  <span class="guide-headsign">{{ guideView.ride.headsign ? `→ ${guideView.ride.headsign}` : modeLabel(guideView.ride.mode) }}</span>
+                </p>
+                <p class="dep-stop">{{ guideView.ride.from.name }}</p>
+              </div>
+              <a
+                class="dep-nav"
+                :href="navLink(guideView.ride)"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
+                :aria-label="t('current.guide.navigateTitle', { stop: guideView.ride.from.name })"
+              >
+                <Icon name="navigate" />
+                <span>{{ t('current.guide.navigate') }}</span>
+              </a>
+            </div>
             <div v-if="guideView.checkin" class="guide-action">
               <span v-if="guideView.ask" class="guide-ask">{{ t('current.guide.sitIn', { line: guideView.line }) }}</span>
               <button
@@ -1310,6 +1340,124 @@ button.ride-head:focus-visible {
   flex-shrink: 0;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.dep {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin: 4px 0 0 20px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.dep p {
+  margin: 0;
+}
+
+/* the track like the sign on the platform */
+.dep-track {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--blue-dark);
+  color: #fff;
+  line-height: 1;
+}
+
+.dep-track.changed {
+  background: var(--red-dark);
+}
+
+.dep-track-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.dep-track-no {
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.dep-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dep-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.dep-time {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dep-changed {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--red-dark);
+}
+
+.dep-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dep-stop {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-mute);
+}
+
+.dep-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dep-nav svg {
+  width: 22px;
+  height: 22px;
 }
 
 .guide-action {
