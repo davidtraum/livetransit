@@ -12,6 +12,7 @@ const de = {
     profile: 'Profil',
   },
   common: {
+    live: 'Live-Daten',
     close: 'Schließen',
     back: 'Zurück',
     cancel: 'Abbrechen',
@@ -82,7 +83,6 @@ const de = {
     label: 'Fahrzeugdetails',
     loading: 'Lade Fahrt …',
     loadFailed: 'Fahrtdetails konnten nicht geladen werden.',
-    live: 'Live-Daten',
     position: {
       gps: 'GPS',
       estimated: 'Geschätzt',

@@ -13,6 +13,7 @@ const it: Messages = {
     profile: 'Profilo',
   },
   common: {
+    live: 'Dati in tempo reale',
     close: 'Chiudi',
     back: 'Indietro',
     cancel: 'Annulla',
@@ -83,7 +84,6 @@ const it: Messages = {
     label: 'Dettagli veicolo',
     loading: 'Caricamento corsa …',
     loadFailed: 'Impossibile caricare i dettagli della corsa.',
-    live: 'Dati in tempo reale',
     position: {
       gps: 'GPS',
       estimated: 'Stimata',

@@ -8,6 +8,7 @@ const en: Messages = {
     profile: 'Profile',
   },
   common: {
+    live: 'Live data',
     close: 'Close',
     back: 'Back',
     cancel: 'Cancel',
@@ -78,7 +79,6 @@ const en: Messages = {
     label: 'Vehicle details',
     loading: 'Loading trip …',
     loadFailed: 'Trip details could not be loaded.',
-    live: 'Live data',
     position: {
       gps: 'GPS',
       estimated: 'Estimated',

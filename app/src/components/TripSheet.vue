@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
             <template v-if="trip?.headsign">→ {{ trip.headsign }}</template>
             <template v-else-if="tripLoading">{{ t('trip.loading') }}</template>
             <template v-else>{{ modeLabel(mode) }}</template>
-            <span v-if="isLive" class="live-dot" role="img" :title="t('trip.live')" :aria-label="t('trip.live')" />
+            <span v-if="isLive" class="live-dot" role="img" :title="t('common.live')" :aria-label="t('common.live')" />
           </div>
           <div class="sub">
             {{ modeLabel(mode) }}<template v-if="trainNumber"> {{ trainNumber }}</template>

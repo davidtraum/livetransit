@@ -209,9 +209,12 @@ onBeforeUnmount(() => clearInterval(nowTimer))
               <LineBadge class="badge" :mode="e.mode" :line="e.line" size="sm" />
             </span>
             <span class="main">
-              <span class="direction">
-                <template v-if="boardEventsKind === 'arrivals'">{{ t('stop.from', { place: shortDirection(e.direction) || modeLabel(e.mode) }) }}</template>
-                <template v-else>{{ shortDirection(e.direction) || modeLabel(e.mode) }}</template>
+              <span class="direction-row">
+                <span class="direction">
+                  <template v-if="boardEventsKind === 'arrivals'">{{ t('stop.from', { place: shortDirection(e.direction) || modeLabel(e.mode) }) }}</template>
+                  <template v-else>{{ shortDirection(e.direction) || modeLabel(e.mode) }}</template>
+                </span>
+                <span v-if="e.realtime && !e.cancelled" class="live-dot" role="img" :title="t('common.live')" :aria-label="t('common.live')" />
               </span>
               <span v-if="trackLabel(e)" class="track" :class="{ changed: e.trackChanged }">{{ trackLabel(e) }}</span>
             </span>
@@ -464,6 +467,21 @@ header {
   min-width: 0;
   display: flex;
   flex-direction: column;
+}
+
+.direction-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.live-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
 }
 
 .direction {
