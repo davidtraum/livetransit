@@ -3,7 +3,8 @@
  * Only the fields we actually use are typed.
  */
 
-import { SUPPORTED_UPSTREAM_MODES } from '../../shared/modes'
+import { ALL_MODE_GROUPS, upstreamModesFor } from '../../shared/modes'
+import type { ModeGroup } from '../../shared/types'
 
 export interface UpPlace {
   name: string
@@ -271,13 +272,15 @@ export class Upstream {
     arriveBy: boolean
     cursor?: string
     via?: { id: string; stay: number }[]
+    /** vehicles to use; omitted = all */
+    modes?: readonly ModeGroup[]
   }): Promise<UpPlan> {
     const params: Record<string, string | number> = {
       fromPlace: opts.from,
       toPlace: opts.to,
       time: new Date(opts.time * 1000).toISOString(),
       arriveBy: String(opts.arriveBy),
-      transitModes: SUPPORTED_UPSTREAM_MODES.join(','),
+      transitModes: upstreamModesFor(opts.modes ?? ALL_MODE_GROUPS).join(','),
       detailedTransfers: 'false',
       numItineraries: 5,
       language: 'de',

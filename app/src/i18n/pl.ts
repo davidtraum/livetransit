@@ -374,6 +374,13 @@ const pl: Messages = {
     apply: 'Zastosuj',
     whenSummary: '{mode} · {at}',
     whenAt: '{day}, {time}',
+    modes: {
+      title: 'Środki transportu',
+      summary: 'Transport: {modes}',
+      all: 'Wszystkie',
+      without: 'bez: {modes}',
+      none: 'Wybierz co najmniej jeden środek transportu.',
+    },
     now: 'Teraz',
     search: 'Szukaj połączeń',
     retry: 'Spróbuj ponownie',

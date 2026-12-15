@@ -364,6 +364,13 @@ const en: Messages = {
     apply: 'Apply',
     whenSummary: '{mode} · {at}',
     whenAt: '{day}, {time}',
+    modes: {
+      title: 'Modes of transport',
+      summary: 'Transport: {modes}',
+      all: 'All',
+      without: 'without {modes}',
+      none: 'Choose at least one mode of transport.',
+    },
     now: 'Now',
     search: 'Find journeys',
     retry: 'Try again',

@@ -368,6 +368,13 @@ const de = {
     apply: 'Übernehmen',
     whenSummary: '{mode} · {at}',
     whenAt: '{day}, {time}',
+    modes: {
+      title: 'Verkehrsmittel',
+      summary: 'Verkehrsmittel: {modes}',
+      all: 'Alle',
+      without: 'ohne {modes}',
+      none: 'Wähle mindestens ein Verkehrsmittel.',
+    },
     now: 'Jetzt',
     search: 'Verbindungen suchen',
     retry: 'Erneut versuchen',

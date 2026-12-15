@@ -248,6 +248,26 @@ describe('GET /api/plan', () => {
     expect(calls[3].searchParams.get('viaMinimumStay')).toBe('0')
   })
 
+  it('limits the search to the chosen vehicles and caches it apart from the full search', async () => {
+    const calls: URL[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (u: URL) => {
+        calls.push(new URL(u))
+        return Response.json({ itineraries: [] })
+      }),
+    )
+    const time = 1797063900
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}`)).status).toBe(200)
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}&modes=bus,regional`)).status).toBe(200)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].searchParams.get('transitModes')!.split(',').sort()).toEqual(
+      ['BUS', 'RAIL', 'REGIONAL_FAST_RAIL', 'REGIONAL_RAIL'].sort(),
+    )
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&modes=ship`)).status).toBe(400)
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&modes=,`)).status).toBe(400)
+  })
+
   it('rejects bad input and reports unknown places as 422', async () => {
     expect((await get('/api/plan?from=a')).status).toBe(400)
     expect((await get('/api/plan?from=a&to=a')).status).toBe(400)

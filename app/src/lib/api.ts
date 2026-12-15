@@ -8,6 +8,7 @@ import type {
   CheckinReport,
   GpsFeed,
   JourneyPlan,
+  ModeGroup,
   PlaceMatch,
   RideHistory,
   SavedState,
@@ -112,6 +113,8 @@ export interface PlanQuery {
   cursor?: string
   /** stops to pass through on the way (stop ids, in order), each with a minimum stay in minutes */
   via?: { id: string; stay: number }[]
+  /** vehicles to use; omitted = all */
+  modes?: ModeGroup[]
 }
 
 export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPlan> {
@@ -122,6 +125,7 @@ export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPl
   }
   if (q.time !== undefined) params.set('time', String(Math.floor(q.time)))
   if (q.arriveBy) params.set('arriveBy', '1')
+  if (q.modes) params.set('modes', q.modes.join(','))
   if (q.cursor) params.set('cursor', q.cursor)
   return getJson(`/api/plan?${params}`, signal)
 }

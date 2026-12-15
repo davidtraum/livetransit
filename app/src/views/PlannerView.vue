@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { ALL_MODE_GROUPS } from '@shared/modes'
 import { savedKey } from '@shared/saved'
-import type { Journey } from '@shared/types'
+import type { Journey, ModeGroup } from '@shared/types'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -10,9 +11,11 @@ import JourneyBanner from '@/components/JourneyBanner.vue'
 import JourneyCard from '@/components/JourneyCard.vue'
 import StationInput from '@/components/StationInput.vue'
 import StationPicker from '@/components/StationPicker.vue'
+import ModesSheet from '@/components/ModesSheet.vue'
 import WhenSheet from '@/components/WhenSheet.vue'
 import {
   addVia,
+  allModes,
   arriveBy,
   canAddVia,
   canPageEarlier,
@@ -21,6 +24,7 @@ import {
   formMatchesResult,
   fromPlace,
   journeys,
+  modes,
   page,
   paging,
   planError,
@@ -62,6 +66,7 @@ import {
 } from '@/composables/useSavedJourneys'
 import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
+import { modeLabel } from '@/i18n'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
 import { startMode } from '@/lib/journey'
 
@@ -101,6 +106,31 @@ function applyWhen(v: { arriveBy: boolean; when: number | null }) {
 function closeWhen() {
   whenOpen.value = false
   whenButton.value?.focus()
+}
+
+/* ---- vehicles ---- */
+
+const modesOpen = ref(false)
+const modesButton = ref<HTMLButtonElement>()
+
+/** "Alle", the few left out ("ohne Bus, Fernbus") or else the ones chosen */
+const modesLabel = computed(() => {
+  if (allModes.value) return t('planner.modes.summary', { modes: t('planner.modes.all') })
+  const left = ALL_MODE_GROUPS.filter((m) => !modes.value.includes(m))
+  const list = left.length <= 3 && left.length < modes.value.length
+    ? t('planner.modes.without', { modes: left.map(modeLabel).join(', ') })
+    : modes.value.map(modeLabel).join(', ')
+  return t('planner.modes.summary', { modes: list })
+})
+
+function applyModes(m: ModeGroup[]) {
+  modes.value = m
+  closeModes()
+}
+
+function closeModes() {
+  modesOpen.value = false
+  modesButton.value?.focus()
 }
 
 const canSearch = computed(() => !!fromPlace.value && !!toPlace.value && !searching.value)
@@ -348,6 +378,13 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
             <Icon name="chevron" class="when-chev" />
           </button>
           <WhenSheet :open="whenOpen" :arrive-by="arriveBy" :when="when" @apply="applyWhen" @close="closeWhen" />
+
+          <button ref="modesButton" class="when" :class="{ filtered: !allModes }" type="button" @click="modesOpen = true">
+            <Icon name="layers" />
+            <span class="when-text">{{ modesLabel }}</span>
+            <Icon name="chevron" class="when-chev" />
+          </button>
+          <ModesSheet :open="modesOpen" :modes="modes" @apply="applyModes" @close="closeModes" />
 
           <div class="search-row">
             <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">
@@ -876,6 +913,10 @@ h1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.when.filtered > svg:first-child {
+  color: var(--blue);
 }
 
 .when .when-chev {

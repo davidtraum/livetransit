@@ -1,4 +1,5 @@
-import type { Journey, PlaceMatch } from '@shared/types'
+import { ALL_MODE_GROUPS } from '@shared/modes'
+import type { Journey, ModeGroup, PlaceMatch } from '@shared/types'
 import { MAX_VIAS } from '@shared/via'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
@@ -33,6 +34,7 @@ export const VIA_STAYS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240]
 const PLACES_KEY = 'livetransit.planner.places'
 const RECENT_KEY = 'livetransit.planner.recent'
 const SEARCHES_KEY = 'livetransit.planner.searches'
+const MODES_KEY = 'livetransit.planner.modes'
 const MAX_RECENT = 8
 const MAX_SEARCHES = 5
 
@@ -41,6 +43,16 @@ export const toPlace = ref<PlannerPlace | null>(null)
 export const arriveBy = ref(false)
 /** epoch seconds; null = now */
 export const when = ref<number | null>(null)
+/** vehicles the connections may use, in the usual order; all of them unless the user left some out */
+export const modes = ref<ModeGroup[]>([...ALL_MODE_GROUPS])
+export const allModes = computed(() => modes.value.length === ALL_MODE_GROUPS.length)
+
+/** Known groups of a stored or chosen list, in the usual order; all of them if none is left. */
+export function validModes(list: unknown): ModeGroup[] {
+  const picked = Array.isArray(list) ? ALL_MODE_GROUPS.filter((m) => list.includes(m)) : []
+  return picked.length ? picked : [...ALL_MODE_GROUPS]
+}
+
 /** via stops in the order they are visited, at most MAX_VIAS */
 export const viaStops = ref<PlannerVia[]>([])
 export const canAddVia = computed(() => viaStops.value.length < MAX_VIAS)
@@ -71,7 +83,9 @@ void Promise.all([
   loadJson<{ from: PlannerPlace | null; to: PlannerPlace | null; via?: PlannerVia[] }>(PLACES_KEY, { from: null, to: null }),
   loadJson<PlannerPlace[]>(RECENT_KEY, []),
   loadJson<RecentSearch[]>(SEARCHES_KEY, []),
-]).then(([places, stations, searches]) => {
+  loadJson<ModeGroup[] | null>(MODES_KEY, null),
+]).then(([places, stations, searches, storedModes]) => {
+  if (allModes.value && storedModes) modes.value = validModes(storedModes)
   fromPlace.value ??= localized(places.from)
   toPlace.value ??= localized(places.to)
   if (viaStops.value.length === 0) viaStops.value = validVias(places.via)
@@ -82,6 +96,7 @@ void Promise.all([
 })
 
 watch([fromPlace, toPlace, viaStops], ([from, to, via]) => saveJson(PLACES_KEY, { from, to, via }), { deep: true })
+watch(modes, (m) => saveJson(MODES_KEY, m))
 
 export function rememberPlace(p: PlannerPlace) {
   if (p.mine) return
@@ -176,6 +191,7 @@ function formSignature(): string | null {
     place(to),
     arriveBy.value,
     when.value,
+    modes.value,
   ])
 }
 
@@ -250,6 +266,7 @@ export async function search() {
       time: when.value ?? undefined,
     }
     if (via.length) query.via = via.map((v) => ({ id: v.place.id, stay: v.stay }))
+    if (!allModes.value) query.modes = [...modes.value]
     if (query.from === query.to) throw new PlannerInputError(t('planner.errors.same'))
     // the same stop twice in a row (start, vias, destination) would make no sense
     const chain = [query.from, ...via.map((v) => v.place.id), query.to]

@@ -370,6 +370,13 @@ const it: Messages = {
     apply: 'Applica',
     whenSummary: '{mode} · {at}',
     whenAt: '{day}, {time}',
+    modes: {
+      title: 'Mezzi di trasporto',
+      summary: 'Mezzi: {modes}',
+      all: 'Tutti',
+      without: 'senza {modes}',
+      none: 'Scegli almeno un mezzo di trasporto.',
+    },
     now: 'Ora',
     search: 'Cerca collegamenti',
     retry: 'Riprova',

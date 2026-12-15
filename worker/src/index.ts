@@ -14,6 +14,7 @@ import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google
 import { boardRequests, DbTracks, planRequests, tripRequests, type TrackRequest } from './dbTracks'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
+import { ALL_MODE_GROUPS, parseModeGroups } from '../../shared/modes'
 import { buildTripDetails } from './trip'
 import { jevAsk, moderate } from './moderation'
 import { OpenBoards, openBoardsAuth } from './openBoards'
@@ -210,13 +211,16 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   // whole minutes: everyone searching "now" within the same minute shares one upstream call
   const time = requested - (requested % 60)
   const arriveBy = url.searchParams.get('arriveBy') === '1'
+  const modes = parseModeGroups(url.searchParams.get('modes'))
+  if (!modes || modes.length === 0) return error(400, 'invalid modes')
+  const modesKey = modes.length === ALL_MODE_GROUPS.length ? '' : `|modes:${modes.join(',')}`
 
   // a cursor carries its own time; via ids contain no commas
   const viaKey = via.length ? `|via:${via.map((v) => v.id).join(',')}@${via.map((v) => v.stay).join(',')}` : ''
-  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}`
+  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}${modesKey}`
   try {
     const { body, source } = await cached(key, 60, ctx, async () => {
-      const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via })
+      const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via, modes })
       await fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)
       return JSON.stringify(buildJourneyPlan(plan))
     })

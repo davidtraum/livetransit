@@ -30,6 +30,20 @@ const MODE_TO_GROUP: Record<string, ModeGroup> = {
 /** Upstream modes we can show, e.g. to restrict a connection search to them. */
 export const SUPPORTED_UPSTREAM_MODES: readonly string[] = Object.keys(MODE_TO_GROUP)
 
+/** The upstream modes of some groups, e.g. to search connections only with them. */
+export function upstreamModesFor(groups: readonly ModeGroup[]): string[] {
+  const wanted = new Set(groups)
+  return SUPPORTED_UPSTREAM_MODES.filter((m) => wanted.has(MODE_TO_GROUP[m]))
+}
+
+/** "regional,bus" → the known groups in their usual order; null if a name is unknown. Empty or missing = all. */
+export function parseModeGroups(param: string | null | undefined): ModeGroup[] | null {
+  if (!param) return [...ALL_MODE_GROUPS]
+  const names = param.split(',')
+  if (names.some((n) => !(ALL_MODE_GROUPS as string[]).includes(n))) return null
+  return ALL_MODE_GROUPS.filter((m) => names.includes(m))
+}
+
 export function toModeGroup(mode: string | undefined | null): ModeGroup | null {
   if (!mode) return null
   return MODE_TO_GROUP[mode] ?? null
