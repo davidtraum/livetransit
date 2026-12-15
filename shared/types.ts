@@ -10,6 +10,7 @@ export type ModeGroup =
   | 'suburban'
   | 'subway'
   | 'monorail'
+  | 'other'
   | 'tram'
   | 'bus'
   | 'coach'

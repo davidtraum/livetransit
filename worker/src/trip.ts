@@ -104,8 +104,10 @@ function buildSegments(leg: UpLeg, stops: TripStop[]): VehicleSegment[] {
   return segments
 }
 
+const lineOf = (l: { displayName?: string; routeShortName?: string }) => (l.displayName || l.routeShortName || '').trim()
+
 export function buildTripDetails(tripId: string, it: UpItinerary): TripDetails | null {
-  const legs = it.legs.filter((l) => toModeGroup(l.mode))
+  const legs = it.legs.filter((l) => toModeGroup(l.mode, lineOf(l)))
   if (legs.length === 0) return null
   const first = legs[0]
 
@@ -126,8 +128,8 @@ export function buildTripDetails(tripId: string, it: UpItinerary): TripDetails |
 
   return {
     id: tripId,
-    line: (first.displayName || first.routeShortName || '').trim() || '?',
-    mode: toModeGroup(first.mode)!,
+    line: lineOf(first) || '?',
+    mode: toModeGroup(first.mode, lineOf(first))!,
     color: normalizeColor(first.routeColor),
     textColor: normalizeColor(first.routeTextColor),
     headsign: first.headsign?.trim() || stops[stops.length - 1]?.name || null,

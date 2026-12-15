@@ -48,6 +48,15 @@ describe('buildVehicles', () => {
     expect(v).toMatchObject({ id: 'schwebebahn', line: '60', mode: 'monorail' })
   })
 
+  it('does not call a trip without line and mode (upstream OTHER, no name) a monorail', () => {
+    // e.g. an extra RE 7 to Dessau, added in realtime without a route
+    const [v] = buildVehicles(
+      [segment({ dep: 1000, arr: 1100, coords: [[13.64, 52.24], [13.64, 52.25]], trips: [{ tripId: 'added' }], mode: 'OTHER' })],
+      { start: 1000, end: 1300, precision: 5 },
+    )
+    expect(v).toMatchObject({ id: 'added', line: '?', mode: 'other' })
+  })
+
   it('trims long hops to the time window without moving the vehicle', () => {
     const coords: LonLat[] = [[8, 50], [9, 50]] // ~71 km in 40 minutes
     const raw = segment({ dep: 0, arr: 2400, coords })

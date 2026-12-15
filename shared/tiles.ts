@@ -6,7 +6,8 @@
  * decides which vehicle classes are included:
  *   z5  -> long distance trains + coaches     (map zoom 5 - 7)
  *   z7  -> + regional trains and S-Bahn       (map zoom 7 - 10)
- *   z10 -> + U-Bahn, monorail, tram, bus      (map zoom >= 10)
+ *   z10 -> + U-Bahn, monorail, tram, bus,     (map zoom >= 10)
+ *          trips of unknown kind
  */
 export interface DataZoomConfig {
   /** zoom passed to the upstream API (controls which modes are returned) */
@@ -117,5 +118,5 @@ export function currentBucket(nowSeconds: number): number {
 export const MODES_AT_DATA_ZOOM: Record<number, ReadonlySet<string>> = {
   5: new Set(['longdistance', 'coach']),
   7: new Set(['longdistance', 'coach', 'regional', 'suburban']),
-  10: new Set(['longdistance', 'coach', 'regional', 'suburban', 'subway', 'monorail', 'tram', 'bus']),
+  10: new Set(['longdistance', 'coach', 'regional', 'suburban', 'subway', 'monorail', 'tram', 'bus', 'other']),
 }

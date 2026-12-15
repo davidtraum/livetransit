@@ -45,8 +45,7 @@ export function buildVehicles(
   const now = window.start
 
   for (const s of input) {
-    const mode = toModeGroup(s.mode)
-    if (!mode) continue
+    if (!toModeGroup(s.mode)) continue
     const dep = toEpoch(s.departure)
     const arr = toEpoch(s.arrival)
     if (dep === null || arr === null || !s.polyline) continue
@@ -57,10 +56,11 @@ export function buildVehicles(
     for (const t of s.trips) {
       let v = byId.get(t.tripId)
       if (!v) {
+        const line = (t.displayName || t.routeShortName || '').trim()
         v = {
           id: t.tripId,
-          line: (t.displayName || t.routeShortName || '').trim() || '?',
-          mode,
+          line: line || '?',
+          mode: toModeGroup(s.mode, line)!,
           color: normalizeColor(s.routeColor),
           delay: null,
           segments: [],

@@ -72,7 +72,7 @@ export function toPlaceMatches(
   const places = matches.map((m): PlaceMatch => {
     const areas = m.areas ?? []
     const area = areas.find((a) => a.default) ?? areas[areas.length - 1]
-    const modes = [...new Set((m.modes ?? []).map(toModeGroup).filter((g): g is ModeGroup => g !== null))]
+    const modes = [...new Set((m.modes ?? []).map((mode) => toModeGroup(mode)).filter((g): g is ModeGroup => g !== null))]
     return {
       id: m.id,
       name: m.name,

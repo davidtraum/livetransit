@@ -28,6 +28,7 @@ const TITLE_KEY: Record<ModeGroup, string> = {
   tram: 'myTrip.tram',
   bus: 'myTrip.bus',
   coach: 'myTrip.bus',
+  other: 'myTrip.other',
 }
 
 const now = ref(serverNow())

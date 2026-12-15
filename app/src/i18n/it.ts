@@ -34,6 +34,7 @@ const it: Messages = {
     tram: 'Tram',
     bus: 'Autobus',
     coach: 'Pullman',
+    other: 'Mezzo sconosciuto',
   },
   time: {
     today: 'Oggi',
@@ -191,6 +192,7 @@ const it: Messages = {
     suburban: 'La mia S-Bahn',
     subway: 'La mia metro',
     monorail: 'La mia monorotaia',
+    other: 'Il mio viaggio',
     tram: 'Il mio tram',
     bus: 'Il mio autobus',
     open: 'Apri corsa',

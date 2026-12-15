@@ -17,6 +17,8 @@ export const MODE_STYLE: Record<ModeGroup, ModeStyle> = {
   tram: { color: '#e07b1f', dark: '#b8620f', text: '#ffffff' },
   bus: { color: '#8a63c7', dark: '#6c4aa6', text: '#ffffff' },
   coach: { color: '#e3b12b', dark: '#b58a12', text: '#23272b' },
+  /** trips the feed says nothing about: a neutral grey, so they don't pass for a class they may not be */
+  other: { color: '#6b7480', dark: '#525a64', text: '#ffffff' },
 }
 
 /**

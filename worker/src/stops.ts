@@ -86,7 +86,8 @@ export function buildStopBoard(stopId: string, kind: StopEventKind, res: UpStopT
   const events: StopEvent[] = []
   const seen = new Set<string>()
   for (const st of res.stopTimes) {
-    const mode = toModeGroup(st.mode)
+    const line = st.displayName || st.routeShortName || st.tripShortName || ''
+    const mode = toModeGroup(st.mode, line)
     if (!mode) continue
     const p = st.place
     // first stop has no arrival for passengers, last stop no departure
@@ -95,7 +96,6 @@ export function buildStopBoard(stopId: string, kind: StopEventKind, res: UpStopT
     const scheduled = toEpoch(departures ? p.scheduledDeparture : p.scheduledArrival) ?? actual
     if (actual === null || scheduled === null) continue
 
-    const line = st.displayName || st.routeShortName || st.tripShortName || ''
     const direction = (departures ? st.headsign || st.tripTo?.name : st.tripFrom?.name) ?? ''
     // the same trip from two feeds (e.g. an EC in the German and the Swiss data)
     const key = `${normalize(line)}|${scheduled}|${normalize(direction)}`
