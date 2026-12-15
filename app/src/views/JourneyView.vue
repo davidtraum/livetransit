@@ -610,7 +610,7 @@ async function startCheckin() {
                 <p v-if="r.current" class="now-line">
                   <span class="pulse" />
                   <span>
-                    <b>{{ t('current.now.label') }}</b> · {{ nextStop(r.leg).text }}
+                    {{ nextStop(r.leg).text }}
                     <template v-if="nextStop(r.leg).time"> · {{ formatTime(nextStop(r.leg).time) }}</template>
                   </span>
                 </p>
