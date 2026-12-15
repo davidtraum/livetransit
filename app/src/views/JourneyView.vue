@@ -554,8 +554,10 @@ const editRide = (r: RideRow, e: MouseEvent) => openAlternatives(e, r.current ? 
 /** the ride that comes next or that you are on: the first one not behind you */
 const nextRide = computed(() => rows.value.find((r): r is RideRow => r.kind === 'ride' && !r.past)?.index ?? null)
 
-/** Check-in, map and chat as a bar under the card: on the next ride only, and on one you are checked in to. */
+/** Check-in and chat in the bar under the card: on the next ride only, and on one you are checked in to. */
 const hasActions = (r: RideRow) => !r.past && (r.index === nextRide.value || checkedIn(r.leg))
+/** The bar under the card (map, alternatives; check-in where it applies): on every ride not behind you. */
+const hasBar = (r: RideRow) => !r.past
 
 function closeAlternatives() {
   altOpen.value = false
@@ -880,7 +882,7 @@ function searchConnection() {
             <article
               v-else
               class="card"
-              :class="{ current: r.current, cancelled: r.leg.cancelled, 'has-actions': hasActions(r) }"
+              :class="{ current: r.current, cancelled: r.leg.cancelled, 'has-actions': hasBar(r) }"
               :style="{ '--accent': MODE_STYLE[r.leg.mode].color }"
             >
               <div class="card-head">
@@ -888,29 +890,6 @@ function searchConnection() {
                   <LineBadge :mode="r.leg.mode" :line="r.leg.line" size="sm" />
                   <span class="headsign">{{ r.leg.headsign ? `→ ${shortStation(r.leg.headsign)}` : modeLabel(r.leg.mode) }}</span>
                 </div>
-                <!-- a later ride already on its way (the bus you change to, say): where it is, without the bar of the next one -->
-                <button
-                  v-if="!hasActions(r) && !r.past && isLive(r.leg)"
-                  class="edit"
-                  type="button"
-                  :title="t('current.map')"
-                  :aria-label="t('current.map')"
-                  @click="showOnMap(r.leg.tripId)"
-                >
-                  <Icon name="follow" />
-                </button>
-                <!-- other ways instead of this ride: the alternatives (in the bar along the bottom, when the card has one) -->
-                <button
-                  v-if="canEdit(r) && !hasActions(r)"
-                  class="edit"
-                  type="button"
-                  aria-haspopup="dialog"
-                  :title="t('current.editRide', { line: lineName(r.leg.line) || modeLabel(r.leg.mode) })"
-                  :aria-label="t('current.editRide', { line: lineName(r.leg.line) || modeLabel(r.leg.mode) })"
-                  @click="editRide(r, $event)"
-                >
-                  <Icon name="edit" />
-                </button>
               </div>
 
               <div class="route">
@@ -974,9 +953,11 @@ function searchConnection() {
                 </div>
               </div>
 
-              <!-- what to do on the next ride (or the one you are checked in to): one bar along the bottom of its card -->
-              <div v-if="hasActions(r)" class="ride-actions">
+              <!-- what to do on a ride still ahead: one bar along the bottom of its card;
+                   checking in only on the next ride (or the one you are checked in to) -->
+              <div v-if="hasBar(r)" class="ride-actions">
                 <button
+                  v-if="hasActions(r)"
                   class="act checkin"
                   :class="{ on: checkedIn(r.leg) }"
                   type="button"
@@ -1546,41 +1527,6 @@ button.change:focus-visible {
   white-space: nowrap;
   font-weight: 700;
   font-size: 16px;
-}
-
-/* the way to the alternatives for this ride */
-.edit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  margin-right: -8px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--ink-mute);
-}
-
-.edit + .edit {
-  margin-left: -8px;
-}
-
-.edit:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--ink);
-}
-
-.edit:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.edit svg {
-  width: 18px;
-  height: 18px;
 }
 
 /* from where it is boarded to where it is left, with the line between */
