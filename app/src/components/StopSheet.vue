@@ -20,6 +20,7 @@ import {
   stopInfo,
 } from '@/composables/useStation'
 import { getStop } from '@/composables/useStops'
+import { following } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
 import { MODE_STYLE } from '@/lib/theme'
@@ -95,6 +96,8 @@ function trackLabel(e: StopEvent): string | null {
 
 function openTrip(e: StopEvent) {
   void router.push({ name: 'trip', params: { id: e.tripId } })
+  // a vehicle picked from the board is followed right away, like one picked in the search
+  following.value = true
 }
 
 function close() {
