@@ -161,7 +161,7 @@ function warn(dhid: string, e: unknown) {
   console.warn(`db open boards ${dhid}: ${message(e)}`)
 }
 
-/** What a lookup did, for the logs and the `x-db-tracks` header. */
+/** What a lookup did. */
 export interface FillReport {
   /** stops that lack a track and could be looked up */
   requests: number
@@ -175,13 +175,6 @@ export interface FillReport {
   filled: number
   /** the first few failures */
   errors: string[]
-}
-
-export function formatReport(r: FillReport): string {
-  const parts = [`requests=${r.requests}`, `stations=${r.stations}`, `entries=${r.entries}`, `matched=${r.matched}`, `filled=${r.filled}`]
-  if (r.errors.length) parts.push(`error=${r.errors.join(' | ')}`)
-  // a header value: one line of printable ASCII
-  return parts.join('; ').replace(/[^\x20-\x7e]/g, '?').slice(0, 300)
 }
 
 /** The entry of this train at the planned time (±1 min), at the stop place asked for first. */

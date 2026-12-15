@@ -11,7 +11,7 @@ import type { PostResult } from './chatRoom'
 import { parseClaim, parseEnd, parseReport, parseStarted } from './checkins'
 import { searchOrigin, toPlaceMatches } from './geocode'
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
-import { boardRequests, DbTracks, formatReport, planRequests, tripRequests, type TrackRequest } from './dbTracks'
+import { boardRequests, DbTracks, planRequests, tripRequests, type TrackRequest } from './dbTracks'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
 import { buildTripDetails } from './trip'
@@ -29,18 +29,16 @@ const CORS: Record<string, string> = {
   'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'access-control-allow-headers': 'content-type, authorization',
   'access-control-max-age': '86400',
-  'access-control-expose-headers': 'retry-after, x-cache, x-db-tracks',
+  'access-control-expose-headers': 'retry-after, x-cache',
 }
 
-function json(body: string, opts: { status?: number; maxAge?: number; source?: CacheSource; dbTracks?: string } = {}): Response {
+function json(body: string, opts: { status?: number; maxAge?: number; source?: CacheSource } = {}): Response {
   const headers: Record<string, string> = {
     ...CORS,
     'content-type': 'application/json; charset=utf-8',
     'cache-control': opts.maxAge ? `public, max-age=${opts.maxAge}` : 'no-store',
   }
   if (opts.source) headers['x-cache'] = opts.source
-  // what the lookup of tracks at DB did, on freshly built answers only
-  if (opts.dbTracks) headers['x-db-tracks'] = opts.dbTracks
   return new Response(body, { status: opts.status ?? 200, headers })
 }
 
@@ -90,18 +88,14 @@ function dbTracks(env: Env, ctx: ExecutionContext): DbTracks | null {
   return new DbTracks(new OpenBoards(auth), async (key, ttl, produce) => (await cached(`v${CACHE_VERSION}:${key}`, ttl, ctx, produce, 60)).body)
 }
 
-/**
- * Fills in missing tracks; the response goes out without them when DB fails.
- * Returns what it did for the `x-db-tracks` header ("off" without credentials).
- */
-async function fillTracks(env: Env, ctx: ExecutionContext, requests: () => TrackRequest[], maxStations: number): Promise<string> {
+/** Fills in missing tracks; the response goes out without them when DB fails. */
+async function fillTracks(env: Env, ctx: ExecutionContext, requests: () => TrackRequest[], maxStations: number): Promise<void> {
   const tracks = dbTracks(env, ctx)
-  if (!tracks) return 'off'
+  if (!tracks) return
   try {
-    return formatReport(await tracks.fill(requests(), maxStations))
+    await tracks.fill(requests(), maxStations)
   } catch (e) {
     console.error('db tracks', e)
-    return 'failed'
   }
 }
 
@@ -112,15 +106,14 @@ async function handleTrip(id: string | null, env: Env, ctx: ExecutionContext): P
   if (!id || id.length > 300) return error(400, 'missing trip id')
   const bucket = nowSeconds() - (nowSeconds() % 15)
   try {
-    let dbTracks: string | undefined
     const { body, source } = await cached(`v${CACHE_VERSION}:trip:${id}@${bucket}`, 30, ctx, async () => {
       const run = await new Upstream(env).trip(id)
-      dbTracks = await fillTracks(env, ctx, () => tripRequests(run, nowSeconds()), TRIP_DB_STATIONS)
+      await fillTracks(env, ctx, () => tripRequests(run, nowSeconds()), TRIP_DB_STATIONS)
       const details = buildTripDetails(id, run)
       if (!details) throw new UpstreamError(404, 'trip has no transit leg')
       return JSON.stringify(details)
     })
-    return json(body, { maxAge: 10, source, dbTracks })
+    return json(body, { maxAge: 10, source })
   } catch (e) {
     if (e instanceof UpstreamError && (e.status === 404 || e.status === 400 || e.status === 422)) {
       return error(404, 'trip not found')
@@ -173,13 +166,12 @@ async function handleStopTimes(url: URL, env: Env, ctx: ExecutionContext): Promi
   const now = nowSeconds()
   const bucket = now - (now % BOARD_BUCKET_SECONDS)
   try {
-    let dbTracks: string | undefined
     const { body, source } = await cached(`v${CACHE_VERSION}:board:${kind}:${id}:${cursor}@${bucket}`, BOARD_BUCKET_SECONDS, ctx, async () => {
       const res = await new Upstream(env).stopTimes(id, kind === 'arrivals', BOARD_PAGE_SIZE, cursor || undefined)
-      dbTracks = await fillTracks(env, ctx, () => boardRequests(res, kind), BOARD_DB_STATIONS)
+      await fillTracks(env, ctx, () => boardRequests(res, kind), BOARD_DB_STATIONS)
       return JSON.stringify(buildStopBoard(id, kind, res, now))
     })
-    return json(body, { maxAge: Math.max(1, bucket + BOARD_BUCKET_SECONDS - now), source, dbTracks })
+    return json(body, { maxAge: Math.max(1, bucket + BOARD_BUCKET_SECONDS - now), source })
   } catch (e) {
     if (isNotFound(e)) return error(404, 'stop not found')
     throw e
@@ -223,13 +215,12 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   const viaKey = via.length ? `|via:${via.map((v) => v.id).join(',')}@${via.map((v) => v.stay).join(',')}` : ''
   const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}`
   try {
-    let dbTracks: string | undefined
     const { body, source } = await cached(key, 60, ctx, async () => {
       const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via })
-      dbTracks = await fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)
+      await fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)
       return JSON.stringify(buildJourneyPlan(plan))
     })
-    return json(body, { maxAge: 30, source, dbTracks })
+    return json(body, { maxAge: 30, source })
   } catch (e) {
     // unknown place, time outside the timetable, …
     if (e instanceof UpstreamError && (e.status === 400 || e.status === 404 || e.status === 422)) {
