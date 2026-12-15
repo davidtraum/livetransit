@@ -26,6 +26,7 @@ function makeRouter(history: RouterHistory = createMemoryHistory()) {
       { path: '/connections', name: 'planner', component: page },
       { path: '/journey', name: 'journey', component: page },
       { path: '/journey/map', name: 'journeyMap', component: page },
+      { path: '/journey/stop/:id', name: 'journeyStop', component: page },
       { path: '/profile', name: 'profile', component: page },
       { path: '/profile/stats', name: 'stats', component: page },
       { path: '/profile/rides', name: 'rides', component: page },
@@ -48,6 +49,7 @@ describe('tabs', () => {
     expect(tabOf('planner')).toBe('journey')
     expect(tabOf('journey')).toBe('journey')
     expect(tabOf('journeyMap')).toBe('journey')
+    expect(tabOf('journeyStop')).toBe('journey')
     expect(['profile', 'stats', 'rides'].map(tabOf)).toEqual(['profile', 'profile', 'profile'])
     expect(tabOf('chat')).toBeNull()
     expect(tabOf('privacy')).toBeNull()

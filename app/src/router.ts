@@ -27,6 +27,8 @@ export const router = createRouter({
     { path: '/connections', name: 'planner', component: PlannerView },
     { path: '/journey', name: 'journey', component: JourneyView },
     { path: '/journey/map', name: 'journeyMap', component: JourneyMapSheet },
+    // a station of the journey, in a sheet over it
+    { path: '/journey/stop/:id', name: 'journeyStop', component: JourneyView },
     { path: '/profile', name: 'profile', component: ProfileView },
     { path: '/profile/stats', name: 'stats', component: StatsView },
     { path: '/profile/rides', name: 'rides', component: RidesView },

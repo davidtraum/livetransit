@@ -4,9 +4,10 @@ import { RAIL_MODE_GROUPS } from '@shared/modes'
 import type { JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AlightSheet from '@/components/AlightSheet.vue'
 import AlternativesSheet from '@/components/AlternativesSheet.vue'
+import JourneyStationSheet from '@/components/JourneyStationSheet.vue'
 import Icon from '@/components/Icon.vue'
 import LineBadge from '@/components/LineBadge.vue'
 import NavSheet from '@/components/NavSheet.vue'
@@ -56,6 +57,7 @@ import { MODE_STYLE, splitLineName } from '@/lib/theme'
  */
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 
 onMounted(() => (journeyViewOpen.value = true))
 onBeforeUnmount(() => (journeyViewOpen.value = false))
@@ -506,10 +508,13 @@ function changeWalk(r: ChangeRow): string {
   return r.distance ? t('current.change.walkDistance', { duration, distance: formatDistance(r.distance) }) : duration
 }
 
-/** A station of the journey opens its sheet on the map, on the info tab (facilities, elevators). */
+/** A station of the journey opens its sheet over the journey, on the info tab (facilities, elevators). */
 function openStation(s: JourneyStop) {
-  if (s.id) void router.push({ name: 'stop', params: { id: s.id }, query: { tab: 'info' } })
+  if (s.id) void router.push({ name: 'journeyStop', params: { id: s.id } })
 }
+
+const stationOpen = computed(() => route.name === 'journeyStop')
+const closeStation = () => void router.push({ name: 'journey' })
 
 const stationLink = (s: JourneyStop) => (s.id ? { type: 'button', title: t('journey.stationInfo', { station: shortStation(s.name) }) } : {})
 
@@ -1049,6 +1054,7 @@ function searchConnection() {
         <button class="end-btn" type="button" @click="end">{{ t('current.end') }}</button>
 
         <AlternativesSheet :open="altOpen" :at="altAt" @close="closeAlternatives" @live="showOnMap" />
+        <JourneyStationSheet :open="stationOpen" @close="closeStation" />
         <NavSheet :open="navOpen" :target="navTarget" @close="navOpen = false" />
         <AlightSheet
           v-if="checkinPick"

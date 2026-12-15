@@ -43,10 +43,11 @@ watch(
   ([name, param, checkedIn, tab], old) => {
     const id = typeof param === 'string' && param ? param : null
     selectedId.value = name === 'trip' ? id : name === 'chat' ? (checkedIn ?? null) : null
-    // ?tab=info: the station opens on that tab (e.g. from a station in the journey)
+    // a station of the journey (in its tab) opens on its info, one on the map on ?tab=… if given
     // (only when it is asked for anew: a check-in meanwhile must not switch the tab back)
-    const asked = isStopTab(tab) && (tab !== old?.[3] || param !== old?.[1]) ? tab : undefined
-    showStop(name === 'stop' ? id : null, asked)
+    const wanted = name === 'journeyStop' ? 'info' : isStopTab(tab) ? tab : undefined
+    const asked = wanted && (tab !== old?.[3] || param !== old?.[1] || name !== old?.[0]) ? wanted : undefined
+    showStop(name === 'stop' || name === 'journeyStop' ? id : null, asked)
   },
   { immediate: true },
 )
@@ -77,7 +78,7 @@ onMounted(async () => {
     if (handleBack()) return
     if (route.name === 'stats' || route.name === 'rides') void router.push({ name: 'profile' })
     // the planner shares its tab with the journey: back to the journey you are on
-    else if (route.name === 'journeyMap' || (route.name === 'planner' && activeJourney.value)) void router.push({ name: 'journey' })
+    else if (route.name === 'journeyMap' || route.name === 'journeyStop' || (route.name === 'planner' && activeJourney.value)) void router.push({ name: 'journey' })
     else if (route.name !== 'home') void router.push({ name: 'home' })
     else void CapApp.exitApp()
   })
