@@ -319,7 +319,9 @@ const guideView = computed(() => {
     return { title: t('current.guide.almost'), text: t('current.guide.walkLeft', { walk: walkText(tail.value!), place: shortStation(a.value?.toLabel ?? '') }), ride: null, change: null, checkin: null, ask: false }
   }
   const leg = rideAt(g.ride)
-  const line = lineName(leg.line)
+  // a bare number ("460") says nothing on its own: "Bus 460"
+  const name = lineName(leg.line)
+  const line = /^\d+$/.test(name) ? `${modeLabel(leg.mode)} ${name}` : name
   if (g.kind === 'start') {
     const title =
       g.leaveIn >= 60
