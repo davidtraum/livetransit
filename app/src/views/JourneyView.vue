@@ -246,6 +246,8 @@ function trackLabel(leg: JourneyTransitLeg): string {
 const guideView = computed(() => {
   const g = guide.value
   if (!g) return null
+  const stop = blockedGuide.value
+  if (stop) return stop
   if (g.kind === 'walk') {
     return { title: t('current.guide.almost'), text: t('current.guide.walkLeft', { walk: walkText(tail.value!), place: a.value?.toLabel ?? '' }), ride: null, change: null, checkin: null, ask: false }
   }
@@ -285,6 +287,29 @@ const guideView = computed(() => {
     ask: false,
     line,
   }
+})
+
+/**
+ * The next step does not work (the ride falls out or does not stop where it should, the change cannot be made):
+ * then the guide says so instead of the usual steps, and asks to look for another way.
+ */
+const blockedGuide = computed(() => {
+  const g = guide.value
+  if (!g || g.kind === 'walk') return null
+  const problem = (leg: number | null, kinds: JourneyIssue['kind'][]) => (leg == null ? null : issueAt(leg, kinds))
+  const own = problem(g.ride, g.kind === 'onboard' ? ['cancelled', 'skipped'] : ['cancelled', 'skipped', 'missed'])
+  const next = g.kind === 'onboard' ? problem(g.next, ['cancelled', 'skipped', 'missed']) : null
+  const issue = own ?? next
+  if (!issue) return null
+  const at = g.kind === 'change' || (g.kind === 'onboard' && !own) ? g.at : null
+  const title =
+    issue.kind === 'missed'
+      ? t('current.guide.blocked.missed', { stop: issue.place ?? at ?? '' })
+      : at
+        ? t('current.guide.blocked.change', { stop: at })
+        : t('current.guide.blocked.start')
+  const text = issue.kind === 'missed' ? t('current.guide.blocked.missedText') : t('current.guide.blocked.text', { issue: issueText(issue) })
+  return { title, text, ride: null, change: null, checkin: null, ask: false, line: '' }
 })
 
 /** The change after the ride you are on: from which track to which, and how long you have. */
@@ -372,7 +397,7 @@ const statusAfter = computed(() => {
 })
 
 /** the status line, when it shows */
-const statusLine = computed(() => (statusAfter.value != null ? status.value : null))
+const statusLine = computed(() => (statusAfter.value != null && !blockedGuide.value ? status.value : null))
 
 const altOpen = ref(false)
 /** the ride whose edit button asked for the alternatives: from where it is boarded; null = from where you are */
@@ -551,8 +576,19 @@ function searchConnection() {
         <!-- what is going on now: what to do, how the rest is going and the way to other connections -->
         <div v-if="guideView || ended || statusLine" class="info">
           <div v-if="guideView" class="guide">
-            <p class="guide-title"><span class="pulse" />{{ guideView.title }}</p>
+            <p v-if="blockedGuide" class="guide-title blocked"><Icon name="alert" />{{ guideView.title }}</p>
+            <p v-else class="guide-title"><span class="pulse" />{{ guideView.title }}</p>
             <p class="guide-text">{{ guideView.text }}</p>
+            <button
+              v-if="blockedGuide"
+              class="btn guide-search"
+              type="button"
+              aria-haspopup="dialog"
+              @click="openAlternatives($event)"
+            >
+              <Icon name="search" />
+              {{ t('current.guide.blocked.search') }}
+            </button>
             <p v-if="guideView.change" class="guide-ride guide-change">
               <span class="guide-then">{{ t('current.guide.then') }}</span>
               <span v-if="guideView.change.same" class="track" :class="{ changed: guideView.change.fromChanged || guideView.change.toChanged }">
@@ -1481,6 +1517,35 @@ h1 {
   font-weight: 700;
   line-height: 1.25;
   color: var(--ink);
+}
+
+.guide-title.blocked {
+  color: var(--red-dark);
+}
+
+.guide-title.blocked svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* the step does not work: the way to another one, as big as it gets */
+.guide-search {
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 6px;
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.guide-search svg {
+  width: 18px;
+  height: 18px;
 }
 
 .guide-title.arrived {
