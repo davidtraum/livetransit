@@ -557,6 +557,13 @@ const statusLine = computed(() => {
   return status.value
 })
 
+/** the tint of the card on top: green while all goes to plan (live data) or you are there, red as soon as something does not */
+const infoTone = computed(() => {
+  if (blockedGuide.value || journeyProblems.value.length) return 'problem'
+  if (ended.value || status.value?.cls === 'ok') return 'ok'
+  return null
+})
+
 const altOpen = ref(false)
 /** the ride whose edit button asked for the alternatives: from where it is boarded; null = from where you are */
 const altAt = ref<number | null>(null)
@@ -763,7 +770,7 @@ function searchConnection() {
         </button>
 
         <!-- what is going on now: what to do, how the rest is going and the way to other connections -->
-        <div v-if="guideView || ended || statusLine" class="info">
+        <div v-if="guideView || ended || statusLine" class="info" :class="infoTone">
           <div v-if="guideView" class="guide">
             <p v-if="blockedGuide" class="guide-title blocked"><Icon name="alert" />{{ guideView.title }}</p>
             <p v-else class="guide-title">{{ guideView.title }}</p>
@@ -1267,6 +1274,23 @@ h1 {
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.25);
+}
+
+/* all goes to plan: green; something does not: red */
+.info.ok {
+  border-color: color-mix(in srgb, var(--green) 35%, transparent);
+  background: var(--green-soft);
+}
+
+.info.problem {
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+  background: var(--red-soft);
+}
+
+/* on a tinted card the status line stands out as a light strip */
+.info.ok .status,
+.info.problem .status {
+  background: var(--surface);
 }
 
 /* covers the strip above the stuck card, so the course does not show through there */
