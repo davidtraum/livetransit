@@ -586,7 +586,8 @@ const en: Messages = {
       blocked: {
         change: 'Change at {stop} not possible',
         start: 'This connection won’t work',
-        missed: 'Connection at {stop} unlikely',
+        missed: 'Connection at {stop} can’t be made',
+        unlikely: 'Connection at {stop} unlikely',
         text: '{issue}. Find an alternative.',
         missedText: 'Better find an alternative.',
         time: 'Only {duration} to change.',

@@ -393,21 +393,46 @@ const blockedGuide = computed(() => {
   const g = guide.value
   if (!g || g.kind === 'walk') return null
   const problem = (leg: number | null, kinds: JourneyIssue['kind'][]) => (leg == null ? null : issueAt(leg, kinds))
-  const own = problem(g.ride, g.kind === 'onboard' ? ['cancelled', 'skipped'] : ['cancelled', 'skipped', 'missed'])
-  // before the ride (start, change) the change after it counts too: when it cannot be made, look for another way now
-  const next = g.kind === 'onboard' ? problem(g.next, ['cancelled', 'skipped', 'missed']) : problem(rideAfter(g.ride), ['missed'])
+  // a change counts when it cannot be made (no time left) or hardly (the way takes longer than the time left)
+  const change = (leg: number | null) => {
+    const i = problem(leg, ['missed', 'tight'])
+    return i && (i.kind === 'missed' || hardToMake(i.leg)) ? i : null
+  }
+  // on board the change onto this ride is behind you
+  const own = problem(g.ride, ['cancelled', 'skipped']) ?? (g.kind === 'onboard' ? null : change(g.ride))
+  // before the ride (start, change) the change after it counts too: when it does not work, look for another way now
+  const next = g.kind === 'onboard' ? (problem(g.next, ['cancelled', 'skipped']) ?? change(g.next)) : change(rideAfter(g.ride))
   const issue = own ?? next
   if (!issue) return null
   const at = g.kind === 'change' || (g.kind === 'onboard' && !own) ? shortStation(g.at) : null
+  const place = issue.place ? shortStation(issue.place) : (at ?? '')
   const title =
     issue.kind === 'missed'
-      ? t('current.guide.blocked.missed', { stop: issue.place ? shortStation(issue.place) : (at ?? '') })
-      : at
-        ? t('current.guide.blocked.change', { stop: at })
-        : t('current.guide.blocked.start')
-  const text = issue.kind === 'missed' ? missedText(issue.leg) : t('current.guide.blocked.text', { issue: issueText(issue) })
+      ? t('current.guide.blocked.missed', { stop: place })
+      : issue.kind === 'tight'
+        ? t('current.guide.blocked.unlikely', { stop: place })
+        : at
+          ? t('current.guide.blocked.change', { stop: at })
+          : t('current.guide.blocked.start')
+  const text =
+    issue.kind === 'missed' || issue.kind === 'tight' ? missedText(issue.leg) : t('current.guide.blocked.text', { issue: issueText(issue) })
   return { title, text, ride: null, change: null, checkin: null, ask: false, line: '' }
 })
+
+/** The ride before leg `i`, or null when it is the first. */
+function rideBefore(i: number): number | null {
+  const legs = j.value?.legs ?? []
+  for (let k = i - 1; k >= 0; k--) if (isRide(legs[k])) return k
+  return null
+}
+
+/** The change to ride `next` is hard to make: the way there takes longer than the time left. */
+function hardToMake(next: number): boolean {
+  const prev = rideBefore(next)
+  if (prev == null) return false
+  const c = changeTimes(j.value!, prev, next)
+  return c.needed > c.available
+}
 
 /** The next ride after leg `i`, or null when it is the last. */
 function rideAfter(i: number): number | null {
@@ -419,9 +444,8 @@ function rideAfter(i: number): number | null {
 /** Why a change is too tight: how long there is from which track to which, and how long the way takes. */
 function missedText(next: number): string {
   const jj = j.value!
-  let prev = next - 1
-  while (prev >= 0 && !isRide(jj.legs[prev])) prev--
-  if (prev < 0) return t('current.guide.blocked.missedText')
+  const prev = rideBefore(next)
+  if (prev == null) return t('current.guide.blocked.missedText')
   const a = rideAt(prev)
   const b = rideAt(next)
   const c = changeTimes(jj, prev, next)

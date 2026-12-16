@@ -596,7 +596,8 @@ const pl: Messages = {
       blocked: {
         change: 'Przesiadka w: {stop} niemożliwa',
         start: 'To połączenie nie zadziała',
-        missed: 'Przesiadka w: {stop} raczej się nie uda',
+        missed: 'Przesiadka w: {stop} się nie uda',
+        unlikely: 'Przesiadka w: {stop} raczej się nie uda',
         text: '{issue}. Poszukaj alternatywy.',
         missedText: 'Lepiej poszukaj alternatywy.',
         time: 'Tylko {duration} na przesiadkę.',

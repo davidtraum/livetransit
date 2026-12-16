@@ -592,7 +592,8 @@ const it: Messages = {
       blocked: {
         change: 'Cambio a {stop} non possibile',
         start: 'Questo collegamento non funziona',
-        missed: 'Coincidenza a {stop} difficile da prendere',
+        missed: 'Coincidenza a {stop} impossibile da prendere',
+        unlikely: 'Coincidenza a {stop} difficile da prendere',
         text: '{issue}. Cerca un’alternativa.',
         missedText: 'Meglio cercare un’alternativa.',
         time: 'Solo {duration} per il cambio.',

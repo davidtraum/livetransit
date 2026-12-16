@@ -590,7 +590,8 @@ const de = {
       blocked: {
         change: 'Umstieg in {stop} nicht möglich',
         start: 'Diese Verbindung klappt so nicht',
-        missed: 'Anschluss in {stop} kaum zu schaffen',
+        missed: 'Anschluss in {stop} nicht zu schaffen',
+        unlikely: 'Anschluss in {stop} kaum zu schaffen',
         text: '{issue}. Such dir eine Alternative.',
         missedText: 'Such dir besser eine Alternative.',
         time: 'Nur {duration} zum Umsteigen.',

@@ -350,9 +350,9 @@ export function journeyIssues(j: Journey, now: number, incomplete = false, check
     if (a.cancelled || l.cancelled) return
     const c = changeTimes(j, before, i)
     const spare = c.available - c.needed
-    // cannot be made only once no time is left at all ("0 min"); a way longer than the time left is tight, not lost:
+    // cannot be made only once no time is left at all; a way longer than the time left is tight (hard to make), not lost:
     // people run, and connections wait
-    if (Math.round(c.available / 60) <= 0) add('missed', i, { place: a.to.name, line })
+    if (c.available <= 0) add('missed', i, { place: a.to.name, line })
     else if (spare < 0 || (spare < TIGHT_SECONDS && c.available < c.planned))
       add('tight', i, { place: a.to.name, line, minutes: Math.max(0, Math.floor(spare / 60)) })
   })
