@@ -24,6 +24,8 @@ const expanded = defineModel<boolean>('expanded', { default: false })
 const EXPANDED = 1
 
 const sheet = ref<HTMLElement>()
+/** expanded on a phone and tall enough to reach the top: only then does it need room for the notch */
+const atTop = ref(false)
 
 // --- drag the sheet up / down on phones ---
 // The sheet grows and shrinks with the finger (bottom edge stays put), so the
@@ -98,12 +100,31 @@ function reportInset() {
   const el = sheet.value
   // not on every frame of a drag: the map re-pads once the sheet settles
   if (!el || dragging) return
+  fitTop(el)
   overlayInset.value = isDesktop.value
     ? { bottom: 0, left: el.offsetWidth + 16 }
     : { bottom: Math.min(el.offsetHeight, window.innerHeight * 0.5), left: 0 }
 }
 
+/**
+ * A short sheet (a chat with few messages) stays at the bottom even when
+ * expanded; padding it for the notch would only leave a blank band above it.
+ */
+function fitTop(el: HTMLElement) {
+  const area = el.offsetParent as HTMLElement | null
+  if (isDesktop.value || !expanded.value || !area) {
+    atTop.value = false
+    return
+  }
+  const style = getComputedStyle(el)
+  // scroll-margin-top carries the notch height in px, whether the padding is on or not
+  const notch = parseFloat(style.scrollMarginTop) || 0
+  const content = el.offsetHeight - (parseFloat(style.paddingTop) || 0)
+  atTop.value = content + notch >= area.clientHeight - 1
+}
+
 watch(isDesktop, reportInset)
+watch(expanded, reportInset)
 
 onMounted(() => {
   observer = new ResizeObserver(reportInset)
@@ -121,7 +142,7 @@ onBeforeUnmount(() => {
   <aside
     ref="sheet"
     class="sheet"
-    :class="{ expanded: expanded || isDesktop, 'no-search': !searchBar }"
+    :class="{ expanded: expanded || isDesktop, 'at-top': atTop, 'no-search': !searchBar }"
     :style="{ '--peek': peek, '--expanded': `${EXPANDED * 100}%` }"
     :aria-label="label"
   >
@@ -144,6 +165,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   max-height: var(--peek);
+  /* not for scrolling: lets the script read the notch height in px */
+  scroll-margin-top: var(--safe-top);
   padding: 0 16px calc(16px + var(--safe-bottom));
   border-radius: 18px 18px 0 0;
   border: 1px solid var(--line);
@@ -164,8 +187,11 @@ onBeforeUnmount(() => {
   .sheet.expanded {
     max-height: var(--expanded);
     z-index: 31;
-    padding-top: var(--safe-top);
     transition-delay: 0s;
+  }
+
+  .sheet.expanded.at-top {
+    padding-top: var(--safe-top);
   }
 }
 
