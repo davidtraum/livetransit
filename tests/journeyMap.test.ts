@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { encodePolyline, type LonLat } from '../shared/polyline'
 import type { JourneyLeg, JourneyStop, JourneyTransitLeg, ModeGroup, TripDetails, TripStop } from '../shared/types'
-import { journeyOf } from '../app/src/lib/journey'
+import { journeyOf } from '../shared/journey'
 import { journeyShape, journeyStations, stationStay } from '../app/src/lib/journeyMap'
 
 const T = 1_800_000_000

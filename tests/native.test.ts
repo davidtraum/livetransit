@@ -62,3 +62,28 @@ describe('iOS permission texts', () => {
     expect(en).toEqual(base)
   })
 })
+
+// Notifications about the journey (useNotifications.ts): Firebase Cloud Messaging with Firebase Installation IDs.
+describe('push notifications', () => {
+  const androidMain = new URL('../app/android/app/src/main/', import.meta.url)
+  const manifest = readFileSync(new URL('AndroidManifest.xml', androidMain), 'utf8')
+
+  it('lets iOS deliver pushes to the app', () => {
+    expect(infoPlist).toMatch(/<key>UIBackgroundModes<\/key>\s*<array>\s*<string>remote-notification<\/string>/)
+    expect(infoPlist).toMatch(/<key>FirebaseMessagingInstallationIdEnabled<\/key>\s*<true\/>/)
+    const entitlements = readFileSync(new URL('App.entitlements', iosApp), 'utf8')
+    expect(entitlements).toMatch(/<key>aps-environment<\/key>\s*<string>development<\/string>/)
+    const project = readFileSync(new URL('../App.xcodeproj/project.pbxproj', iosApp), 'utf8')
+    expect(project.match(/CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/g)).toHaveLength(2)
+    const delegate = readFileSync(new URL('AppDelegate.swift', iosApp), 'utf8')
+    expect(delegate).toContain('.capacitorDidRegisterForRemoteNotifications')
+    expect(delegate).toContain('FirebaseMessagingPlugin.handleRemoteNotificationReceived')
+  })
+
+  it('asks for the permission on Android and shows a small icon of its own', () => {
+    expect(manifest).toContain('android.permission.POST_NOTIFICATIONS')
+    expect(manifest).toMatch(/firebase_messaging_installation_id_enabled"\s*android:value="true"/)
+    expect(manifest).toMatch(/default_notification_icon"\s*android:resource="@drawable\/ic_stat_notify"/)
+    expect(existsSync(new URL('res/drawable/ic_stat_notify.xml', androidMain))).toBe(true)
+  })
+})

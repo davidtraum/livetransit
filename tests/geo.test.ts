@@ -122,7 +122,7 @@ describe('tiles', () => {
 
 describe('splitLineName', () => {
   it('separates the train number from the line', async () => {
-    const { splitLineName } = await import('../app/src/lib/theme')
+    const { splitLineName } = await import('../shared/lineName')
     expect(splitLineName('RB34 (15734)')).toEqual({ line: 'RB34', number: '15734' })
     expect(splitLineName('ICE 593')).toEqual({ line: 'ICE 593', number: null })
     expect(splitLineName('S6')).toEqual({ line: 'S6', number: null })

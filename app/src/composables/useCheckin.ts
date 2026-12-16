@@ -49,6 +49,9 @@ export type CheckinState = 'locating' | 'sharing' | 'waiting' | 'off-route' | 'i
 export const checkin = shallowRef<ActiveCheckin | null>(null)
 export const checkinState = ref<CheckinState>('locating')
 
+/** The check-in that ended last on this device, and why: told as a notification while the app is in the background. */
+export const checkinEnded = shallowRef<{ tripId: string; startedAt: number; line: string; stop: string; reason: CheckinEndReason } | null>(null)
+
 const STATE_KEY: Record<CheckinState, string> = {
   locating: 'locating',
   sharing: 'sharing',
@@ -135,6 +138,7 @@ export async function endCheckin(reason: CheckinEndReason = 'user'): Promise<voi
   if (!c) return
   stopLocal()
   save(null)
+  checkinEnded.value = { tripId: c.tripId, startedAt: c.startedAt, line: c.line, stop: c.alightName, reason }
   void sendCheckout(c.tripId, deviceId()).catch(() => undefined)
   const message: Record<CheckinEndReason, string | null> = {
     arrived: t('checkin.end.arrived', { stop: c.alightName }),

@@ -567,8 +567,8 @@ describe('account request parsing', () => {
 
 describe('account API', () => {
   function fakeState(id: string) {
-    const storage = Object.assign(memoryStorage(), { setAlarm: async () => undefined })
-    return { id: { toString: () => id }, storage }
+    const storage = Object.assign(memoryStorage(), { setAlarm: async () => undefined, getAlarm: async () => null })
+    return { id: { toString: () => id }, storage, waitUntil: (p: Promise<unknown>) => void background.push(p) }
   }
   const sha = (s: string) => createHash('sha256').update(s).digest('hex')
   const objects = new Map<string, Account>()

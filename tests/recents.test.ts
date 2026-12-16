@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { matchRecents, normalize, pushRecent } from '../app/src/lib/recents'
+import { normalize } from '../shared/normalize'
+import { matchRecents, pushRecent } from '../app/src/lib/recents'
 
 const byId = (t: { id: string }) => t.id
 

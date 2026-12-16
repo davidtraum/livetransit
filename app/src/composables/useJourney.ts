@@ -26,10 +26,10 @@ import {
   type JourneyIssue,
   type ReplanPoint,
   type TripsById,
-} from '@/lib/journey'
+} from '@shared/journey'
 import { loadJson, saveJson } from '@/lib/storage'
-import { shortStation } from '@/lib/stationName'
-import { splitLineName } from '@/lib/theme'
+import { shortStation } from '@shared/stationName'
+import { splitLineName } from '@shared/lineName'
 import { checkin, type ActiveCheckin } from './useCheckin'
 import { toast } from './useToast'
 

@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
       providers: { google: true, facebook: false, apple: false, twitter: false },
       logLevel: 1,
     },
+    // notifications (useNotifications.ts): none while the app is in front on iOS either, it shows the journey itself
+    FirebaseMessaging: { presentationOptions: [] },
   },
 }
 

@@ -80,7 +80,7 @@ installApi(scene, chat)
 
 // on board the train: on a journey with a connection at the end, checked in, sharing the position
 if (sceneId !== 'find') {
-  const { journeyOf, rideOnTrip } = await import('@/lib/journey')
+  const { journeyOf, rideOnTrip } = await import('@shared/journey')
   const { followJourney } = await import('@/composables/useJourney')
   const { startCheckin } = await import('@/composables/useCheckin')
   const legs = [scene.hero, scene.connection].flatMap((r) => (r ? [rideOnTrip(r.trip, r.boardIndex, r.alightIndex)] : []))

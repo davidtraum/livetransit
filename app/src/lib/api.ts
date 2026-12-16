@@ -21,6 +21,7 @@ import type {
   TripDetails,
   VehicleTile,
 } from '@shared/types'
+import type { WatchSync } from '@shared/notify'
 
 /** The deployed worker (bahnpilot.com). The apps load from capacitor://localhost (iOS) or https://localhost (Android) and talk to it. */
 const NATIVE_API_BASE = 'https://bahnpilot.com'
@@ -291,4 +292,16 @@ export function syncSavedJourneys(state: SavedState): Promise<SavedState> {
 
 export function deleteAccount(): Promise<{ ok: true }> {
   return postForJson('/api/me', undefined, 'DELETE')
+}
+
+/* ---- notifications (native apps) ---- */
+
+/** Hands the server the device's push target, settings, journey and check-in; `push` false: it sends no notifications. */
+export function sendWatch(sync: WatchSync): Promise<{ push: boolean }> {
+  return postForJson<{ push: boolean }>('/api/watch', sync)
+}
+
+/** No more notifications for this device; the server forgets what it was sent. */
+export function stopWatch(device: string): Promise<void> {
+  return postJson('/api/watch/stop', { device }, true)
 }

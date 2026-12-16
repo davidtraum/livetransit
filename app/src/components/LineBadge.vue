@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { ModeGroup } from '@shared/types'
 import { computed } from 'vue'
-import { MODE_STYLE, splitLineName } from '@/lib/theme'
+import { splitLineName } from '@shared/lineName'
+import { MODE_STYLE } from '@/lib/theme'
 
 const props = defineProps<{
   mode: ModeGroup

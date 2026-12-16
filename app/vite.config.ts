@@ -8,6 +8,8 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       '@shared': fileURLToPath(new URL('../shared', import.meta.url)),
+      // notifications are native only: the web build goes without the Firebase JS SDK
+      'firebase/messaging': fileURLToPath(new URL('./src/lib/firebaseWebStub.ts', import.meta.url)),
     },
   },
   server: {

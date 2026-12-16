@@ -17,6 +17,7 @@ import { loadAccount } from './composables/useAccount'
 import { loadChat } from './composables/useChat'
 import { checkin, resumeCheckin } from './composables/useCheckin'
 import { activeJourney, startJourneySync } from './composables/useJourney'
+import { startNotifications } from './composables/useNotifications'
 import { startGpsFeed } from './composables/useGps'
 import { loadOnboarding } from './composables/useOnboarding'
 import { startSavedSync } from './composables/useSavedJourneys'
@@ -57,6 +58,7 @@ const onVisibility = () => document.visibilityState === 'visible' && resync()
 let stopGpsFeed: (() => void) | null = null
 let stopSavedSync: (() => void) | null = null
 let stopJourneySync: (() => void) | null = null
+let stopNotifications: (() => void) | null = null
 
 onMounted(async () => {
   resync()
@@ -71,6 +73,8 @@ onMounted(async () => {
   resumeCheckin()
   // the journey you are on (journey tab): live data, and changes when you check in elsewhere
   stopJourneySync = startJourneySync()
+  // in the apps: notifications about the journey, also while the app is closed
+  stopNotifications = startNotifications(router)
   document.addEventListener('visibilitychange', onVisibility)
   if (!Capacitor.isNativePlatform()) return
   await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
@@ -89,6 +93,7 @@ onBeforeUnmount(() => {
   stopGpsFeed?.()
   stopSavedSync?.()
   stopJourneySync?.()
+  stopNotifications?.()
   document.removeEventListener('visibilitychange', onVisibility)
   if (Capacitor.isNativePlatform()) void CapApp.removeAllListeners()
 })

@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import ActionSheet from '@/components/ActionSheet.vue'
 import Avatar from '@/components/Avatar.vue'
 import Icon from '@/components/Icon.vue'
+import NotifySettings from '@/components/NotifySettings.vue'
 import {
   account,
   accountLevel,
@@ -329,6 +330,9 @@ async function confirmDelete() {
           </RouterLink>
         </template>
       </template>
+
+      <!-- notifications: in the apps, signed in or not -->
+      <NotifySettings />
 
       <!-- language: for everybody, signed in or not -->
       <h2 class="section">{{ t('profile.language') }}</h2>

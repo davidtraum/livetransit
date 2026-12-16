@@ -44,6 +44,7 @@ defineProps<{
     | 'accessible'
     | 'phone'
     | 'ticket'
+    | 'bell'
 }>()
 </script>
 
@@ -217,6 +218,10 @@ defineProps<{
     <template v-else-if="name === 'ticket'">
       <path d="M3.5 8a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V16a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5Z" />
       <path d="M14.5 6.5v1.5M14.5 11.25v1.5M14.5 16v1.5" />
+    </template>
+    <template v-else-if="name === 'bell'">
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" />
+      <path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
     </template>
   </svg>
 </template>

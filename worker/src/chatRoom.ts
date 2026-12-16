@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { CHAT } from '../../shared/chat'
 import type { ChatFeed, ChatField, ChatMessage } from '../../shared/types'
 import { ChatLog, RateLimiter, type SavedChat } from './chat'
+import { watchOf } from './journeyWatch'
 import { jevAsk, moderate } from './moderation'
 
 export type PostResult =
@@ -10,6 +11,15 @@ export type PostResult =
   | { ok: false; reason: 'rate-limited'; retryAfter: number }
 
 const KEY = 'chat'
+/** devices to tell about new messages (see JourneyWatch) */
+const SUBS = 'subs'
+const MAX_SUBS = 500
+
+/** A device that wants to hear of new messages: its author tag here (its own messages are not told), until when. */
+interface Subscriber {
+  author: string
+  until: number
+}
 
 /**
  * The chat of one vehicle (one object per trip id). Keeps the last 100
@@ -46,7 +56,37 @@ export class ChatRoom extends DurableObject<Env> {
     const message = log.add(p.author, p.name, p.text, Date.now() / 1000, { picture: p.picture, level: p.level })
     await this.ctx.storage.put(KEY, log.toJSON())
     await this.ctx.storage.setAlarm(Date.now() + CHAT.idleSeconds * 1000)
+    this.ctx.waitUntil(this.tell(p.trip, message).catch((e: unknown) => console.error(e)))
     return { ok: true, message }
+  }
+
+  /** A device checked in here wants a notification for every message of the others, until `until` (server time). */
+  async subscribe(device: string, author: string, until: number): Promise<void> {
+    const subs = await this.subscribers()
+    subs[device] = { author, until }
+    await this.ctx.storage.put(SUBS, Object.fromEntries(Object.entries(subs).slice(-MAX_SUBS)))
+    // forgotten with the chat, also when nobody ever writes
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + CHAT.idleSeconds * 1000)
+  }
+
+  async unsubscribe(device: string): Promise<void> {
+    const subs = await this.subscribers()
+    if (!(device in subs)) return
+    delete subs[device]
+    await this.ctx.storage.put(SUBS, subs)
+  }
+
+  /** Subscribers still wanting to hear, by device. */
+  private async subscribers(): Promise<Record<string, Subscriber>> {
+    const now = Date.now() / 1000
+    const subs = (await this.ctx.storage.get<Record<string, Subscriber>>(SUBS)) ?? {}
+    return Object.fromEntries(Object.entries(subs).filter(([, s]) => s.until > now))
+  }
+
+  /** Tells every subscriber but the author about a new message. */
+  private async tell(trip: string, message: ChatMessage): Promise<void> {
+    const subs = Object.entries(await this.subscribers()).filter(([, s]) => s.author !== message.author)
+    await Promise.all(subs.map(([device]) => watchOf(this.env, device).chat(trip, message).catch((e: unknown) => console.error(e))))
   }
 
   async alarm(): Promise<void> {

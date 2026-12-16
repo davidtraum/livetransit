@@ -24,7 +24,7 @@ import {
   splitTail,
   startMode,
   suggestedAlights,
-} from '../app/src/lib/journey'
+} from '../shared/journey'
 
 const T = 1_800_000_000
 const min = (m: number) => T + m * 60

@@ -8,6 +8,12 @@
 
 export type CacheSource = 'memory' | 'edge' | 'upstream' | 'stale'
 
+/** Bump when the response format changes, so edge-cached entries of the old format are ignored. */
+export const CACHE_VERSION = 3
+
+/** What the cache needs of a request (or a Durable Object): finishing work after the answer is out. */
+export type Waiter = Pick<ExecutionContext, 'waitUntil'>
+
 interface Entry {
   body: string
   expires: number
@@ -30,7 +36,7 @@ const CACHE_HOST = 'https://livetransit-cache.internal/'
 export async function cached(
   key: string,
   ttlSeconds: number,
-  ctx: ExecutionContext,
+  ctx: Waiter,
   produce: () => Promise<string>,
   errorTtlSeconds = 10,
 ): Promise<{ body: string; source: CacheSource }> {
@@ -109,7 +115,7 @@ const MAX_FALLBACKS = 300
 const fallbacks = new Map<string, Entry>()
 const FALLBACK_PREFIX = 'fallback/'
 
-export function storeFallback(key: string, body: string, ttlSeconds: number, ctx: ExecutionContext) {
+export function storeFallback(key: string, body: string, ttlSeconds: number, ctx: Waiter) {
   if (ttlSeconds <= 0) return
   const expires = Date.now() + ttlSeconds * 1000
   fallbacks.delete(key) // re-insert to keep insertion order = recency

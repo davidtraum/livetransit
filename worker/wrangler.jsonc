@@ -19,17 +19,20 @@
   // GPS check-in: one object holds the latest position of every checked-in device (memory only).
   // Chat: one object per vehicle (trip id) keeps the last messages of the people checked in on it.
   // Accounts: one object per Google account keeps profile, picture, sessions, rides and points.
+  // Notifications: one object per device keeps its push token, journey and check-in and sends what is due.
   "durable_objects": {
     "bindings": [
       { "name": "CHECKIN_HUB", "class_name": "CheckinHub" },
       { "name": "CHAT_ROOMS", "class_name": "ChatRoom" },
-      { "name": "ACCOUNTS", "class_name": "Account" }
+      { "name": "ACCOUNTS", "class_name": "Account" },
+      { "name": "JOURNEY_WATCHES", "class_name": "JourneyWatch" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["CheckinHub"] },
     { "tag": "v2", "new_sqlite_classes": ["ChatRoom"] },
-    { "tag": "v3", "new_sqlite_classes": ["Account"] }
+    { "tag": "v3", "new_sqlite_classes": ["Account"] },
+    { "tag": "v4", "new_sqlite_classes": ["JourneyWatch"] }
   ],
   "vars": {
     // Public MOTIS instance with Europe-wide timetable + realtime data.
@@ -52,4 +55,8 @@
   // station info tab (facilities, elevators; worker/src/dbStations.ts) and give the ticket link to bahn.de the station
   // numbers of DB (/api/tickets; without them it goes by the stops' coordinates).
   // Without them there are only the tracks Transitous has, and no station info.
+  // Secret (not in this file): FCM_SERVICE_ACCOUNT, the JSON key of a service account of the Firebase project the
+  // apps are registered with, for push notifications (shared/notify.ts, worker/src/journeyWatch.ts).
+  //   npx wrangler secret put FCM_SERVICE_ACCOUNT < service-account.json
+  // Without it the apps get no notifications (POST /api/watch answers push: false).
 }

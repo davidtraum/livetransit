@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shortStation } from '../app/src/lib/stationName'
+import { shortStation } from '../shared/stationName'
 
 describe('shortStation', () => {
   it('drops "Bahnhof" after the place', () => {

@@ -45,11 +45,12 @@ import {
   suggestedAlights,
   unboardable,
   type JourneyIssue,
-} from '@/lib/journey'
+} from '@shared/journey'
 import type { NavTarget } from '@/lib/navigation'
-import { normalize } from '@/lib/recents'
-import { shortStation } from '@/lib/stationName'
-import { MODE_STYLE, splitLineName } from '@/lib/theme'
+import { normalize } from '@shared/normalize'
+import { shortStation } from '@shared/stationName'
+import { splitLineName } from '@shared/lineName'
+import { MODE_STYLE } from '@/lib/theme'
 
 /**
  * The journey tab while you are on a journey: the journey, live – changes, where you are and what

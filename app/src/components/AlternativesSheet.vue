@@ -14,7 +14,7 @@ import {
 import { toast } from '@/composables/useToast'
 import { fetchPlan } from '@/lib/api'
 import { formatDuration, formatTime, serverNow } from '@/lib/clock'
-import { continueWith, isRide, replanPoint, rideKey, sameWay, type ReplanPoint } from '@/lib/journey'
+import { continueWith, isRide, replanPoint, rideKey, sameWay, type ReplanPoint } from '@shared/journey'
 import ActionSheet from './ActionSheet.vue'
 import Icon from './Icon.vue'
 import JourneyCard from './JourneyCard.vue'

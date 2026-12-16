@@ -1,10 +1,11 @@
 import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_WINDOW_SECONDS, tileBounds } from '../../shared/tiles'
 import type { StopEventKind, StopInfo, StopTile } from '../../shared/types'
-import { cached, readFallback, storeFallback, type CacheSource } from './cache'
+import { CACHE_VERSION, cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { ACCOUNT } from '../../shared/account'
 import { stopPlaceDhid } from '../../shared/dhid'
 import { bahnBookingUrl, parseTicketQuery, type TicketPlace } from '../../shared/tickets'
 import { cleanSavedState, SAVED } from '../../shared/saved'
+import { cleanWatchSync, DEVICE_ID, NOTIFY } from '../../shared/notify'
 import type { AccountView, AuthConfig, ChatFeed, RideHistory, SignInResult } from '../../shared/types'
 import { parseRideInfo, parseToken, pictureType } from './account'
 import type { AccountResult } from './accountObject'
@@ -13,12 +14,14 @@ import type { PostResult } from './chatRoom'
 import { parseClaim, parseEnd, parseReport, parseStarted } from './checkins'
 import { searchOrigin, toPlaceMatches, UPSTREAM_RESULTS } from './geocode'
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
-import { boardRequests, DbTracks, planRequests, tripRequests, type TrackRequest } from './dbTracks'
+import { parseServiceAccount } from './fcm'
+import { watchOf } from './journeyWatch'
+import { boardRequests, planRequests } from './dbTracks'
 import { buildFacilities, DbApiError, DbStations, type StadaStation } from './dbStations'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
 import { ALL_MODE_GROUPS, parseModeGroups } from '../../shared/modes'
-import { buildTripDetails } from './trip'
+import { BOARD_DB_STATIONS, fillTracks, PLAN_DB_STATIONS, tripBody } from './tracks'
 import { jevAsk, moderate } from './moderation'
 import { OpenBoards, openBoardsAuth, OpenBoardsError } from './openBoards'
 import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
@@ -27,6 +30,7 @@ import { loadTile } from './vehicles'
 export { Account } from './accountObject'
 export { ChatRoom } from './chatRoom'
 export { CheckinHub } from './checkinHub'
+export { JourneyWatch } from './journeyWatch'
 
 const CORS: Record<string, string> = {
   'access-control-allow-origin': '*',
@@ -52,9 +56,6 @@ function error(status: number, message: string): Response {
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
-/** Bump when the response format changes, so edge-cached entries of the old format are ignored. */
-const CACHE_VERSION = 3
-
 async function handleTile(z: number, x: number, y: number, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!isValidTile(z, x, y)) return error(400, 'invalid tile')
   const now = nowSeconds()
@@ -78,45 +79,13 @@ async function handleTile(z: number, x: number, y: number, env: Env, ctx: Execut
   }
 }
 
-/* ---- tracks from DB where Transitous has none (see dbTracks.ts) ---- */
-
-/** Stop places one response may look up at most (each costs calls to the DB API). */
-const BOARD_DB_STATIONS = 4
-const PLAN_DB_STATIONS = 10
-const TRIP_DB_STATIONS = 8
-
-/** null without the DB credentials: then there are only the tracks Transitous has. */
-function dbTracks(env: Env, ctx: ExecutionContext): DbTracks | null {
-  const auth = openBoardsAuth(env)
-  if (!auth) return null
-  return new DbTracks(new OpenBoards(auth), async (key, ttl, produce) => (await cached(`v${CACHE_VERSION}:${key}`, ttl, ctx, produce, 60)).body)
-}
-
-/** Fills in missing tracks; the response goes out without them when DB fails. */
-async function fillTracks(env: Env, ctx: ExecutionContext, requests: () => TrackRequest[], maxStations: number): Promise<void> {
-  const tracks = dbTracks(env, ctx)
-  if (!tracks) return
-  try {
-    await tracks.fill(requests(), maxStations)
-  } catch (e) {
-    console.error('db tracks', e)
-  }
-}
-
 /** A fallback tile must still cover at least this much of the future to be worth serving. */
 const STALE_MARGIN_SECONDS = 30
 
 async function handleTrip(id: string | null, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!id || id.length > 300) return error(400, 'missing trip id')
-  const bucket = nowSeconds() - (nowSeconds() % 15)
   try {
-    const { body, source } = await cached(`v${CACHE_VERSION}:trip:${id}@${bucket}`, 30, ctx, async () => {
-      const run = await new Upstream(env).trip(id)
-      await fillTracks(env, ctx, () => tripRequests(run, nowSeconds()), TRIP_DB_STATIONS)
-      const details = buildTripDetails(id, run)
-      if (!details) throw new UpstreamError(404, 'trip has no transit leg')
-      return JSON.stringify(details)
-    })
+    const { body, source } = await tripBody(id, env, ctx)
     return json(body, { maxAge: 10, source })
   } catch (e) {
     if (e instanceof UpstreamError && (e.status === 404 || e.status === 400 || e.status === 422)) {
@@ -526,6 +495,34 @@ async function handleChatName(req: Request, env: Env): Promise<Response> {
   return json(JSON.stringify({ ok: true, name: body.name }))
 }
 
+/* ---- notifications in the native apps (see shared/notify.ts and journeyWatch.ts) ---- */
+
+/** syncs per device; the app sends one when something changes or it goes to the background */
+const watchSyncs = new RateLimiter(0, 30, 60)
+
+/**
+ * POST /api/watch: push token, settings, journey and check-in of a device. Its
+ * JourneyWatch looks after them from then on. `push: false`: this server sends
+ * no notifications (no Firebase service account), nothing is kept.
+ */
+async function handleWatch(req: Request, env: Env): Promise<Response> {
+  const sync = cleanWatchSync(await readJson(req, NOTIFY.maxBodyChars))
+  if (!sync) return error(400, 'invalid')
+  const wait = watchSyncs.take(sync.device, Date.now() / 1000)
+  if (wait > 0) return retryLater(429, 'too many updates', wait)
+  if (!parseServiceAccount(env.FCM_SERVICE_ACCOUNT)) return json(JSON.stringify({ ok: true, push: false }))
+  await watchOf(env, sync.device).sync(sync)
+  return json(JSON.stringify({ ok: true, push: true }))
+}
+
+/** POST /api/watch/stop: no more notifications for the device; everything it sent is deleted. */
+async function handleWatchStop(req: Request, env: Env): Promise<Response> {
+  const body = (await readJson(req)) as { device?: unknown } | null
+  if (!body || typeof body.device !== 'string' || !DEVICE_ID.test(body.device)) return error(400, 'invalid')
+  await watchOf(env, body.device).forget()
+  return json(JSON.stringify({ ok: true }))
+}
+
 /* ---- accounts: sign-in with Google, profile, level and rides ---- */
 
 const accountById = (env: Env, id: string) => {
@@ -689,6 +686,8 @@ export default {
           if (path === '/api/checkin/claim') return await handleCheckinClaim(req, env, ctx)
           if (path === '/api/chat') return await handleChatPost(req, env)
           if (path === '/api/chat/name') return await handleChatName(req, env)
+          if (path === '/api/watch') return await handleWatch(req, env)
+          if (path === '/api/watch/stop') return await handleWatchStop(req, env)
           if (path === '/api/auth/google') return await handleGoogleSignIn(req, env)
         }
       } catch (e) {

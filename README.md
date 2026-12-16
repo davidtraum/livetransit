@@ -70,7 +70,7 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Darunter die Liste der Bahnhöfe und Umstiege mit Zeiten, Gleisen, Umsteigezeit und Fußwegen, beginnend bei „Jetzt“;
   ein Tipp zeigt den Bahnhof bzw. die Strecke, „Ganze Fahrt“ wieder alles. Die Strecken kommen aus `/api/trip` (für
   schon erledigte Fahrten lädt die Karte sie nach), die Logik steht in `app/src/lib/journeyMap.ts`. Probleme
-  (`app/src/lib/journey.ts`): Fahrt fällt aus oder hält nicht, Anschluss gefährdet (Umsteigezeit kürzer als der
+  (`shared/journey.ts`): Fahrt fällt aus oder hält nicht, Anschluss gefährdet (Umsteigezeit kürzer als der
   Fußweg), Umstieg wird knapp (weniger als 2 min Luft und kürzer als geplant), Gleiswechsel, 5 min und mehr zu spät
   am Ziel, keine Weiterfahrt. Hält eine Fahrt nicht dort, wo man einsteigen soll (oder fällt sie aus), bleibt das ein
   Problem auch nach der geplanten Abfahrt, und man sitzt nicht darin, sondern wartet noch beim Umstieg bzw. vor dem
@@ -86,8 +86,14 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Verbindung zum Ziel; findet sich keine, steht „Keine Weiterfahrt ab …“ im Verlauf. Das gilt für Check-ins nach der
   Auswahl, solange die Fahrt höchstens 2 Stunden voraus liegt oder läuft. Beim Einchecken markiert die Ausstiegsliste
   die Halte, die zur Fahrt passen („Deine Fahrt“). Live-Daten kommen über `/api/trip` je Fahrzeug, alle 30 s bei
-  offener Fahrt (oder ihrer Karte), sonst alle 90 s, nur für Fahrten, die noch nicht vorbei sind. Gespeichert wird die Fahrt nur auf dem
-  Gerät (`livetransit.journey`), eine Stunde nach der Ankunft verschwindet sie
+  offener Fahrt (oder ihrer Karte), sonst alle 90 s, nur für Fahrten, die noch nicht vorbei sind. Gespeichert wird die Fahrt auf dem
+  Gerät (`livetransit.journey`), eine Stunde nach der Ankunft verschwindet sie; mit Benachrichtigungen kennt sie auch der
+  Server, bis sie vorbei ist
+- **Benachrichtigungen (nur in den Apps):** auch bei geschlossener App – wenn sich an der Fahrt etwas ändert (fällt aus,
+  hält nicht, Anschluss gefährdet oder knapp, Gleiswechsel, Ankunft 5 min später oder wieder pünktlich, keine Weiterfahrt),
+  10 min bevor man losmuss, 4 min vor jedem Umstieg („In 4 min umsteigen in …“ mit Anschluss, Gleis und Umsteigezeit) und
+  vor der Ankunft, bei Nachrichten im Chat an Bord und wenn der Check-in endet. Im Profil einzeln ein- und ausschaltbar;
+  gefragt wird beim ersten Start einer Fahrt oder einem Check-in. Ein Tipp öffnet die Fahrt bzw. den Chat
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
 - **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
@@ -106,7 +112,7 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 ## Aufbau
 
 ```
-shared/   Typen + Logik, die Worker und App teilen (Polyline-Codec, Interpolation, Kachel-Mathe)
+shared/   Typen + Logik, die Worker und App teilen (Polyline-Codec, Interpolation, Kachel-Mathe, Fahrt, Benachrichtigungen)
 worker/   Cloudflare Worker: holt, verdichtet und cached Fahrzeugdaten
 app/      Vue 3 + TypeScript + Vite + Capacitor (iOS/Android), Karte mit MapLibre GL
 tests/    Vitest-Tests für shared/ und die Worker-Transformationen
@@ -143,6 +149,8 @@ berechnete Position.
 | `GET /api/chat?trip=…&after=…` | Chat eines Fahrzeugs: Nachrichten nach Nummer `after` (höchstens die letzten 100) | – |
 | `POST /api/chat` | Nachricht senden (`trip`, `device`, `name`, `text`); 422 mit `fields`, wenn Name oder Text anstößig ist | – |
 | `POST /api/chat/name` | Anzeigenamen vorab prüfen lassen | – |
+| `POST /api/watch` | Benachrichtigungen: Push-Ziel (FID), Plattform, Sprache, Zeitzone, Themen, Fahrt und Check-in eines Geräts (`device`); `push: false`, wenn der Server keine schickt | – |
+| `POST /api/watch/stop` | Keine Benachrichtigungen mehr für `device`; der Server vergisst alles dazu | – |
 | `GET /api/auth/config` | Google-Client-IDs für die Anmeldung (`null` = nicht eingerichtet) | 5 min |
 | `POST /api/auth/google` | Google-ID-Token (`credential`) gegen eine eigene Session tauschen → `token` + Account | – |
 | `POST /api/auth/logout` | Session dieses Geräts beenden | – |
@@ -228,6 +236,52 @@ Den TypeSafe-API-Key einmal als Secret beim Worker hinterlegen (lokal: `TYPESAFE
 ```bash
 cd worker && npx wrangler secret put TYPESAFE_API_KEY
 ```
+
+### Benachrichtigungen
+
+Nur in den Apps, über [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) (FCM; iOS bekommt sie
+von FCM über APNs). Die App (`app/src/composables/useNotifications.ts`, Plugin
+[`@capacitor-firebase/messaging`](https://github.com/capawesome-team/capacitor-firebase)) meldet sich mit ihrer Firebase
+Installation ID (FID) an und schickt dem Server ihren Stand: wenn sich Fahrt, Check-in, Themen oder Sprache ändern und
+wenn sie in den Hintergrund geht (`POST /api/watch`). Ab dann übernimmt ein Durable Object `JourneyWatch` pro Gerät
+(`worker/src/journeyWatch.ts`): Es lädt die Live-Daten der Fahrten (dieselben wie `/api/trip`, geteilter Cache), rechnet
+mit derselben Logik wie die App (`shared/journey.ts`) und entscheidet in `shared/notify.ts`, was fällig ist:
+
+| Thema | Wann |
+| --- | --- |
+| Änderungen an der Fahrt | neue Probleme (fällt aus, hält nicht, Anschluss gefährdet, Umstieg knapp, Gleiswechsel, keine Weiterfahrt), jedes nur einmal; Ankunft am Ziel um 5 min später oder früher als zuletzt gesagt |
+| Losgehen, Umsteigen, Ankunft | 10 min, bevor man losmuss (Fußweg eingerechnet), bis zur Abfahrt; 4 min vor der Ankunft an jedem Umstieg (mit Anschluss, Gleis, Umsteigezeit) und am Ziel |
+| Ende des Check-ins | wenn seine Zeit abläuft (wie die App ihn beenden würde) oder die App ihn im Hintergrund beendet (am Ausstieg, nicht mehr auf der Strecke, anderes Gerät) |
+| Chat an Bord | jede Nachricht der anderen im Fahrzeug, in dem man eingecheckt ist (der `ChatRoom` sagt den angemeldeten Geräten Bescheid) |
+
+Wie oft der Server schaut, richtet sich nach der Fahrt: jede Minute ab 45 min vor dem Start, davor alle 3 bzw. 30 min, und
+genau dann, wenn eine Erinnerung fällig wird. Was die Fahrt-Seite zeigt, wenn die App in den Hintergrund geht, gilt als
+gesehen und kommt nicht noch einmal. Bei offener App zeigt das System nichts (die App zeigt es selbst, außerhalb der Fahrt
+als kurzen Hinweis). Die Texte stehen mit allen anderen in den Sprachdateien (`notify.*`, `current.issue.*`), der Worker
+liest sie dort (`worker/src/notifyText.ts`). Auf Android gibt es pro Thema einen Kanal, so lässt sich jedes auch in den
+Systemeinstellungen abschalten. Ist eine Fahrt vorbei, vergisst der Server sie; alles andere, wenn alle Themen aus sind
+(`POST /api/watch/stop`), FCM das Ziel nicht mehr kennt oder sich das Gerät drei Tage nicht meldet.
+
+**Einrichten (einmalig):**
+
+1. In der [Firebase-Konsole](https://console.firebase.google.com) ein Projekt anlegen (am besten das Google-Cloud-Projekt der
+   Anmeldung) und darin eine Android-App (`app.livetransit`) und eine iOS-App (Bundle-ID `app.livetransit`) registrieren.
+2. **Android:** `google-services.json` nach `app/android/app/` legen; `app/build.gradle` wendet das Google-Services-Plugin
+   dann an.
+3. **iOS:** `GoogleService-Info.plist` in Xcode in die Gruppe „App“ ziehen (Target „App“ angehakt). Bei Apple einen
+   APNs-Schlüssel (.p8) anlegen und in Firebase unter Projekteinstellungen → Cloud Messaging hochladen. Die Fähigkeit „Push
+   Notifications“ steht schon in `App.entitlements`, „Background Modes → Remote notifications“ in der `Info.plist`.
+4. **Worker:** in der Google-Cloud-Konsole einen Service-Account mit der Rolle „Firebase Cloud Messaging API Admin“ anlegen,
+   einen JSON-Schlüssel erzeugen und als Secret hinterlegen. Ohne ihn antwortet `/api/watch` mit `push: false`, die App
+   sagt dann im Profil, dass Benachrichtigungen auf dem Server noch nicht eingerichtet sind.
+
+```bash
+cd worker && npx wrangler secret put FCM_SERVICE_ACCOUNT < service-account.json
+```
+
+Ohne `google-services.json` bzw. `GoogleService-Info.plist` laufen die Apps wie bisher, nur ohne Benachrichtigungen (das
+Profil sagt, dass sie nicht eingerichtet werden konnten). Im Web gibt es keine; den Firebase-JS-SDK, den das Plugin dort
+bräuchte, ersetzt `app/src/lib/firebaseWebStub.ts`.
 
 ### Profil & Anmeldung mit Google
 
@@ -390,7 +444,8 @@ Studio. Die gebaute Web-App liegt nicht in Git: nach einem frischen Checkout, na
 an der Web-App wieder so starten (oder `npm -w app run cap:sync`). `cap sync` lässt vom Social-Login-Plugin nur Google
 in den Apps (`SocialLogin.providers` in `capacitor.config.ts`).
 
-- **Berechtigungen:** Standort (Karte, Check-in), auf iOS dazu Kamera und Fotos fürs Profilbild (das Dateifeld bietet
+- **Berechtigungen:** Standort (Karte, Check-in), Benachrichtigungen (gefragt beim ersten Start einer Fahrt oder einem
+  Check-in, sonst im Profil), auf iOS dazu Kamera und Fotos fürs Profilbild (das Dateifeld bietet
   dort „Foto aufnehmen“ an; ohne Kamera-Text stürzt die App dabei ab). Die iOS-Texte stehen auf Englisch in
   `Info.plist` und übersetzt in `app/ios/App/App/<sprache>.lproj/InfoPlist.strings`; `tests/native.test.ts` prüft,
   dass jede App-Sprache alle hat. `CFBundleLocalizations` nennt die vier Sprachen: Die Webview auf iOS meldet als

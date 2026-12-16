@@ -1,6 +1,6 @@
 import { decodePolyline, type LonLat } from '@shared/polyline'
 import type { Journey, JourneyStop, ModeGroup, TripDetails, TripStop } from '@shared/types'
-import { isRide, rideSpan, sameStop, type TripsById } from './journey'
+import { isRide, rideSpan, sameStop, type TripsById } from '@shared/journey'
 
 /*
  * The journey you are on, drawn on the map ("Fahrt" › "Karte"): every ride

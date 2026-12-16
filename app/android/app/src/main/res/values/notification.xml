@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Small icon of the notifications: Bahnpilot green -->
+    <color name="notification_accent">#2F9E44</color>
+</resources>

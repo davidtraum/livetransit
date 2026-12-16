@@ -1,6 +1,6 @@
 import { ALL_MODE_GROUPS } from '@shared/modes'
 import type { ModeGroup, RideRecord } from '@shared/types'
-import { normalize } from './recents'
+import { normalize } from '@shared/normalize'
 import { PUNCTUAL_SECONDS } from './rideStats'
 
 /*

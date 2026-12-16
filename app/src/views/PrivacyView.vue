@@ -8,7 +8,7 @@ const { t } = useI18n()
 const router = useRouter()
 
 const CONTACT = 'david@traum.me'
-const sections = ['hosting', 'map', 'location', 'chat', 'account', 'device', 'legal', 'rights'] as const
+const sections = ['hosting', 'map', 'location', 'chat', 'notify', 'account', 'device', 'legal', 'rights'] as const
 
 function back() {
   if (window.history.state?.back) router.back()

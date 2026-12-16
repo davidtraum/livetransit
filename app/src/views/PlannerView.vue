@@ -68,7 +68,7 @@ import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
 import { modeLabel } from '@/i18n'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
-import { startMode } from '@/lib/journey'
+import { startMode } from '@shared/journey'
 
 /**
  * The journey tab while you are on no journey (else it opens the journey, `JourneyView`): connection search

@@ -1,6 +1,6 @@
-import { RAIL_MODE_GROUPS } from '@shared/modes'
-import type { Journey, JourneyLeg, JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
-import { normalize } from './recents'
+import { RAIL_MODE_GROUPS } from './modes'
+import { normalize } from './normalize'
+import type { Journey, JourneyLeg, JourneyStop, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from './types'
 
 /*
  * The journey you are on ("Fahrt" tab): a connection from the planner, kept up

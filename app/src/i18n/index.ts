@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { loadJson, saveJson } from '@/lib/storage'
 import de from './de'
-import { detectLocale, LOCALES, preferredLanguages, type Locale } from './detect'
+import { detectLocale, INTL_LOCALES, LOCALES, preferredLanguages, type Locale } from './detect'
 import en from './en'
 import it from './it'
 import pl from './pl'
@@ -78,8 +78,6 @@ export async function restoreLanguage(): Promise<void> {
 
 /** Translation for code outside components (composables, helpers). */
 export const t = i18n.global.t
-
-const INTL_LOCALES: Record<Locale, string> = { de: 'de-DE', en: 'en-GB', pl: 'pl-PL', it: 'it-IT' }
 
 /** Locale for Intl formatting of times, dates and numbers. */
 export const intlLocale = (): string => INTL_LOCALES[currentLocale()]

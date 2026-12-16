@@ -213,8 +213,10 @@ describe('chat API', () => {
         get: async (k: string) => structuredClone(data.get(k)),
         put: async (k: string, v: unknown) => void data.set(k, structuredClone(v)),
         setAlarm: async (t: number) => void (state.alarm = t),
+        getAlarm: async () => state.alarm,
         deleteAll: async () => data.clear(),
       },
+      waitUntil: () => undefined,
     }
     return state
   }

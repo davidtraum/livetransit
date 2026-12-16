@@ -1,6 +1,9 @@
 export const LOCALES = ['de', 'en', 'pl', 'it'] as const
 export type Locale = (typeof LOCALES)[number]
 
+/** Locale for Intl formatting of times, dates and numbers, per app language. */
+export const INTL_LOCALES: Record<Locale, string> = { de: 'de-DE', en: 'en-GB', pl: 'pl-PL', it: 'it-IT' }
+
 /** For languages the app does not speak: English is understood more widely than German, Polish or Italian. */
 export const DEFAULT_LOCALE: Locale = 'en'
 

@@ -1,5 +1,6 @@
 import type { ModeGroup } from '@shared/types'
-import { MODE_STYLE, splitLineName } from './theme'
+import { splitLineName } from '@shared/lineName'
+import { MODE_STYLE } from './theme'
 
 /**
  * Vehicle badges are drawn on demand into a canvas and handed to MapLibre as

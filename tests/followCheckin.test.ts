@@ -29,7 +29,7 @@ vi.mock('../app/src/composables/useCheckin', async () => {
 
 const { checkin } = await import('../app/src/composables/useCheckin')
 const { activeJourney, endJourney, followJourney, followNewCheckin } = await import('../app/src/composables/useJourney')
-const { journeyOf, rideOnTrip } = await import('../app/src/lib/journey')
+const { journeyOf, rideOnTrip } = await import('../shared/journey')
 
 function tripStop(id: string, name: string, arr: number | null, dep: number | null): TripStop {
   return { id, name, lat: 49, lon: 8, arr, dep, scheduledArr: arr, scheduledDep: dep, track: null, trackChanged: false, cancelled: false }
