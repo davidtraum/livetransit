@@ -632,12 +632,10 @@ const it: Messages = {
   },
   notify: {
     title: 'Notifiche',
-    hint: 'Anche ad app chiusa: quando cambia qualcosa nel tuo viaggio, quando uscire e cambiare, i messaggi nella chat di bordo e quando finisce il tuo check-in.',
     allow: 'Consenti notifiche',
     denied: 'Le notifiche per Bahnpilot sono disattivate. Consentile nelle impostazioni del dispositivo.',
     unavailable: 'Le notifiche non sono ancora configurate su questo server.',
     failed: 'Non è stato possibile configurare le notifiche. Sei online?',
-    privacy: 'Per questo il nostro server conosce il tuo viaggio e il tuo check-in finché non sono conclusi.',
     topics: {
       changes: 'Modifiche al viaggio',
       changesHint: 'Ritardi, cancellazioni, cambi di binario, coincidenze a rischio',

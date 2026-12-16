@@ -636,12 +636,10 @@ const pl: Messages = {
   },
   notify: {
     title: 'Powiadomienia',
-    hint: 'Także gdy aplikacja jest zamknięta: gdy coś zmienia się w twojej podróży, kiedy wyruszyć i się przesiąść, wiadomości z czatu na pokładzie i gdy kończy się twoje zameldowanie.',
     allow: 'Zezwól na powiadomienia',
     denied: 'Powiadomienia dla Bahnpilot są wyłączone. Włącz je w ustawieniach urządzenia.',
     unavailable: 'Powiadomienia nie są jeszcze skonfigurowane na tym serwerze.',
     failed: 'Nie udało się skonfigurować powiadomień. Czy masz internet?',
-    privacy: 'W tym celu nasz serwer zna twoją podróż i twoje zameldowanie, dopóki się nie skończą.',
     topics: {
       changes: 'Zmiany w podróży',
       changesHint: 'Opóźnienia, odwołania, zmiany toru, zagrożone przesiadki',

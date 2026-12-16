@@ -626,12 +626,10 @@ const en: Messages = {
   },
   notify: {
     title: 'Notifications',
-    hint: 'Even when the app is closed: when something changes on your trip, when to set off and change, messages in the on-board chat and when your check-in ends.',
     allow: 'Allow notifications',
     denied: 'Notifications are turned off for Bahnpilot. Allow them in your device settings.',
     unavailable: 'Notifications are not set up on this server yet.',
     failed: 'Notifications could not be set up. Are you online?',
-    privacy: 'For this, our server knows your trip and your check-in until they are over.',
     topics: {
       changes: 'Changes to your trip',
       changesHint: 'Delays, cancellations, platform changes, connections at risk',
