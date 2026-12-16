@@ -637,8 +637,8 @@ const en: Messages = {
       changesHint: 'Delays, cancellations, platform changes, connections at risk',
       transfers: 'Setting off, changing, arriving',
       transfersHint: 'Shortly before you need to leave and before you get off',
-      checkin: 'End of check-in',
-      checkinHint: 'When your check-in is over',
+      checkin: 'Check-in',
+      checkinHint: 'A reminder to check in when your ride departs, and when your check-in ends',
       chat: 'On-board chat',
       chatHint: 'New messages on the vehicle you are checked in to',
     },
@@ -681,6 +681,10 @@ const en: Messages = {
       soon: 'At {place} in {n} min',
       now: 'Almost at {place}',
       body: 'Arriving at {time}. Remember to get off.',
+    },
+    board: {
+      title: '{line} is departing',
+      body: 'Check in now.',
     },
     checkin: {
       title: 'Check-in ended',

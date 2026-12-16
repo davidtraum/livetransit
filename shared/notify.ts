@@ -1,7 +1,7 @@
 import { cleanJourney } from './saved'
 import { changeTimes, isRide, journeyIssues, unboardable, type IssueKind } from './journey'
 import { RAIL_MODE_GROUPS } from './modes'
-import type { Journey, JourneyTransitLeg, JourneyWalkLeg } from './types'
+import type { Journey, JourneyTransitLeg, JourneyWalkLeg, ModeGroup } from './types'
 
 /*
  * Notifications about the journey in the native apps, also while the app is
@@ -26,6 +26,8 @@ export const NOTIFY = {
   getOffSeconds: 4 * 60,
   /** a reminder whose moment the server missed is still sent this long after it */
   lateWindowSeconds: 60,
+  /** "check in now" comes when a ride leaves and is worth saying until this long after */
+  boardWindowSeconds: 5 * 60,
   /** the delay at the goal is worth a word again once it changed by this much */
   delayStepMinutes: 5,
   /** live data is looked at this often while the journey runs or starts soon … */
@@ -70,6 +72,8 @@ export type Note =
   | { kind: 'change'; tripId: string; at: string; arrives: number; line: string; time: number; track: string | null; rail: boolean; spare: number }
   /** getting off soon at the goal */
   | { kind: 'arrive'; tripId: string; at: string; arrives: number }
+  /** a ride of the journey leaves (at `time`) and you are not checked in to it: check in now */
+  | { kind: 'board'; tripId: string; line: string; mode: ModeGroup; stop: string; time: number }
   /** the check-in has ended (`reason` as the device says, or `timeout` when its time ran out on the server) */
   | { kind: 'checkinEnd'; tripId: string; startedAt: number; line: string; stop: string; reason: CheckinEndNote }
   /** a message in the chat of the vehicle you are checked in to */
@@ -80,7 +84,7 @@ export type CheckinEndNote = 'arrived' | 'timeout' | 'off-route' | 'elsewhere'
 export const noteTopic = (n: Note): NoteTopic =>
   n.kind === 'issue' || n.kind === 'delay'
     ? 'changes'
-    : n.kind === 'checkinEnd'
+    : n.kind === 'checkinEnd' || n.kind === 'board'
       ? 'checkin'
       : n.kind === 'chat'
         ? 'chat'
@@ -95,6 +99,7 @@ export function noteKey(n: Note): string {
       return 'delay'
     case 'setOff':
     case 'arrive':
+    case 'board':
       return `${n.kind}|${n.tripId}`
     case 'change':
       return `change|${n.tripId}|${n.at}`
@@ -205,6 +210,12 @@ function reminders(v: WatchView): { at: number; until: number; note: Note }[] {
   }
   j.legs.forEach((l, i) => {
     if (!isRide(l)) return
+    // it leaves: time to check in, unless you are in it already
+    if (!unboardable(l) && checkedIn !== l.tripId) {
+      const departs = time(l.from)
+      const note: Note = { kind: 'board', tripId: l.tripId, line: l.line, mode: l.mode, stop: l.from.name, time: departs }
+      out.push({ at: departs, until: departs + NOTIFY.boardWindowSeconds, note })
+    }
     const off = getOffNote(j, i)
     // no reminder to get off where the way on is missing
     if (off && !(off.note.kind === 'arrive' && v.incomplete)) out.push({ ...off, until: time(l.to) + NOTIFY.lateWindowSeconds })

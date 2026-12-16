@@ -643,8 +643,8 @@ const it: Messages = {
       changesHint: 'Ritardi, cancellazioni, cambi di binario, coincidenze a rischio',
       transfers: 'Partenza, cambio, arrivo',
       transfersHint: 'Poco prima di uscire e prima di scendere',
-      checkin: 'Fine del check-in',
-      checkinHint: 'Quando il tuo check-in è terminato',
+      checkin: 'Check-in',
+      checkinHint: 'Promemoria per il check-in alla partenza e quando finisce il tuo check-in',
       chat: 'Chat di bordo',
       chatHint: 'Nuovi messaggi sul mezzo su cui hai fatto il check-in',
     },
@@ -687,6 +687,10 @@ const it: Messages = {
       soon: 'A {place} tra {n} min',
       now: 'Quasi a {place}',
       body: 'Arrivo alle {time}. Ricordati di scendere.',
+    },
+    board: {
+      title: '{line} sta partendo',
+      body: 'Fai il check-in ora.',
     },
     checkin: {
       title: 'Check-in terminato',

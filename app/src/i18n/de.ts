@@ -641,8 +641,8 @@ const de = {
       changesHint: 'Verspätung, Ausfall, Gleiswechsel, gefährdeter Anschluss',
       transfers: 'Losgehen, Umsteigen, Ankunft',
       transfersHint: 'Kurz bevor du losmusst und bevor du aussteigst',
-      checkin: 'Ende des Check-ins',
-      checkinHint: 'Wenn dein Check-in vorbei ist',
+      checkin: 'Check-in',
+      checkinHint: 'Erinnerung zum Einchecken bei der Abfahrt und wenn dein Check-in endet',
       chat: 'Chat an Bord',
       chatHint: 'Neue Nachrichten im Fahrzeug, in dem du eingecheckt bist',
     },
@@ -685,6 +685,10 @@ const de = {
       soon: 'In {n} min in {place}',
       now: 'Gleich in {place}',
       body: 'Ankunft um {time}. Denk ans Aussteigen.',
+    },
+    board: {
+      title: '{line} fährt ab',
+      body: 'Checke jetzt ein.',
     },
     checkin: {
       title: 'Check-in beendet',

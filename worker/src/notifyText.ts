@@ -137,6 +137,12 @@ export function notePush(n: Note, c: NoteContext): Push {
       const title = soon(n.arrives) ? t('notify.arrive.soon', { place: place(n.at), n: inMinutes(n.arrives) }) : t('notify.arrive.now', { place: place(n.at) })
       return push(title, t('notify.arrive.body', { time: time(n.arrives) }), 'guide', Math.max(60, n.arrives - c.now + 120))
     }
+    case 'board': {
+      // a bare number ("460") says nothing on its own: "Bus 460", as on the journey page
+      const name = line(n.line)
+      const named = /^\d+$/.test(name) ? `${t(`modes.${n.mode}`)} ${name}` : name
+      return push(t('notify.board.title', { line: named }), t('notify.board.body'), 'guide', Math.max(60, n.time + NOTIFY.boardWindowSeconds - c.now))
+    }
     case 'checkinEnd':
       return push(t('notify.checkin.title'), t(`notify.checkin.${END_KEY[n.reason]}`, { stop: place(n.stop), line: line(n.line) }), 'checkin', 3600)
     case 'chat':
