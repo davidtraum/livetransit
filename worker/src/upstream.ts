@@ -274,6 +274,8 @@ export class Upstream {
     via?: { id: string; stay: number }[]
     /** vehicles to use; omitted = all */
     modes?: readonly ModeGroup[]
+    /** only connections that take bicycles along (and walks one may cycle) */
+    bikes?: boolean
   }): Promise<UpPlan> {
     const params: Record<string, string | number> = {
       fromPlace: opts.from,
@@ -289,6 +291,7 @@ export class Upstream {
       params.via = opts.via.map((v) => v.id).join(',')
       params.viaMinimumStay = opts.via.map((v) => v.stay).join(',')
     }
+    if (opts.bikes) params.requireBikeTransport = 'true'
     if (opts.cursor) params.pageCursor = opts.cursor
     return this.get('/api/v6/plan', params, 15_000)
   }

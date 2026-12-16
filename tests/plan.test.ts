@@ -278,6 +278,23 @@ describe('GET /api/plan', () => {
     expect((await get(`/api/plan?from=stop-a&to=stop-b&modes=,`)).status).toBe(400)
   })
 
+  it('asks for bicycle transport only when wanted and caches it apart from the plain search', async () => {
+    const calls: URL[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (u: URL) => {
+        calls.push(new URL(u))
+        return Response.json({ itineraries: [] })
+      }),
+    )
+    const time = 1797064500
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}`)).status).toBe(200)
+    expect(calls[0].searchParams.has('requireBikeTransport')).toBe(false)
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}&bikes=1`)).status).toBe(200)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].searchParams.get('requireBikeTransport')).toBe('true')
+  })
+
   it('rejects bad input and reports unknown places as 422', async () => {
     expect((await get('/api/plan?from=a')).status).toBe(400)
     expect((await get('/api/plan?from=a&to=a')).status).toBe(400)

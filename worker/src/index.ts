@@ -333,13 +333,14 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   const modes = parseModeGroups(url.searchParams.get('modes'))
   if (!modes || modes.length === 0) return error(400, 'invalid modes')
   const modesKey = modes.length === ALL_MODE_GROUPS.length ? '' : `|modes:${modes.join(',')}`
+  const bikes = url.searchParams.get('bikes') === '1'
 
   // a cursor carries its own time; via ids contain no commas
   const viaKey = via.length ? `|via:${via.map((v) => v.id).join(',')}@${via.map((v) => v.stay).join(',')}` : ''
-  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}${modesKey}`
+  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}${modesKey}${bikes ? '|bikes' : ''}`
   try {
     const { body, source } = await cached(key, 60, ctx, async () => {
-      const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via, modes })
+      const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via, modes, bikes })
       await fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)
       return JSON.stringify(buildJourneyPlan(plan))
     })

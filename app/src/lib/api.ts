@@ -116,6 +116,8 @@ export interface PlanQuery {
   via?: { id: string; stay: number }[]
   /** vehicles to use; omitted = all */
   modes?: ModeGroup[]
+  /** only connections that take bicycles along */
+  bikes?: boolean
 }
 
 export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPlan> {
@@ -127,6 +129,7 @@ export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPl
   if (q.time !== undefined) params.set('time', String(Math.floor(q.time)))
   if (q.arriveBy) params.set('arriveBy', '1')
   if (q.modes) params.set('modes', q.modes.join(','))
+  if (q.bikes) params.set('bikes', '1')
   if (q.cursor) params.set('cursor', q.cursor)
   return getJson(`/api/plan?${params}`, signal)
 }
