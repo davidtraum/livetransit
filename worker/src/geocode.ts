@@ -64,12 +64,46 @@ export function sortByDistance(places: PlaceMatch[], from: { lat: number; lon: n
     .map((x) => x.p)
 }
 
+/** Abbreviations written either way in station names and searches. */
+const ABBREVIATIONS: Record<string, string> = { hbf: 'hauptbahnhof', bf: 'bahnhof', bhf: 'bahnhof' }
+
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
+
+/**
+ * Whether every word of the search is the start of a word in the name or its
+ * areas: "wuppertal hbf" fits "Wuppertal Hauptbahnhof", not "Koblenz Hauptbahnhof".
+ * The last word may still be being typed, so prefixes count.
+ */
+export function matchesAllWords(query: string, name: string, areas: readonly string[] = []): boolean {
+  const want = words(query)
+  if (want.length === 0) return true
+  // a name's "Hbf" also counts as "Hauptbahnhof" and the other way round
+  const have = words([name, ...areas].join(' ')).flatMap((w) => [w, ABBREVIATIONS[w] ?? w])
+  return want.every((q) => {
+    const long = ABBREVIATIONS[q]
+    return have.some((h) => h.startsWith(q) || h === long)
+  })
+}
+
 export function toPlaceMatches(
   matches: UpMatch[],
   near?: { lat: number; lon: number },
   limit = MAX_RESULTS,
+  query = '',
 ): PlaceMatch[] {
+  // places that contain every word of the search come before ones that only
+  // share some of it (the upstream also returns every "Hauptbahnhof" for "wuppertal hbf")
+  const partial = new Set<string>()
   const places = matches.map((m): PlaceMatch => {
+    if (!matchesAllWords(query, m.name, (m.areas ?? []).map((a) => a.name))) partial.add(m.id)
     const areas = m.areas ?? []
     const area = areas.find((a) => a.default) ?? areas[areas.length - 1]
     const modes = [...new Set((m.modes ?? []).map((mode) => toModeGroup(mode)).filter((g): g is ModeGroup => g !== null))]
@@ -93,12 +127,17 @@ export function toPlaceMatches(
   }
   const keep = new Set(keptStops)
 
-  // stations, then other stops, then everything else (each in upstream relevance order)
+  // full matches first; within them stations, then other stops, then everything
+  // else (each in upstream relevance order); nearer ones first inside each group
+  const tier = (p: PlaceMatch) => (partial.has(p.id) ? 1 : 0)
   const ordered = places
     .filter((p) => p.type !== 'STOP' || keep.has(p))
-    .map((p, i) => ({ p, i, r: placeRank(p) }))
-    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((p, i) => ({ p, i, t: tier(p), r: placeRank(p) }))
+    .sort((a, b) => a.t - b.t || a.r - b.r || a.i - b.i)
     .slice(0, limit)
     .map((x) => x.p)
-  return near ? sortByDistance(ordered, near) : ordered
+  if (!near) return ordered
+  const full = ordered.filter((p) => tier(p) === 0)
+  const rest = ordered.filter((p) => tier(p) === 1)
+  return [...sortByDistance(full, near), ...sortByDistance(rest, near)]
 }

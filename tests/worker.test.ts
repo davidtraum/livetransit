@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { distance, positionAt, prepareSegment } from '../shared/geo'
 import { decodePolyline, encodePolyline, type LonLat } from '../shared/polyline'
 import type { TripDetails } from '../shared/types'
-import { searchOrigin, sortByDistance, toPlaceMatches } from '../worker/src/geocode'
+import { matchesAllWords, searchOrigin, sortByDistance, toPlaceMatches } from '../worker/src/geocode'
 import { buildTripDetails } from '../worker/src/trip'
 import type { UpItinerary, UpTripSegment } from '../worker/src/upstream'
 import { buildVehicles } from '../worker/src/vehicles'
@@ -225,6 +225,39 @@ describe('toPlaceMatches', () => {
       4,
     )
     expect(out.map((p) => p.id)).toEqual(['hbf', 'bus', 'p0', 'p1'])
+  })
+
+  it('does not lift a nearby station that only shares part of the search above the one searched for', () => {
+    // "wuppertal hbf" in Koblenz: the upstream also returns every other Hauptbahnhof
+    const rail = ['LONG_DISTANCE', 'REGIONAL_RAIL']
+    const hbf = (id: string, name: string, area: string, lat: number, lon: number) =>
+      ({ type: 'STOP' as const, name, id, lat, lon, modes: rail, areas: [{ name: area, default: true }] })
+    const out = toPlaceMatches(
+      [
+        hbf('wup', 'Wuppertal Hbf', 'Wuppertal', 51.254, 7.15),
+        { type: 'PLACE', name: 'Wuppertal Hauptbahnhof Parkhaus', id: 'park', lat: 51.255, lon: 7.151 },
+        hbf('ko', 'Koblenz Hauptbahnhof', 'Koblenz', 50.351, 7.588),
+        hbf('bn', 'Bonn Hauptbahnhof', 'Bonn', 50.732, 7.097),
+        hbf('k', 'Köln Hauptbahnhof', 'Köln', 50.943, 6.958),
+      ],
+      { lat: 50.4, lon: 7.6 },
+      10,
+      'wuppertal hbf',
+    )
+    expect(out.map((p) => p.id)).toEqual(['wup', 'park', 'ko', 'bn', 'k'])
+  })
+})
+
+describe('matchesAllWords', () => {
+  it('matches every word as a prefix, with Hbf and Hauptbahnhof alike', () => {
+    expect(matchesAllWords('wuppertal hbf', 'Wuppertal Hauptbahnhof')).toBe(true)
+    expect(matchesAllWords('wuppertal hauptb', 'Wuppertal Hbf')).toBe(true)
+    expect(matchesAllWords('wuppertal hb', 'Wuppertal Hbf')).toBe(true)
+    expect(matchesAllWords('wuppertal hbf', 'Koblenz Hauptbahnhof', ['Koblenz'])).toBe(false)
+    expect(matchesAllWords('döppersberg wupp', 'Döppersberg', ['Wuppertal'])).toBe(true)
+    expect(matchesAllWords('koln hbf', 'Köln Hbf')).toBe(true)
+    expect(matchesAllWords('strasse', 'Hauptstraße')).toBe(false)
+    expect(matchesAllWords('', 'egal')).toBe(true)
   })
 })
 
