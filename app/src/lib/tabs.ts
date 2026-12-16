@@ -40,10 +40,11 @@ export function tabOf(name: RouteRecordNameGeneric): Tab | null {
     case 'journeyMap':
     case 'journeyStop':
       return 'journey'
-    // the statistics and the rides belong to the profile
+    // the statistics, the rides and the settings belong to the profile
     case 'profile':
     case 'stats':
     case 'rides':
+    case 'settings':
       return 'profile'
     default:
       return null

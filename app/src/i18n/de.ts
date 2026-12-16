@@ -298,7 +298,6 @@ const de = {
     privacyLink: 'Datenschutz',
     signOut: 'Abmelden',
     signedOut: 'Du bist abgemeldet.',
-    settings: 'Kontoeinstellungen',
     deleteAccount: 'Account löschen',
     deleteTitle: 'Account wirklich löschen?',
     deleteText: 'Dein Name, dein Bild, deine Punkte und alle gespeicherten Fahrten werden sofort und endgültig gelöscht.',
@@ -311,6 +310,10 @@ const de = {
       deleteFailed: 'Löschen hat nicht geklappt. Bist du online?',
       sessionExpired: 'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.',
     },
+  },
+  settings: {
+    title: 'Einstellungen',
+    account: 'Konto',
   },
   stats: {
     title: 'Statistik',

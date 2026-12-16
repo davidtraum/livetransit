@@ -8,6 +8,7 @@ import PlannerView from './views/PlannerView.vue'
 import PrivacyView from './views/PrivacyView.vue'
 import ProfileView from './views/ProfileView.vue'
 import RidesView from './views/RidesView.vue'
+import SettingsView from './views/SettingsView.vue'
 import StatsView from './views/StatsView.vue'
 
 // /datenschutz is the privacy link on Google's sign-in consent screen; the app routes by hash.
@@ -32,6 +33,7 @@ export const router = createRouter({
     { path: '/profile', name: 'profile', component: ProfileView },
     { path: '/profile/stats', name: 'stats', component: StatsView },
     { path: '/profile/rides', name: 'rides', component: RidesView },
+    { path: '/profile/settings', name: 'settings', component: SettingsView },
     { path: '/privacy', name: 'privacy', component: PrivacyView },
     // Former German paths, kept so saved links and bookmarks still work.
     { path: '/verbindungen', redirect: '/connections' },

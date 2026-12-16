@@ -304,7 +304,6 @@ const pl: Messages = {
     privacyLink: 'Prywatność',
     signOut: 'Wyloguj się',
     signedOut: 'Wylogowano.',
-    settings: 'Ustawienia konta',
     deleteAccount: 'Usuń konto',
     deleteTitle: 'Na pewno usunąć konto?',
     deleteText: 'Twoja nazwa, zdjęcie, punkty i wszystkie zapisane przejazdy zostaną natychmiast i bezpowrotnie usunięte.',
@@ -317,6 +316,10 @@ const pl: Messages = {
       deleteFailed: 'Nie udało się usunąć konta. Czy masz połączenie z internetem?',
       sessionExpired: 'Twoja sesja wygasła. Zaloguj się ponownie.',
     },
+  },
+  settings: {
+    title: 'Ustawienia',
+    account: 'Konto',
   },
   stats: {
     title: 'Statystyki',

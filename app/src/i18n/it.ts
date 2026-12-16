@@ -300,7 +300,6 @@ const it: Messages = {
     privacyLink: 'Privacy',
     signOut: 'Esci',
     signedOut: 'Disconnessione effettuata.',
-    settings: 'Impostazioni account',
     deleteAccount: 'Elimina account',
     deleteTitle: 'Eliminare davvero l’account?',
     deleteText: 'Il tuo nome, la tua foto, i tuoi punti e tutti i viaggi salvati vengono eliminati subito e per sempre.',
@@ -313,6 +312,10 @@ const it: Messages = {
       deleteFailed: 'Eliminazione non riuscita. Sei online?',
       sessionExpired: 'Il tuo accesso è scaduto. Accedi di nuovo.',
     },
+  },
+  settings: {
+    title: 'Impostazioni',
+    account: 'Account',
   },
   stats: {
     title: 'Statistiche',

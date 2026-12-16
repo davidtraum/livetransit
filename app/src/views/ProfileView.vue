@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 import ActionSheet from '@/components/ActionSheet.vue'
 import Avatar from '@/components/Avatar.vue'
 import Icon from '@/components/Icon.vue'
-import NotifySettings from '@/components/NotifySettings.vue'
 import {
   account,
   accountLevel,
@@ -13,22 +12,19 @@ import {
   authConfig,
   authConfigFailed,
   changePicture,
-  deleteAccount,
   loadAuthConfig,
   refreshAccount,
   rename,
   signIn,
-  signOut,
   usePictureSource,
   type ChangeResult,
 } from '@/composables/useAccount'
 import { chatName } from '@/composables/useChat'
-import { currentLocale, formatNumber, languageChoice, setLanguage, type LanguageChoice } from '@/i18n'
-import { LOCALES } from '@/i18n/detect'
+import { currentLocale, formatNumber } from '@/i18n'
 import { formatDuration } from '@/lib/clock'
 import { isCancelled, isNativeApp, nativeGoogleSignIn, renderGoogleButton } from '@/lib/google'
 
-/** Fourth tab: sign-in with Google, profile (name, picture), level, statistics and rides, language and the account itself. */
+/** Profile tab: sign-in with Google, profile (name, picture), level, statistics and rides; the gear leads to the settings. */
 const { t } = useI18n()
 
 onMounted(() => {
@@ -177,35 +173,6 @@ const statsSummary = computed(() => {
   if (!a) return ''
   return t('stats.summary', { rides: t('stats.rides', { n: formatNumber(a.rideCount) }, a.rideCount), time: formatDuration(a.seconds) })
 })
-
-/* ---- language ---- */
-
-const languages = computed(() => [
-  { id: 'auto' as LanguageChoice, label: t('profile.languageAuto'), lang: undefined },
-  ...LOCALES.map((l) => ({ id: l as LanguageChoice, label: t(`profile.languages.${l}`), lang: l })),
-])
-
-/* ---- account ---- */
-
-const settingsOpen = ref(false)
-const deleteOpen = ref(false)
-const deleting = ref(false)
-const deleteError = ref<string | null>(null)
-
-function askDelete() {
-  deleteError.value = null
-  settingsOpen.value = false
-  deleteOpen.value = true
-}
-
-async function confirmDelete() {
-  if (deleting.value) return
-  deleting.value = true
-  const ok = await deleteAccount()
-  deleting.value = false
-  if (ok) deleteOpen.value = false
-  else deleteError.value = t('profile.errors.deleteFailed')
-}
 </script>
 
 <template>
@@ -213,16 +180,9 @@ async function confirmDelete() {
     <div class="inner">
       <div class="head">
         <h1>{{ t('profile.title') }}</h1>
-        <button
-          v-if="account"
-          class="gear"
-          type="button"
-          :aria-label="t('profile.settings')"
-          :title="t('profile.settings')"
-          @click="settingsOpen = true"
-        >
+        <RouterLink class="gear" to="/profile/settings" :aria-label="t('settings.title')" :title="t('settings.title')">
           <Icon name="gear" />
-        </button>
+        </RouterLink>
       </div>
 
       <!-- signed out: sign in with Google -->
@@ -344,29 +304,6 @@ async function confirmDelete() {
           </RouterLink>
         </template>
       </template>
-
-      <!-- notifications: in the apps, signed in or not -->
-      <NotifySettings />
-
-      <!-- language: for everybody, signed in or not -->
-      <h2 class="section">{{ t('profile.language') }}</h2>
-      <div class="card list" role="radiogroup" :aria-label="t('profile.language')">
-        <button
-          v-for="l in languages"
-          :key="l.id"
-          class="option"
-          type="button"
-          role="radio"
-          :aria-checked="languageChoice === l.id"
-          :lang="l.lang"
-          @click="setLanguage(l.id)"
-        >
-          <span class="option-label">{{ l.label }}</span>
-          <span class="radio" :class="{ on: languageChoice === l.id }"><Icon v-if="languageChoice === l.id" name="check" /></span>
-        </button>
-      </div>
-
-      <p class="privacy-link"><RouterLink to="/privacy">{{ t('profile.privacyLink') }}</RouterLink></p>
     </div>
 
     <input ref="fileInput" class="file" type="file" accept="image/*" tabindex="-1" aria-hidden="true" @change="onFile" />
@@ -400,25 +337,6 @@ async function confirmDelete() {
       <p v-if="pictureError" class="error" role="alert">{{ pictureError }}</p>
     </ActionSheet>
 
-    <ActionSheet :open="settingsOpen && !!account" :title="t('profile.settings')" @close="settingsOpen = false">
-      <p class="sheet-hint">{{ t('profile.privacy') }}</p>
-      <div class="row-actions wide">
-        <button class="btn" type="button" @click="signOut"><Icon name="logout" /> {{ t('profile.signOut') }}</button>
-        <button class="btn danger" type="button" @click="askDelete"><Icon name="trash" /> {{ t('profile.deleteAccount') }}</button>
-      </div>
-    </ActionSheet>
-
-    <ActionSheet :open="deleteOpen" :title="t('profile.deleteTitle')" @close="deleteOpen = false">
-      <p class="sheet-hint">{{ t('profile.deleteText') }}</p>
-      <p v-if="deleteError" class="error" role="alert">{{ deleteError }}</p>
-      <div class="row-actions wide">
-        <button class="btn" type="button" @click="deleteOpen = false">{{ t('common.cancel') }}</button>
-        <button class="btn danger solid" type="button" :disabled="deleting" @click="confirmDelete">
-          <Icon v-if="deleting" name="spinner" />
-          {{ deleting ? t('profile.deleting') : t('profile.deleteConfirm') }}
-        </button>
-      </div>
-    </ActionSheet>
   </section>
 </template>
 
@@ -541,16 +459,6 @@ h1 {
   font-size: 13px;
 }
 
-.btn.danger {
-  color: var(--red-dark);
-}
-
-.btn.danger.solid {
-  background: var(--red);
-  border-color: var(--red-dark);
-  color: #fff;
-}
-
 .row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -559,11 +467,6 @@ h1 {
 
 .row-actions .btn {
   flex: 1 1 140px;
-}
-
-/* long labels (delete for good): one button per line on phones */
-.row-actions.wide .btn {
-  flex-basis: 220px;
 }
 
 /* ---- sign-in ---- */
@@ -826,13 +729,6 @@ h1 {
   color: var(--ink-soft);
 }
 
-/* ---- lists (languages) ---- */
-.list {
-  padding: 0;
-  list-style: none;
-  overflow: hidden;
-}
-
 .empty {
   font-weight: 500;
   line-height: 1.45;
@@ -894,57 +790,6 @@ h1 {
   color: var(--ink-mute);
 }
 
-.option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 52px;
-  padding: 8px 14px;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-.option + .option {
-  border-top: 1px solid var(--line);
-}
-
-.option:hover,
-.option:focus-visible {
-  background: var(--surface-soft);
-  outline: none;
-}
-
-.option-label {
-  flex: 1;
-  min-width: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.radio {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  border: 1px solid var(--line-dark);
-  color: #fff;
-}
-
-.radio.on {
-  border-color: var(--blue);
-  background: var(--blue);
-}
-
-.radio svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 3;
-}
-
 .gear {
   display: grid;
   place-items: center;
@@ -966,16 +811,6 @@ h1 {
 .gear svg {
   width: 22px;
   height: 22px;
-}
-
-.privacy-link {
-  margin: 14px 4px 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.privacy-link a {
-  color: var(--ink-mute);
 }
 
 .file {

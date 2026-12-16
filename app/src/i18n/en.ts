@@ -294,7 +294,6 @@ const en: Messages = {
     privacyLink: 'Privacy',
     signOut: 'Sign out',
     signedOut: 'You are signed out.',
-    settings: 'Account settings',
     deleteAccount: 'Delete account',
     deleteTitle: 'Really delete your account?',
     deleteText: 'Your name, picture, points and all saved rides are deleted immediately and for good.',
@@ -307,6 +306,10 @@ const en: Messages = {
       deleteFailed: 'Deleting did not work. Are you online?',
       sessionExpired: 'Your sign-in has expired. Please sign in again.',
     },
+  },
+  settings: {
+    title: 'Settings',
+    account: 'Account',
   },
   stats: {
     title: 'Statistics',
