@@ -528,6 +528,68 @@ export function journeyWithRide(j: Journey, ride: JourneyTransitLeg, checkedInAt
   return journeyOf([...done, ride])
 }
 
+/* ---- starting a journey while checked in ---- */
+
+/**
+ * Whether starting the connection `j` while checked in to `checkedInTrip` asks first what becomes
+ * of the check-in (check out, or build the vehicle into the journey): `j` does not take that
+ * vehicle and starts soon enough to have to do with it, like the check-ins a journey adapts to.
+ */
+export function checkinOutside(j: Journey, checkedInTrip: string | null, now: number): boolean {
+  if (!checkedInTrip || j.legs.some((l) => isRide(l) && l.tripId === checkedInTrip)) return false
+  return now >= j.dep - JOURNEY_LEAD_SECONDS
+}
+
+const at = (s: JourneyStop) => s.time ?? s.scheduled ?? 0
+
+/**
+ * Where a vehicle meets the connection `j`: its stop to get off at (one of `options`), then the
+ * legs of `j` from there. The first place on `j` the vehicle reaches in time wins, so as much of
+ * `j` as possible stays: where a ride of `j` is boarded, where it passes through (boarded there on
+ * its way), or where it ends (the walk after it stays, and the next ride has to be reached).
+ */
+function joinPoint(j: Journey, options: readonly { index: number; stop: TripStop }[]): { alight: number; legs: JourneyLeg[] } | null {
+  const reach = (s: { id?: string | null; name: string }, by: number) =>
+    options.find((o) => sameStop(o.stop, s) && (stopArr(o.stop) ?? Infinity) <= by)
+  for (const [i, l] of j.legs.entries()) {
+    if (!isRide(l)) continue
+    const board = reach(l.from, at(l.from))
+    if (board) return { alight: board.index, legs: j.legs.slice(i) }
+    for (const [k, s] of l.intermediate.entries()) {
+      const on = !s.cancelled && reach(s, at(s))
+      if (on) return { alight: on.index, legs: [{ ...l, from: s, intermediate: l.intermediate.slice(k + 1) }, ...j.legs.slice(i + 1)] }
+    }
+    const rest = j.legs.slice(i + 1)
+    const next = rest.findIndex(isRide)
+    const by = next < 0 ? Infinity : at((rest[next] as JourneyTransitLeg).from) - walkSeconds(rest.slice(0, next))
+    const end = reach(l.to, by)
+    if (end) return { alight: end.index, legs: rest }
+  }
+  return null
+}
+
+/**
+ * The connection `j`, picked while checked in to `trip` (boarded at its stop `board`, getting off
+ * at `alight`), with that vehicle built in: the ride up to where it meets `j` (a stop still ahead,
+ * no later than `alight`), then `j` from there; `alight` is that stop then. Null when the vehicle
+ * meets `j` nowhere in time: then the rest is planned from where the check-in gets off.
+ */
+export function joinCheckin(
+  j: Journey,
+  trip: TripDetails,
+  board: number,
+  alight: number,
+  now: number,
+): { journey: Journey; alight: number } | null {
+  const next = nextStopIndex(trip, now)
+  if (next < 0) return null
+  const options = trip.stops
+    .map((stop, index) => ({ stop, index }))
+    .filter(({ stop, index }) => index > board && index >= next && index <= alight && !stop.cancelled)
+  const p = joinPoint(j, options)
+  return p && { journey: journeyOf([rideOnTrip(trip, board, p.alight), ...p.legs]), alight: p.alight }
+}
+
 /** A journey is worth following while it lies this close ahead, or is not over yet. */
 export const JOURNEY_LEAD_SECONDS = 2 * 3600
 /** It is put away this long after it ended. */

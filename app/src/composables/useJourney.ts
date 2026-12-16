@@ -1,5 +1,5 @@
 import { cleanJourney, savedKey } from '@shared/saved'
-import type { Journey, JourneyTransitLeg, JourneyWalkLeg, TripDetails } from '@shared/types'
+import type { Journey, JourneyTransitLeg, JourneyWalkLeg, TripDetails, TripStop } from '@shared/types'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { fetchPlan, fetchTrip } from '@/lib/api'
@@ -10,6 +10,7 @@ import {
   continueWith,
   findStop,
   isRide,
+  joinCheckin,
   journeyCurrent,
   journeyExpiresAt,
   journeyIssues,
@@ -30,7 +31,7 @@ import {
 import { loadJson, saveJson } from '@/lib/storage'
 import { shortStation } from '@shared/stationName'
 import { splitLineName } from '@shared/lineName'
-import { checkin, type ActiveCheckin } from './useCheckin'
+import { checkin, moveCheckinAlight, type ActiveCheckin } from './useCheckin'
 import { toast } from './useToast'
 
 /*
@@ -111,11 +112,63 @@ function store(a: ActiveJourney | null, replaced = true) {
   }
 }
 
-/** Follows a connection as the journey you are on; false if it has no ride. */
-export function followJourney(j: Journey, labels: { fromLabel: string; toLabel: string; via?: string[] }): boolean {
-  const a = activeJourneyOf(savedKey(j), j, labels, serverNow())
+type JourneyLabels = { fromLabel: string; toLabel: string; via?: string[] }
+
+/** Follows a connection as the journey you are on; false if it has no ride. `key`: of the connection as it was picked. */
+export function followJourney(j: Journey, labels: JourneyLabels, key = savedKey(j)): boolean {
+  const a = activeJourneyOf(key, j, labels, serverNow())
   if (!a) return false
   store(a)
+  return true
+}
+
+/**
+ * Follows the connection `j` while checked in to a vehicle it does not take, with that vehicle
+ * built in: the ride, then `j` from where the vehicle meets it (the check-in then gets off there),
+ * else from where the check-in gets off the best way to the goal of `j` (or none: the way there is
+ * missing then). False when the vehicle's live data could not be loaded or `j` has no ride, and
+ * when `signal` aborts it before (nothing changes then).
+ */
+export async function followJourneyWithCheckin(j: Journey, labels: JourneyLabels, signal?: AbortSignal): Promise<boolean> {
+  const c = checkin.value
+  if (!c) return followJourney(j, labels)
+  let trip: TripDetails
+  try {
+    trip = await fetchTrip(c.tripId, signal)
+  } catch {
+    return false
+  }
+  if (signal?.aborted) return false
+  // checked out (or in elsewhere) in the meantime: nothing to build in
+  const cur = checkin.value
+  if (!cur || cur.tripId !== c.tripId || cur.startedAt !== c.startedAt) return followJourney(j, labels)
+  const key = savedKey(j)
+  const joined = joinCheckin(j, trip, boardIndex(cur, trip), cur.alightIndex, serverNow())
+  if (joined) {
+    if (!followJourney(joined.journey, labels, key)) return false
+    if (joined.alight !== cur.alightIndex) {
+      moveCheckinAlight(trip, joined.alight)
+      toast(t('current.withCheckin.alight', { line: cur.line, place: trip.stops[joined.alight].name }), 4500)
+    }
+    return true
+  }
+
+  const a = activeJourneyOf(key, j, labels, serverNow())
+  if (!a) return false
+  const ride = checkinRide(cur, trip)
+  // the vehicle is past where the check-in gets off: nothing left to build in
+  if (!ride) {
+    store(a)
+    return true
+  }
+  const gen = generation
+  const reached = sameStop(ride.to, a.goal)
+  const rest = reached ? null : await wayToGoal(a, trip.stops[cur.alightIndex], ride.to.time, signal)
+  if (signal?.aborted) return false
+  // another journey was picked meanwhile: that one stays
+  if (gen !== generation) return true
+  store({ ...a, journey: rest ? journeyOf([ride, ...rest.legs]) : journeyOf([ride]), incomplete: !reached && !rest })
+  if (!reached) toast(t(rest ? 'current.withCheckin.replanned' : 'current.withCheckin.gap', { line: ride.line, place: ride.to.name }), 6000)
   return true
 }
 
@@ -160,7 +213,10 @@ export function takeAlternative(point: ReplanPoint, rest: Journey) {
 /** Stop id (or position) of the journey's goal; looked up in the live data of its ride where the connection did not have it. */
 export async function goalParam(): Promise<string | null> {
   const a = activeJourney.value
-  if (!a) return null
+  return a ? goalParamOf(a) : null
+}
+
+async function goalParamOf(a: ActiveJourney): Promise<string | null> {
   if (a.goal.id) return a.goal.id
   const { tripId, name, scheduled } = a.goal
   if (!tripId) return null
@@ -244,10 +300,26 @@ async function loadTrips(force: boolean): Promise<boolean> {
 
 /* ---- checking in to another vehicle ---- */
 
+/** Where a check-in got on its vehicle: the stop it was at (or had last left) at check-in. */
+const boardIndex = (c: ActiveCheckin, trip: TripDetails) => c.boardIndex ?? Math.max(0, nextStopIndex(trip, c.startedAt) - 1)
+
 /** The ride a check-in stands for: from where the vehicle was at check-in to the alighting stop. */
 function checkinRide(c: ActiveCheckin, trip: TripDetails) {
-  const board = c.boardIndex ?? Math.max(0, nextStopIndex(trip, c.startedAt) - 1)
+  const board = boardIndex(c, trip)
   return trip.stops[c.alightIndex] && board < c.alightIndex ? rideOnTrip(trip, board, c.alightIndex) : null
+}
+
+/** The best connection from `end` (a ride gets there at `time`) to the goal of `a`; null if there is none. */
+async function wayToGoal(a: ActiveJourney, end: TripStop, time: number | null, signal?: AbortSignal): Promise<Journey | null> {
+  const to = await goalParamOf(a)
+  if (!to || time == null) return null
+  const from = end.id ?? `${end.lat.toFixed(5)},${end.lon.toFixed(5)}`
+  try {
+    const plan = await fetchPlan({ from, to, time }, signal)
+    return bestConnection(plan.journeys, time)
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -272,22 +344,9 @@ async function adaptToCheckin(c: ActiveCheckin | null) {
   if (!ride || plannedRide(live, c.tripId, ride.to)) return
   const base = journeyWithRide(live, ride, c.startedAt)
 
-  let rest: Journey | null = null
-  if (!sameStop(ride.to, a.goal)) {
-    const to = await goalParam()
-    const end = trip.stops[c.alightIndex]
-    const from = end.id ?? `${end.lat.toFixed(5)},${end.lon.toFixed(5)}`
-    if (to && ride.to.time != null) {
-      try {
-        const plan = await fetchPlan({ from, to, time: ride.to.time })
-        rest = bestConnection(plan.journeys, ride.to.time)
-      } catch {
-        rest = null
-      }
-    }
-    if (gen !== generation) return
-  }
   const reached = sameStop(ride.to, a.goal)
+  const rest = reached ? null : await wayToGoal(a, trip.stops[c.alightIndex], ride.to.time)
+  if (gen !== generation) return
   const current = activeJourney.value ?? a
   store({ ...current, journey: rest ? journeyOf([...base.legs, ...rest.legs]) : base, incomplete: !reached && !rest })
   toast(reached || rest ? t('current.adapted', { line: ride.line }) : t('current.adaptedGap', { place: ride.to.name }), 4500)

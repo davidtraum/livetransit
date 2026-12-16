@@ -173,6 +173,27 @@ export async function startCheckin(
   await run();
 }
 
+/**
+ * Gets off the vehicle you are checked in to at its stop `alightIndex` instead (e.g. where the
+ * journey leaves it); `details` is its trip. The check-in goes on as it is, only its end moves.
+ */
+export function moveCheckinAlight(details: TripDetails, alightIndex: number) {
+  const c = checkin.value;
+  const alight = details.stops[alightIndex];
+  if (!c || c.tripId !== details.id || !alight || c.alightIndex === alightIndex)
+    return;
+  const next: ActiveCheckin = {
+    ...c,
+    alightIndex,
+    alightName: alight.name,
+    deadline: checkinDeadline(details, alightIndex, c.startedAt, lastLag),
+  };
+  setTrip(details);
+  save(next);
+  checkin.value = next;
+  if (lastFix) evaluate(lastFix);
+}
+
 /** Ends the check-in; the shared position disappears for everybody at once. */
 export async function endCheckin(
   reason: CheckinEndReason = "user",

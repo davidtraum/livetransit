@@ -50,7 +50,8 @@ import {
   type PlannerTab,
   type PlannerVia,
 } from '@/composables/usePlanner'
-import { activeJourney, followJourney, journeyPos } from '@/composables/useJourney'
+import { checkin, endCheckin } from '@/composables/useCheckin'
+import { activeJourney, followJourney, followJourneyWithCheckin, journeyPos } from '@/composables/useJourney'
 import {
   dropExpiredSaved,
   forgetSavedSearch,
@@ -70,7 +71,7 @@ import { toast } from '@/composables/useToast'
 import { following } from '@/composables/useTrip'
 import { modeLabel } from '@/i18n'
 import { formatDay, formatDuration, formatTime, sameDay, serverNow } from '@/lib/clock'
-import { startMode } from '@shared/journey'
+import { checkinOutside, startMode } from '@shared/journey'
 
 /**
  * The journey tab while you are on no journey (else it opens the journey, `JourneyView`): connection search
@@ -191,11 +192,20 @@ const replaceOpen = ref(false)
 function start(j: Journey, labels: SavedLabels) {
   const mode = startMode(activeJourney.value, journeyPos.value, savedKey(j))
   if (mode === 'open') void router.push({ name: 'journey' })
-  else if (mode === 'start') follow(j, labels)
+  else if (mode === 'start') begin(j, labels)
   else {
     replacing.value = { journey: j, labels }
     replaceOpen.value = true
   }
+}
+
+/** Starts a connection; checked in to a vehicle it does not take, asks first what becomes of the check-in. */
+function begin(j: Journey, labels: SavedLabels) {
+  const c = checkin.value
+  if (c && checkinOutside(j, c.tripId, serverNow())) {
+    withCheckin.value = { journey: j, labels, line: c.line }
+    withCheckinOpen.value = true
+  } else follow(j, labels)
 }
 
 function follow(j: Journey, labels: SavedLabels) {
@@ -205,7 +215,46 @@ function follow(j: Journey, labels: SavedLabels) {
 function confirmReplace() {
   const r = replacing.value
   replaceOpen.value = false
-  if (r) follow(r.journey, r.labels)
+  if (r) begin(r.journey, r.labels)
+}
+
+/* ---- starting while checked in to a vehicle the connection does not take ---- */
+
+/** a connection to start, waiting for the answer: check out, or build the vehicle in */
+const withCheckin = shallowRef<{ journey: Journey; labels: SavedLabels; line: string } | null>(null)
+const withCheckinOpen = ref(false)
+/** building the vehicle in: loads its live data (and maybe the way on), can be cancelled */
+let buildingIn: AbortController | null = null
+const buildInBusy = ref(false)
+
+function closeWithCheckin() {
+  buildingIn?.abort()
+  buildingIn = null
+  buildInBusy.value = false
+  withCheckinOpen.value = false
+}
+onBeforeUnmount(() => buildingIn?.abort())
+
+function checkOutAndStart() {
+  const r = withCheckin.value
+  closeWithCheckin()
+  if (!r) return
+  void endCheckin('user')
+  follow(r.journey, r.labels)
+}
+
+async function buildInAndStart() {
+  const r = withCheckin.value
+  if (!r || buildingIn) return
+  const ctl = (buildingIn = new AbortController())
+  buildInBusy.value = true
+  const ok = await followJourneyWithCheckin(r.journey, r.labels, ctl.signal)
+  if (ctl.signal.aborted) return
+  buildingIn = null
+  buildInBusy.value = false
+  withCheckinOpen.value = false
+  if (ok) void router.push({ name: 'journey' })
+  else toast(t('current.followFailed'))
 }
 
 const resultLabels = (): SavedLabels | null => {
@@ -593,6 +642,20 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
       <div class="sheet-actions">
         <button class="btn" type="button" @click="replaceOpen = false">{{ t('common.cancel') }}</button>
         <button class="btn btn-primary" type="button" @click="confirmReplace">{{ t('current.replace.confirm') }}</button>
+      </div>
+    </ActionSheet>
+
+    <ActionSheet :open="withCheckinOpen" :title="t('current.withCheckin.title', { line: withCheckin?.line ?? '' })" @close="closeWithCheckin">
+      <p v-if="withCheckin" class="sheet-hint">
+        <b>{{ withCheckin.labels.fromLabel }} → {{ withCheckin.labels.toLabel }}</b><br />
+        {{ t('current.withCheckin.text', { line: withCheckin.line }) }}
+      </p>
+      <div class="sheet-actions">
+        <button class="btn" type="button" :disabled="buildInBusy" @click="checkOutAndStart">{{ t('current.withCheckin.checkOut') }}</button>
+        <button class="btn btn-primary" type="button" :disabled="buildInBusy" @click="buildInAndStart">
+          <Icon v-if="buildInBusy" name="spinner" />
+          {{ t('current.withCheckin.buildIn') }}
+        </button>
       </div>
     </ActionSheet>
   </section>
@@ -1289,7 +1352,7 @@ h1 {
   height: 16px;
 }
 
-/* ---- replacing the journey you are on ---- */
+/* ---- replacing the journey you are on, what becomes of a check-in ---- */
 .sheet-hint {
   margin: 0;
   font-size: 14px;

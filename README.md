@@ -43,7 +43,13 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Planer (auch an gemerkten unter „Gemerkt“) oder „Als Fahrt verfolgen“ über dem Planer für den laufenden Check-in. Wer
   ohne Fahrt direkt in ein Fahrzeug eincheckt, hat diese Fahrt (Einstieg bis Ausstieg) gleich als Fahrt. Läuft schon
   eine Fahrt (noch nicht am Ziel oder ohne Weg dorthin), fragt „Fahrt starten“ an einer anderen Verbindung erst nach
-  („Laufende Fahrt ersetzen?“); an der Verbindung, die schon läuft, öffnet es nur die Fahrt (`startMode`).
+  („Laufende Fahrt ersetzen?“); an der Verbindung, die schon läuft, öffnet es nur die Fahrt (`startMode`). Ist man in
+  ein Fahrzeug eingecheckt, das die Verbindung nicht nimmt (und liegt sie höchstens 2 Stunden voraus), fragt es danach
+  „Noch in S6 eingecheckt“: „Auschecken“ beendet den Check-in, „In die Fahrt einbauen“ stellt das Fahrzeug an den
+  Anfang – mit ihm bis zur ersten Stelle, an der es die Verbindung rechtzeitig erreicht (wo eine ihrer Fahrten abfährt
+  oder durchfährt, oder wo eine endet, samt Fußweg danach), höchstens bis zum Ausstieg des Check-ins, der dann dorthin
+  vorrückt. Erreicht es sie nirgends, geht es ab dem Ausstieg mit der schnellsten Verbindung zum Ziel weiter
+  (`joinCheckin`).
   Oben Ziel und Ankunft (mit Verspätung, noch wie lange), daneben „Andere Verbindung suchen“ (die Suche im selben Tab,
   etwa für die Rückfahrt) und die Karte. Nach der aktuellen Fahrt eine Zeile, wie es läuft („Alles im
   Plan“, sonst das schlimmste Problem zuerst, rot oder orange) mit dem Weg zu den Alternativen – aber nur, wenn danach kein

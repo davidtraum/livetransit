@@ -5,7 +5,9 @@ import {
   alternativesAfter,
   applyTrip,
   bestConnection,
+  checkinOutside,
   continueWith,
+  joinCheckin,
   journeyCurrent,
   journeyGuide,
   journeyIssues,
@@ -365,6 +367,83 @@ describe('checking in to another vehicle', () => {
     expect(suggestedAlights(j, goal, 'ice', options, min(10))).toEqual([3])
     // on another one: where the journey can be joined again, or its goal
     expect(suggestedAlights(j, goal, 'other', options, min(10))).toEqual([3, 4])
+  })
+})
+
+describe('starting a journey while checked in', () => {
+  const kind = (l: JourneyLeg) => (l.kind === 'transit' ? l.tripId : 'walk')
+
+  it('asks only for a connection that does not take the vehicle and starts soon', () => {
+    expect(checkinOutside(plan(), 'other', T)).toBe(true)
+    expect(checkinOutside(plan(), 'ice', T)).toBe(false)
+    expect(checkinOutside(plan(), null, T)).toBe(false)
+    // far ahead: the check-in has nothing to do with it
+    expect(checkinOutside(plan(), 'other', min(-121))).toBe(false)
+    expect(checkinOutside(plan(), 'other', min(-119))).toBe(true)
+  })
+
+  it('rides the vehicle to where the connection is boarded', () => {
+    const t = trip('rb', 'RB 15', [
+      tripStop('W', 'Wiesbaden Hbf', null, min(-40)),
+      tripStop('F9', 'Frankfurt Hbf', min(-8), null),
+    ])
+    const r = joinCheckin(plan(), t, 0, 1, min(-30))!
+    expect(r.alight).toBe(1)
+    expect(r.journey.legs.map(kind)).toEqual(['rb', 'ice', 'walk', 're', 'walk'])
+    expect(r.journey.legs[0]).toMatchObject({ from: { name: 'Wiesbaden Hbf' }, to: { name: 'Frankfurt Hbf' } })
+  })
+
+  it('gets off earlier than checked in where the connection is boarded', () => {
+    const t = trip('rb', 'RB 15', [
+      tripStop('W', 'Wiesbaden Hbf', null, min(-40)),
+      tripStop('F9', 'Frankfurt Hbf', min(-8), min(-6)),
+      tripStop('H', 'Hanau Hbf', min(15), null),
+    ])
+    const r = joinCheckin(plan(), t, 0, 2, min(-30))!
+    expect(r.alight).toBe(1)
+    expect(r.journey.legs.map(kind)).toEqual(['rb', 'ice', 'walk', 're', 'walk'])
+  })
+
+  it('boards a ride of the connection where it passes through', () => {
+    const ice = plan().legs[0] as JourneyTransitLeg
+    const j = journeyOf([{ ...ice, intermediate: [stop('Darmstadt Hbf', min(18))] }, ...plan().legs.slice(1)])
+    const t = trip('s', 'S3', [tripStop('L', 'Langen', null, min(0)), tripStop('D2', 'Darmstadt Hbf', min(12), null)])
+    const r = joinCheckin(j, t, 0, 1, min(1))!
+    expect(r.alight).toBe(1)
+    expect(r.journey.legs.map(kind)).toEqual(['s', 'ice', 'walk', 're', 'walk'])
+    expect(r.journey.legs[1]).toMatchObject({ from: { name: 'Darmstadt Hbf' }, to: { name: 'Mannheim Hbf' }, intermediate: [] })
+  })
+
+  it('takes over the walk after a ride that ends where the vehicle gets off', () => {
+    const t = trip('ic', 'IC 2', [tripStop('H', 'Heidelberg Hbf', null, min(25)), tripStop('M3', 'Mannheim Hbf', min(41), null)])
+    const r = joinCheckin(plan(), t, 0, 1, min(30))!
+    expect(r.journey.legs.map(kind)).toEqual(['ic', 'walk', 're', 'walk'])
+    expect(r.journey.arr).toBe(min(85))
+  })
+
+  it('reaches the goal of the connection on board', () => {
+    const t = trip('ic', 'IC 2', [tripStop('M3', 'Mannheim Hbf', null, min(30)), tripStop('K2', 'Karlsruhe Hbf', min(60), null)])
+    const r = joinCheckin(plan(), t, 0, 1, min(35))!
+    expect(r.journey.legs.map(kind)).toEqual(['ic', 'walk'])
+    expect(r.alight).toBe(1)
+  })
+
+  it('does not meet the connection too late or at stops behind the vehicle', () => {
+    const late = trip('rb', 'RB 15', [tripStop('W', 'Wiesbaden Hbf', null, min(-40)), tripStop('F9', 'Frankfurt Hbf', min(2), null)])
+    expect(joinCheckin(plan(), late, 0, 1, min(-30))).toBeNull()
+    const passed = trip('rb', 'RB 15', [
+      tripStop('W', 'Wiesbaden Hbf', null, min(-40)),
+      tripStop('F9', 'Frankfurt Hbf', min(-8), min(-6)),
+      tripStop('H', 'Hanau Hbf', min(15), null),
+    ])
+    expect(joinCheckin(plan(), passed, 0, 2, min(-3))).toBeNull()
+    // not beyond where the check-in gets off
+    const beyond = trip('rb', 'RB 15', [
+      tripStop('W', 'Wiesbaden Hbf', null, min(-40)),
+      tripStop('X', 'Offenbach Hbf', min(-20), min(-19)),
+      tripStop('F9', 'Frankfurt Hbf', min(-8), null),
+    ])
+    expect(joinCheckin(plan(), beyond, 0, 1, min(-30))).toBeNull()
   })
 })
 
