@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ALL_MODE_GROUPS } from '@shared/modes'
+import { ALL_MODE_GROUPS, REGIONAL_MODE_GROUPS } from '@shared/modes'
 import { savedKey } from '@shared/saved'
-import type { Journey, ModeGroup } from '@shared/types'
+import type { Journey } from '@shared/types'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -11,7 +11,7 @@ import JourneyBanner from '@/components/JourneyBanner.vue'
 import JourneyCard from '@/components/JourneyCard.vue'
 import StationInput from '@/components/StationInput.vue'
 import StationPicker from '@/components/StationPicker.vue'
-import ModesSheet from '@/components/ModesSheet.vue'
+import PlannerOptionsSheet, { type PlannerSettings } from '@/components/PlannerOptionsSheet.vue'
 import WhenSheet from '@/components/WhenSheet.vue'
 import {
   addVia,
@@ -20,11 +20,13 @@ import {
   canAddVia,
   canPageEarlier,
   canPageLater,
+  defaultOptions,
   forgetSearch,
   formMatchesResult,
   fromPlace,
   journeys,
   modes,
+  options,
   page,
   paging,
   planError,
@@ -108,29 +110,45 @@ function closeWhen() {
   whenButton.value?.focus()
 }
 
-/* ---- vehicles ---- */
+/* ---- search options: vehicles, bicycle ---- */
 
-const modesOpen = ref(false)
-const modesButton = ref<HTMLButtonElement>()
+const optionsOpen = ref(false)
+const optionsButton = ref<HTMLButtonElement>()
 
-/** "Alle", the few left out ("ohne Bus, Fernbus") or else the ones chosen */
-const modesLabel = computed(() => {
-  if (allModes.value) return t('planner.modes.summary', { modes: t('planner.modes.all') })
-  const left = ALL_MODE_GROUPS.filter((m) => !modes.value.includes(m))
-  const list = left.length <= 3 && left.length < modes.value.length
-    ? t('planner.modes.without', { modes: left.map(modeLabel).join(', ') })
-    : modes.value.map(modeLabel).join(', ')
-  return t('planner.modes.summary', { modes: list })
+const sameModes = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((m) => b.includes(m))
+
+/**
+ * "Alle", "Nur Regionalverkehr", the few left out ("ohne Bus, Fernbus") or else the ones chosen;
+ * then the options that differ from the defaults ("max. 1 Umstieg · mit Fahrrad").
+ */
+const optionsLabel = computed(() => {
+  let list: string
+  if (allModes.value) list = t('planner.modes.all')
+  else if (sameModes(modes.value, REGIONAL_MODE_GROUPS)) list = t('planner.modes.regionalOnly')
+  else {
+    const left = ALL_MODE_GROUPS.filter((m) => !modes.value.includes(m))
+    list = left.length <= 3 && left.length < modes.value.length
+      ? t('planner.modes.without', { modes: left.map(modeLabel).join(', ') })
+      : modes.value.map(modeLabel).join(', ')
+  }
+  const o = options.value
+  const parts = [t('planner.modes.summary', { modes: list })]
+  if (o.maxTransfers === 0) parts.push(t('planner.options.summary.direct'))
+  else if (o.maxTransfers !== null) parts.push(t('planner.options.summary.maxTransfers', { n: o.maxTransfers }, o.maxTransfers))
+  if (o.transferTime) parts.push(t('planner.options.summary.transferTime', { n: o.transferTime }))
+  if (o.bikes) parts.push(t('planner.options.summary.bikes'))
+  return parts.join(' · ')
 })
 
-function applyModes(m: ModeGroup[]) {
-  modes.value = m
-  closeModes()
+function applyOptions(s: PlannerSettings) {
+  modes.value = s.modes
+  options.value = s.options
+  closeOptions()
 }
 
-function closeModes() {
-  modesOpen.value = false
-  modesButton.value?.focus()
+function closeOptions() {
+  optionsOpen.value = false
+  optionsButton.value?.focus()
 }
 
 const canSearch = computed(() => !!fromPlace.value && !!toPlace.value && !searching.value)
@@ -379,12 +397,19 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
           </button>
           <WhenSheet :open="whenOpen" :arrive-by="arriveBy" :when="when" @apply="applyWhen" @close="closeWhen" />
 
-          <button ref="modesButton" class="when" :class="{ filtered: !allModes }" type="button" @click="modesOpen = true">
-            <Icon name="layers" />
-            <span class="when-text">{{ modesLabel }}</span>
+          <button
+            ref="optionsButton"
+            class="when"
+            :class="{ filtered: !allModes || !defaultOptions }"
+            type="button"
+            :aria-label="`${t('planner.options.title')}: ${optionsLabel}`"
+            @click="optionsOpen = true"
+          >
+            <Icon name="settings" />
+            <span class="when-text">{{ optionsLabel }}</span>
             <Icon name="chevron" class="when-chev" />
           </button>
-          <ModesSheet :open="modesOpen" :modes="modes" @apply="applyModes" @close="closeModes" />
+          <PlannerOptionsSheet :open="optionsOpen" :modes="modes" :options="options" @apply="applyOptions" @close="closeOptions" />
 
           <div class="search-row">
             <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">

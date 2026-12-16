@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import type { PlanOptions } from '@shared/planOptions'
 import type {
   AccountView,
   AuthConfig,
@@ -117,6 +118,8 @@ export interface PlanQuery {
   via?: { id: string; stay: number }[]
   /** vehicles to use; omitted = all */
   modes?: ModeGroup[]
+  /** bicycle, changes, step-free; omitted = the defaults */
+  options?: PlanOptions
 }
 
 export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPlan> {
@@ -128,6 +131,10 @@ export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPl
   if (q.time !== undefined) params.set('time', String(Math.floor(q.time)))
   if (q.arriveBy) params.set('arriveBy', '1')
   if (q.modes) params.set('modes', q.modes.join(','))
+  const o = q.options
+  if (o?.bikes) params.set('bikes', '1')
+  if (o && o.maxTransfers !== null) params.set('maxTransfers', String(o.maxTransfers))
+  if (o?.transferTime) params.set('transferTime', String(o.transferTime))
   if (q.cursor) params.set('cursor', q.cursor)
   return getJson(`/api/plan?${params}`, signal)
 }

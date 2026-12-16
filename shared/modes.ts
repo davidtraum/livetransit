@@ -84,6 +84,12 @@ export const ALL_MODE_GROUPS: ModeGroup[] = [
   'other',
 ]
 
+/** Long-distance vehicles (ICE/IC, Fernbus): left out when searching with local and regional transport only. */
+export const LONG_DISTANCE_MODE_GROUPS: readonly ModeGroup[] = ['longdistance', 'coach']
+
+/** Local and regional transport only ("Nahverkehr"), e.g. what a regional ticket covers. */
+export const REGIONAL_MODE_GROUPS: ModeGroup[] = ALL_MODE_GROUPS.filter((m) => !LONG_DISTANCE_MODE_GROUPS.includes(m))
+
 /** Vehicle classes on their own track: their stations are stations ("Gl."), not stops ("Steig"). */
 export const RAIL_MODE_GROUPS: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban', 'subway', 'monorail'])
 
