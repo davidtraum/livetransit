@@ -11,21 +11,22 @@ import JourneyBanner from '@/components/JourneyBanner.vue'
 import JourneyCard from '@/components/JourneyCard.vue'
 import StationInput from '@/components/StationInput.vue'
 import StationPicker from '@/components/StationPicker.vue'
-import PlannerOptionsSheet, { type PlannerOptions } from '@/components/PlannerOptionsSheet.vue'
+import PlannerOptionsSheet, { type PlannerSettings } from '@/components/PlannerOptionsSheet.vue'
 import WhenSheet from '@/components/WhenSheet.vue'
 import {
   addVia,
   allModes,
   arriveBy,
-  bikes,
   canAddVia,
   canPageEarlier,
   canPageLater,
+  defaultOptions,
   forgetSearch,
   formMatchesResult,
   fromPlace,
   journeys,
   modes,
+  options,
   page,
   paging,
   planError,
@@ -116,7 +117,10 @@ const optionsButton = ref<HTMLButtonElement>()
 
 const sameModes = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((m) => b.includes(m))
 
-/** "Alle", "Nur Regionalverkehr", the few left out ("ohne Bus, Fernbus") or else the ones chosen; plus the bicycle */
+/**
+ * "Alle", "Nur Regionalverkehr", the few left out ("ohne Bus, Fernbus") or else the ones chosen;
+ * then the options that differ from the defaults ("max. 1 Umstieg · mit Fahrrad").
+ */
 const optionsLabel = computed(() => {
   let list: string
   if (allModes.value) list = t('planner.modes.all')
@@ -127,13 +131,19 @@ const optionsLabel = computed(() => {
       ? t('planner.modes.without', { modes: left.map(modeLabel).join(', ') })
       : modes.value.map(modeLabel).join(', ')
   }
-  const text = t('planner.modes.summary', { modes: list })
-  return bikes.value ? t('planner.options.withBikes', { options: text }) : text
+  const o = options.value
+  const parts = [t('planner.modes.summary', { modes: list })]
+  if (o.maxTransfers === 0) parts.push(t('planner.options.summary.direct'))
+  else if (o.maxTransfers !== null) parts.push(t('planner.options.summary.maxTransfers', { n: o.maxTransfers }, o.maxTransfers))
+  if (o.transferTime) parts.push(t('planner.options.summary.transferTime', { n: o.transferTime }))
+  if (o.accessible) parts.push(t('planner.options.summary.accessible'))
+  if (o.bikes) parts.push(t('planner.options.summary.bikes'))
+  return parts.join(' · ')
 })
 
-function applyOptions(o: PlannerOptions) {
-  modes.value = o.modes
-  bikes.value = o.bikes
+function applyOptions(s: PlannerSettings) {
+  modes.value = s.modes
+  options.value = s.options
   closeOptions()
 }
 
@@ -391,7 +401,7 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
           <button
             ref="optionsButton"
             class="when"
-            :class="{ filtered: !allModes || bikes }"
+            :class="{ filtered: !allModes || !defaultOptions }"
             type="button"
             :aria-label="`${t('planner.options.title')}: ${optionsLabel}`"
             @click="optionsOpen = true"
@@ -400,7 +410,7 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
             <span class="when-text">{{ optionsLabel }}</span>
             <Icon name="chevron" class="when-chev" />
           </button>
-          <PlannerOptionsSheet :open="optionsOpen" :modes="modes" :bikes="bikes" @apply="applyOptions" @close="closeOptions" />
+          <PlannerOptionsSheet :open="optionsOpen" :modes="modes" :options="options" @apply="applyOptions" @close="closeOptions" />
 
           <div class="search-row">
             <button class="btn btn-primary search-btn" type="submit" :disabled="!canSearch">

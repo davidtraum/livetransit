@@ -4,6 +4,7 @@
  */
 
 import { ALL_MODE_GROUPS, upstreamModesFor } from '../../shared/modes'
+import type { PlanOptions } from '../../shared/planOptions'
 import type { ModeGroup } from '../../shared/types'
 
 export interface UpPlace {
@@ -274,9 +275,7 @@ export class Upstream {
     via?: { id: string; stay: number }[]
     /** vehicles to use; omitted = all */
     modes?: readonly ModeGroup[]
-    /** only connections that take bicycles along (and walks one may cycle) */
-    bikes?: boolean
-  }): Promise<UpPlan> {
+  } & Partial<PlanOptions>): Promise<UpPlan> {
     const params: Record<string, string | number> = {
       fromPlace: opts.from,
       toPlace: opts.to,
@@ -292,6 +291,14 @@ export class Upstream {
       params.viaMinimumStay = opts.via.map((v) => v.stay).join(',')
     }
     if (opts.bikes) params.requireBikeTransport = 'true'
+    // 0 = direct connections only
+    if (opts.maxTransfers !== undefined && opts.maxTransfers !== null) params.maxTransfers = opts.maxTransfers
+    if (opts.transferTime) params.additionalTransferTime = opts.transferTime
+    if (opts.accessible) {
+      // walks without stairs; changes then follow the routed (OpenStreetMap) paths, where lifts and ramps are known
+      params.pedestrianProfile = 'WHEELCHAIR'
+      params.useRoutedTransfers = 'true'
+    }
     if (opts.cursor) params.pageCursor = opts.cursor
     return this.get('/api/v6/plan', params, 15_000)
   }

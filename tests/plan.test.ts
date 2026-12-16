@@ -295,6 +295,37 @@ describe('GET /api/plan', () => {
     expect(calls[1].searchParams.get('requireBikeTransport')).toBe('true')
   })
 
+  it('passes changes, time per change and step-free on, caches them apart and rejects bad values', async () => {
+    const calls: URL[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (u: URL) => {
+        calls.push(new URL(u))
+        return Response.json({ itineraries: [] })
+      }),
+    )
+    const time = 1797065100
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}`)).status).toBe(200)
+    const plain = calls[0].searchParams
+    for (const p of ['maxTransfers', 'additionalTransferTime', 'pedestrianProfile', 'useRoutedTransfers']) expect(plain.has(p)).toBe(false)
+
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}&maxTransfers=0`)).status).toBe(200)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].searchParams.get('maxTransfers')).toBe('0')
+
+    expect((await get(`/api/plan?from=stop-a&to=stop-b&time=${time}&maxTransfers=2&transferTime=10&accessible=1`)).status).toBe(200)
+    expect(calls).toHaveLength(3)
+    const q = calls[2].searchParams
+    expect(q.get('maxTransfers')).toBe('2')
+    expect(q.get('additionalTransferTime')).toBe('10')
+    expect(q.get('pedestrianProfile')).toBe('WHEELCHAIR')
+    expect(q.get('useRoutedTransfers')).toBe('true')
+
+    for (const bad of ['maxTransfers=-1', 'maxTransfers=11', 'maxTransfers=x', 'transferTime=61', 'transferTime=1.5']) {
+      expect((await get(`/api/plan?from=stop-a&to=stop-b&${bad}`)).status).toBe(400)
+    }
+  })
+
   it('rejects bad input and reports unknown places as 422', async () => {
     expect((await get('/api/plan?from=a')).status).toBe(400)
     expect((await get('/api/plan?from=a&to=a')).status).toBe(400)

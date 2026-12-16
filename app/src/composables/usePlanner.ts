@@ -1,4 +1,5 @@
 import { ALL_MODE_GROUPS } from '@shared/modes'
+import { DEFAULT_PLAN_OPTIONS, isDefaultPlanOptions, validPlanOptions, type PlanOptions } from '@shared/planOptions'
 import type { Journey, ModeGroup, PlaceMatch } from '@shared/types'
 import { MAX_VIAS } from '@shared/via'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -35,6 +36,8 @@ const PLACES_KEY = 'livetransit.planner.places'
 const RECENT_KEY = 'livetransit.planner.recent'
 const SEARCHES_KEY = 'livetransit.planner.searches'
 const MODES_KEY = 'livetransit.planner.modes'
+const OPTIONS_KEY = 'livetransit.planner.options'
+/** only the bicycle, from before the other options */
 const BIKES_KEY = 'livetransit.planner.bikes'
 const MAX_RECENT = 8
 const MAX_SEARCHES = 5
@@ -47,8 +50,9 @@ export const when = ref<number | null>(null)
 /** vehicles the connections may use, in the usual order; all of them unless the user left some out */
 export const modes = ref<ModeGroup[]>([...ALL_MODE_GROUPS])
 export const allModes = computed(() => modes.value.length === ALL_MODE_GROUPS.length)
-/** only connections that take a bicycle along ("Fahrradmitnahme") */
-export const bikes = ref(false)
+/** further settings: bicycle, changes, step-free; the defaults unless the user changed them */
+export const options = ref<PlanOptions>({ ...DEFAULT_PLAN_OPTIONS })
+export const defaultOptions = computed(() => isDefaultPlanOptions(options.value))
 
 /** Known groups of a stored or chosen list, in the usual order; all of them if none is left. */
 export function validModes(list: unknown): ModeGroup[] {
@@ -87,10 +91,14 @@ void Promise.all([
   loadJson<PlannerPlace[]>(RECENT_KEY, []),
   loadJson<RecentSearch[]>(SEARCHES_KEY, []),
   loadJson<ModeGroup[] | null>(MODES_KEY, null),
+  loadJson<unknown>(OPTIONS_KEY, null),
   loadJson<boolean>(BIKES_KEY, false),
-]).then(([places, stations, searches, storedModes, storedBikes]) => {
+]).then(([places, stations, searches, storedModes, storedOptions, storedBikes]) => {
   if (allModes.value && storedModes) modes.value = validModes(storedModes)
-  if (!bikes.value && storedBikes === true) bikes.value = true
+  if (defaultOptions.value) {
+    if (storedOptions) options.value = validPlanOptions(storedOptions)
+    else if (storedBikes === true) options.value = { ...options.value, bikes: true }
+  }
   fromPlace.value ??= localized(places.from)
   toPlace.value ??= localized(places.to)
   if (viaStops.value.length === 0) viaStops.value = validVias(places.via)
@@ -102,7 +110,7 @@ void Promise.all([
 
 watch([fromPlace, toPlace, viaStops], ([from, to, via]) => saveJson(PLACES_KEY, { from, to, via }), { deep: true })
 watch(modes, (m) => saveJson(MODES_KEY, m))
-watch(bikes, (b) => saveJson(BIKES_KEY, b))
+watch(options, (o) => saveJson(OPTIONS_KEY, o))
 
 export function rememberPlace(p: PlannerPlace) {
   if (p.mine) return
@@ -200,7 +208,7 @@ function formSignature(): string | null {
     arriveBy.value,
     when.value,
     modes.value,
-    bikes.value,
+    options.value,
   ])
 }
 
@@ -278,7 +286,7 @@ export async function search() {
     }
     if (via.length) query.via = via.map((v) => ({ id: v.place.id, stay: v.stay }))
     if (!allModes.value) query.modes = [...modes.value]
-    if (bikes.value) query.bikes = true
+    if (!defaultOptions.value) query.options = { ...options.value }
     if (query.from === query.to) throw new PlannerInputError(t('planner.errors.same'))
     // the same stop twice in a row (start, vias, destination) would make no sense
     const chain = [query.from, ...via.map((v) => v.place.id), query.to]

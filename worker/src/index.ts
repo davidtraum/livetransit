@@ -18,6 +18,7 @@ import { buildFacilities, DbApiError, DbStations, type StadaStation } from './db
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
 import { ALL_MODE_GROUPS, parseModeGroups } from '../../shared/modes'
+import { MAX_TRANSFER_TIME, MAX_TRANSFERS_LIMIT, type PlanOptions } from '../../shared/planOptions'
 import { buildTripDetails } from './trip'
 import { jevAsk, moderate } from './moderation'
 import { OpenBoards, openBoardsAuth, OpenBoardsError } from './openBoards'
@@ -315,6 +316,38 @@ async function handleGeocode(req: Request, url: URL, env: Env, ctx: ExecutionCon
 const isPlace = (p: string) => p.length > 0 && p.length <= 200
 const CURSOR = /^[A-Z]{1,12}\|\d{1,12}$/
 
+/** A whole number from 0 to max; `fallback` when missing, undefined when invalid. */
+function intParam(url: URL, name: string, max: number, fallback: number | null): number | null | undefined {
+  const raw = url.searchParams.get(name)
+  if (raw === null || raw === '') return fallback
+  if (!/^\d{1,3}$/.test(raw)) return undefined
+  const n = Number(raw)
+  return n <= max ? n : undefined
+}
+
+/** bikes=1, maxTransfers=0…10, transferTime=0…60 (minutes), accessible=1; null when a value is invalid. */
+function parsePlanOptions(url: URL): PlanOptions | null {
+  const maxTransfers = intParam(url, 'maxTransfers', MAX_TRANSFERS_LIMIT, null)
+  const transferTime = intParam(url, 'transferTime', MAX_TRANSFER_TIME, 0)
+  if (maxTransfers === undefined || transferTime === undefined || transferTime === null) return null
+  return {
+    bikes: url.searchParams.get('bikes') === '1',
+    maxTransfers,
+    transferTime,
+    accessible: url.searchParams.get('accessible') === '1',
+  }
+}
+
+/** The options in a cache key; empty for the defaults, so plain searches keep sharing their entries. */
+function planOptionsKey(o: PlanOptions): string {
+  let key = ''
+  if (o.bikes) key += '|bikes'
+  if (o.maxTransfers !== null) key += `|maxTransfers:${o.maxTransfers}`
+  if (o.transferTime) key += `|transferTime:${o.transferTime}`
+  if (o.accessible) key += '|accessible'
+  return key
+}
+
 async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const from = (url.searchParams.get('from') ?? '').trim()
   const to = (url.searchParams.get('to') ?? '').trim()
@@ -333,14 +366,15 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   const modes = parseModeGroups(url.searchParams.get('modes'))
   if (!modes || modes.length === 0) return error(400, 'invalid modes')
   const modesKey = modes.length === ALL_MODE_GROUPS.length ? '' : `|modes:${modes.join(',')}`
-  const bikes = url.searchParams.get('bikes') === '1'
+  const options = parsePlanOptions(url)
+  if (!options) return error(400, 'invalid options')
 
   // a cursor carries its own time; via ids contain no commas
   const viaKey = via.length ? `|via:${via.map((v) => v.id).join(',')}@${via.map((v) => v.stay).join(',')}` : ''
-  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}${modesKey}${bikes ? '|bikes' : ''}`
+  const key = `v${CACHE_VERSION}:plan:${from}|${to}|${arriveBy ? 'a' : 'd'}|${cursor ?? time}${viaKey}${modesKey}${planOptionsKey(options)}`
   try {
     const { body, source } = await cached(key, 60, ctx, async () => {
-      const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via, modes, bikes })
+      const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via, modes, ...options })
       await fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)
       return JSON.stringify(buildJourneyPlan(plan))
     })
