@@ -565,7 +565,6 @@ const de = {
       changeMissed: 'Anschluss kaum zu schaffen',
       arriveIn: 'Ankunft in {stop} voraussichtlich in {duration}.',
       thenWalk: 'Dann {walk} nach {place}.',
-      then: 'Danach',
       almost: 'Fast geschafft',
       walkLeft: 'Noch {walk} nach {place}.',
       trackLabel: 'Gleis',

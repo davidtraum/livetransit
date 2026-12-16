@@ -433,6 +433,10 @@ function changeView(prev: number, next: number) {
   const a = rideAt(prev)
   const b = rideAt(next)
   const issue = issueAt(next, ['missed', 'tight'])
+  const c = changeTimes(j.value!, prev, next)
+  // the way between: the walks in the journey between the two rides, with their length when all of them know it
+  const walks = j.value!.legs.slice(prev + 1, next).filter((l): l is JourneyWalkLeg => l.kind === 'walk')
+  const distance = walks.length && walks.every((w) => w.distance != null) ? walks.reduce((m, w) => m + w.distance!, 0) : null
   return {
     from: trackOf(a, a.to),
     fromChanged: a.to.trackChanged,
@@ -442,7 +446,8 @@ function changeView(prev: number, next: number) {
     time:
       issue?.kind === 'missed'
         ? t('current.guide.changeMissed')
-        : t('current.guide.changeTime', { duration: formatDuration(Math.max(0, changeTimes(j.value!, prev, next).available)) }),
+        : t('current.guide.changeTime', { duration: formatDuration(Math.max(0, c.available)) }),
+    walk: c.needed > 0 ? walkFor(c.needed, distance) : null,
     issue: issue?.kind ?? null,
   }
 }
@@ -785,8 +790,7 @@ function searchConnection() {
               <Icon name="search" />
               {{ t('current.guide.blocked.search') }}
             </button>
-            <p v-if="guideView.change" class="guide-ride guide-change">
-              <span class="guide-then">{{ t('current.guide.then') }}</span>
+            <p v-if="guideView.change && (guideView.change.same || guideView.change.from || guideView.change.to)" class="guide-ride guide-change">
               <span v-if="guideView.change.same" class="track" :class="{ changed: guideView.change.fromChanged || guideView.change.toChanged }">
                 {{ guideView.change.same }}
               </span>
@@ -795,7 +799,11 @@ function searchConnection() {
                 <span class="guide-arrow" aria-hidden="true">→</span>
                 <span class="track" :class="{ changed: guideView.change.toChanged }">{{ guideView.change.to ?? '?' }}</span>
               </template>
+            </p>
+            <!-- how long there is for the change, and how far the way is -->
+            <p v-if="guideView.change" class="guide-change-meta">
               <b class="guide-time" :class="{ late: guideView.change.issue }">{{ guideView.change.time }}</b>
+              <span v-if="guideView.change.walk" class="change-part"><Icon name="walk" />{{ guideView.change.walk }}</span>
             </p>
             <!-- the next departure: the vehicle, when and from which track, and the way there -->
             <template v-if="guideView.ride">
@@ -1904,11 +1912,6 @@ button.change:focus-visible {
   font-weight: 600;
 }
 
-.guide-then {
-  flex-shrink: 0;
-  color: var(--ink-mute);
-}
-
 .guide-arrow {
   flex-shrink: 0;
   color: var(--ink-mute);
@@ -1919,8 +1922,18 @@ button.change:focus-visible {
   row-gap: 4px;
 }
 
-.guide-change .guide-time {
-  margin-left: auto;
+.guide-change-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.guide-change-meta .guide-time:not(.late) {
+  color: var(--ink);
 }
 
 .guide-headsign {

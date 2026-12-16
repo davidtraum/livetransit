@@ -571,7 +571,6 @@ const pl: Messages = {
       changeMissed: 'Przesiadka raczej niemożliwa',
       arriveIn: 'Przyjazd do: {stop} za ok. {duration}.',
       thenWalk: 'Potem {walk} do: {place}.',
-      then: 'Potem',
       almost: 'Prawie na miejscu',
       walkLeft: 'Jeszcze {walk} do: {place}.',
       trackLabel: 'Tor',

@@ -561,7 +561,6 @@ const en: Messages = {
       changeMissed: 'Connection unlikely',
       arriveIn: 'Arriving at {stop} in about {duration}.',
       thenWalk: 'Then {walk} to {place}.',
-      then: 'Then',
       almost: 'Almost there',
       walkLeft: 'Just {walk} to {place}.',
       trackLabel: 'Platform',

@@ -567,7 +567,6 @@ const it: Messages = {
       changeMissed: 'Coincidenza a rischio',
       arriveIn: 'Arrivo a {stop} previsto tra {duration}.',
       thenWalk: 'Poi {walk} fino a {place}.',
-      then: 'Poi',
       almost: 'Quasi arrivato',
       walkLeft: 'Ancora {walk} fino a {place}.',
       trackLabel: 'Binario',
