@@ -4,7 +4,7 @@ import { OpenBoards, openBoardsAuth } from './openBoards'
 import { buildTripDetails } from './trip'
 import { Upstream, UpstreamError } from './upstream'
 
-/* ---- tracks from DB where Transitous has none (see dbTracks.ts) ---- */
+/* ---- tracks and live times from DB (see dbTracks.ts) ---- */
 
 /** Stop places one response may look up at most (each costs calls to the DB API). */
 export const BOARD_DB_STATIONS = 4
@@ -13,14 +13,14 @@ const TRIP_DB_STATIONS = 8
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
-/** null without the DB credentials: then there are only the tracks Transitous has. */
+/** null without the DB credentials: then there are only the tracks and times Transitous has. */
 function dbTracks(env: Env, ctx: Waiter): DbTracks | null {
   const auth = openBoardsAuth(env)
   if (!auth) return null
   return new DbTracks(new OpenBoards(auth), async (key, ttl, produce) => (await cached(`v${CACHE_VERSION}:${key}`, ttl, ctx, produce, 60)).body)
 }
 
-/** Fills in missing tracks; the response goes out without them when DB fails. */
+/** Fills in missing tracks and DB's live times; the response goes out without them when DB fails. */
 export async function fillTracks(env: Env, ctx: Waiter, requests: () => TrackRequest[], maxStations: number): Promise<void> {
   const tracks = dbTracks(env, ctx)
   if (!tracks) return

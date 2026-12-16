@@ -1,12 +1,14 @@
 /**
  * Minimal client for DB OpenBoards (DB API Marketplace, RIS family), the source
- * of the tracks of trains at German stations that Transitous does not know: in
+ * of the tracks of trains at German stations that Transitous does not know (in
  * the German timetable (DELFI) only DB Fernverkehr comes with tracks, regional
- * trains and S-Bahn do not.
+ * trains and S-Bahn do not) and of DB's own live times, which are often ahead of
+ * the realtime feed Transitous reads.
  *
  * A board is asked for one stop place (by its DHID, the id the German timetable
  * uses too) and a time window; it lists the rail departures or arrivals with
- * train number, planned time and the planned and current platform.
+ * train number, planned and expected time, cancellation and the planned and
+ * current platform.
  * Schema: worker/open_api_schemas/OpenBoards-1.0.3.json
  */
 
@@ -26,6 +28,10 @@ export interface BoardEntry {
   platformSchedule: string | null
   /** at the stop place asked for (not at another one of the same station) */
   here: boolean
+  /** expected time (epoch seconds) from DB's forecast or what happened; null without live data */
+  time: number | null
+  /** the stop is cancelled */
+  cancelled: boolean
 }
 
 /* ---- the parts of the answer we read ---- */
@@ -36,7 +42,11 @@ interface RisPlatform {
 
 interface RisEntry {
   evaNumber?: string
+  time?: string
   timeSchedule?: string
+  /** what `time` is based on: SCHEDULE (the timetable), PREVIEW (forecast) or REAL (happened) */
+  timeType?: string
+  cancelled?: boolean
   platform?: RisPlatform
   platformSchedule?: RisPlatform
   transport?: { journeyNumber?: number }
@@ -50,6 +60,13 @@ export interface RisBoard {
 }
 
 const name = (p: RisPlatform | undefined) => p?.name?.trim() || null
+
+/** The best known time of an entry when it comes from live data (not just the timetable). */
+function liveTime(e: RisEntry): number | null {
+  if (e.timeType !== 'PREVIEW' && e.timeType !== 'REAL') return null
+  const ms = Date.parse(e.time ?? '')
+  return Number.isFinite(ms) ? Math.round(ms / 1000) : null
+}
 
 /** The StaDa number of the stop place `dhid` among the stop places of a board answer. */
 export function stadaOf(board: RisBoard, dhid: string): number | null {
@@ -73,6 +90,8 @@ export function parseBoard(board: RisBoard, kind: BoardKind, dhid: string): Boar
       platform: name(e.platform),
       platformSchedule: name(e.platformSchedule),
       here: !!e.evaNumber && here.has(e.evaNumber),
+      time: liveTime(e),
+      cancelled: e.cancelled === true,
     })
   }
   return out

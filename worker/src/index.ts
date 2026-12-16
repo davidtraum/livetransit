@@ -16,7 +16,7 @@ import { MAX_RESULTS, searchOrigin, toPlaceMatches, UPSTREAM_RESULTS } from './g
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
 import { parseServiceAccount } from './fcm'
 import { watchOf } from './journeyWatch'
-import { boardRequests, planRequests } from './dbTracks'
+import { boardRequests, planRequests, syncPlanTimes } from './dbTracks'
 import { buildFacilities, DbApiError, DbStations, type StadaStation } from './dbStations'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
@@ -343,6 +343,7 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
     const { body, source } = await cached(key, 60, ctx, async () => {
       const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via, modes, ...options })
       await fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)
+      syncPlanTimes(plan)
       return JSON.stringify(buildJourneyPlan(plan))
     })
     return json(body, { maxAge: 30, source })

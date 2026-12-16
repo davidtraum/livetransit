@@ -5,6 +5,7 @@ import {
   boardRequests,
   DbTracks,
   planRequests,
+  syncPlanTimes,
   trainNumber,
   tripRequests,
   type BoardsApi,
@@ -16,6 +17,7 @@ import { buildStopBoard } from '../worker/src/stops'
 import { resetUpstreamState, type UpItinerary, type UpPlace, type UpPlan, type UpPlanLeg, type UpStopTimes } from '../worker/src/upstream'
 
 const epoch = (iso: string) => Date.parse(iso) / 1000
+const toEpochOf = (iso: string | undefined) => Date.parse(iso ?? '') / 1000
 const NOW = epoch('2026-12-15T10:00:00Z') // 11:00 in Germany
 
 const KOELN_DHID = 'de:05315:11201'
@@ -29,6 +31,10 @@ interface EntryOver {
   platformSchedule?: string
   eva?: string
   header?: number
+  /** best known time and what it is based on (default: the planned time, SCHEDULE) */
+  time?: string
+  timeType?: 'SCHEDULE' | 'PREVIEW' | 'REAL'
+  cancelled?: boolean
 }
 
 /** An OpenBoards entry as the schema describes it (only part of the fields). */
@@ -46,9 +52,10 @@ function entry(kind: BoardKind, o: EntryOver) {
       destination: { evaNumber: '8000242' },
       transportAtStart: { journeyNumber: o.header ?? o.number, category: 'RE', type: 'REGIONAL_TRAIN' },
     },
-    time: o.scheduled,
+    time: o.time ?? o.scheduled,
     timeSchedule: o.scheduled,
-    timeType: 'SCHEDULE',
+    timeType: o.timeType ?? 'SCHEDULE',
+    ...(o.cancelled ? { cancelled: true } : {}),
     ...(o.platform ? { platform: { name: o.platform } } : {}),
     ...(o.platformSchedule ? { platformSchedule: { name: o.platformSchedule } } : {}),
     transport: { journeyNumber: o.number, category: 'RE', categoryInternal: 'RE', journeyDescription: `RE ${o.number}`, type: 'REGIONAL_TRAIN', administrationId: '80' },
@@ -127,14 +134,25 @@ beforeEach(() => resetOpenBoardsState())
 describe('parseBoard', () => {
   it('reads train numbers, planned time and platforms', () => {
     const entries = parseBoard(board('arrivals', [{ ...RE5_ARRIVES, platform: '2', header: 28500 }]), 'arrivals', KOELN_DHID)
-    expect(entries).toEqual([{ numbers: [28514, 28500], scheduled: epoch('2026-12-15T10:28:00Z'), platform: '2', platformSchedule: '1 A-C', here: true }])
+    expect(entries).toEqual([
+      { numbers: [28514, 28500], scheduled: epoch('2026-12-15T10:28:00Z'), platform: '2', platformSchedule: '1 A-C', here: true, time: null, cancelled: false },
+    ])
+  })
+
+  it('reads live times (forecast or what happened) and cancellations, but not the timetable as a live time', () => {
+    const at = (timeType: 'SCHEDULE' | 'PREVIEW' | 'REAL', cancelled = false) =>
+      parseBoard(board('arrivals', [{ ...RE5_ARRIVES, time: '2026-12-15T11:36:00+01:00', timeType, cancelled }]), 'arrivals', KOELN_DHID)[0]
+    expect(at('PREVIEW')).toMatchObject({ time: epoch('2026-12-15T10:36:00Z'), cancelled: false })
+    expect(at('REAL')).toMatchObject({ time: epoch('2026-12-15T10:36:00Z') })
+    expect(at('SCHEDULE')).toMatchObject({ time: null })
+    expect(at('PREVIEW', true)).toMatchObject({ cancelled: true })
   })
 
   it('marks trains at another stop place of the station and drops what it cannot use', () => {
     const b = board('departures', [{ number: 10613, scheduled: '2026-12-15T11:10:00+01:00', eva: '8073368' }])
     b.departures!.push({ timeSchedule: '2026-12-15T11:10:00+01:00' }, { transport: { journeyNumber: 1 } })
     expect(parseBoard(b, 'departures', KOELN_DHID)).toEqual([
-      { numbers: [10613], scheduled: epoch('2026-12-15T10:10:00Z'), platform: null, platformSchedule: null, here: false },
+      { numbers: [10613], scheduled: epoch('2026-12-15T10:10:00Z'), platform: null, platformSchedule: null, here: false, time: null, cancelled: false },
     ])
     expect(parseBoard({}, 'departures', KOELN_DHID)).toEqual([])
   })
@@ -195,7 +213,8 @@ describe('DbTracks', () => {
     const otherTime = place(KOELN, { scheduledArrival: '2026-12-15T10:20:00Z' })
     const ride = (to: UpPlace, over: Partial<UpPlanLeg> = {}) => ({ startTime: '', endTime: '', transfers: 0, legs: [leg({ from: place(ANDERNACH), to, ...over })] })
     const plan: UpPlan = { itineraries: [ride(known), ride(otherTrain, { tripShortName: '028516', displayName: 'RE5 (28516)' }), ride(otherTime)] }
-    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ requests: 2, entries: 1, matched: 0, filled: 0 })
+    // the train with a track is still looked up (for live times), its track stays
+    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ requests: 3, entries: 1, matched: 1, filled: 0 })
     expect(known.track).toBe('4 A-C')
     expect(otherTrain.track).toBeUndefined()
     expect(otherTime.track).toBeUndefined()
@@ -254,6 +273,101 @@ describe('DbTracks', () => {
     const report = await tracks(api).fill(planRequests(plan), 10)
     expect(report).toMatchObject({ filled: 0, errors: ['down'] })
     expect(arrivalOf(plan)?.track).toBeNull()
+  })
+})
+
+describe('live times from DB', () => {
+  const ANDERNACH_DHID = 'de:07137:030039'
+  const BONN = { name: 'Bonn Hbf', lat: 50.732, lon: 7.097, stopId: 'de-DELFI_de:05314:61101' }
+
+  it('takes DB\'s forecast on a board, also for a train with a track from Transitous', async () => {
+    const ice = { number: 557, scheduled: '2026-12-15T11:12:00+01:00', time: '2026-12-15T11:20:00+01:00', timeType: 'PREVIEW' as const }
+    const { api } = fakeApi({ [`departures|${KOELN_DHID}`]: board('departures', [ice]) })
+    const dep = place(KOELN, { departure: '2026-12-15T10:12:00Z', scheduledDeparture: '2026-12-15T10:12:00Z', track: '5', scheduledTrack: '5' })
+    const res: UpStopTimes = {
+      place: place(KOELN),
+      stopTimes: [{ place: dep, mode: 'HIGHSPEED_RAIL', realTime: false, tripId: 'ice', displayName: 'ICE 557', tripShortName: '557' }],
+    }
+    expect(await tracks(api).fill(boardRequests(res, 'departures'), 4)).toMatchObject({ matched: 1, timed: 1, filled: 0 })
+    expect(buildStopBoard('x', 'departures', res, NOW).events[0]).toMatchObject({
+      time: epoch('2026-12-15T10:20:00Z'),
+      scheduled: epoch('2026-12-15T10:12:00Z'),
+      realtime: true,
+      track: '5',
+    })
+  })
+
+  it('leaves the times of Transitous alone where DB only has the timetable', async () => {
+    const { api } = fakeApi({ [`arrivals|${KOELN_DHID}`]: board('arrivals', [RE5_ARRIVES]) })
+    const plan = re5Plan()
+    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ timed: 0 })
+    expect(arrivalOf(plan)?.time).toBe(epoch('2026-12-15T10:35:00Z'))
+  })
+
+  it('marks a stop DB has as cancelled', async () => {
+    const { api } = fakeApi({ [`arrivals|${KOELN_DHID}`]: board('arrivals', [{ ...RE5_ARRIVES, cancelled: true }]) })
+    const plan = re5Plan()
+    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ cancelled: 1 })
+    expect(arrivalOf(plan)?.cancelled).toBe(true)
+  })
+
+  it('moves a connection along: stops in between, the ride, the walk after it and both ends', async () => {
+    const { api } = fakeApi({
+      [`departures|${ANDERNACH_DHID}`]: board('departures', [
+        { number: 28514, scheduled: '2026-12-15T10:28:00+01:00', time: '2026-12-15T10:34:00+01:00', timeType: 'REAL' },
+      ]),
+      [`arrivals|${KOELN_DHID}`]: board('arrivals', [{ ...RE5_ARRIVES, time: '2026-12-15T11:40:00+01:00', timeType: 'PREVIEW' }]),
+    })
+    // Transitous: on time at Andernach and Bonn, 7 min late at Köln, then a walk of 5 min
+    const from = place(ANDERNACH, { departure: '2026-12-15T09:28:00Z', scheduledDeparture: '2026-12-15T09:28:00Z' })
+    const bonn = place(BONN, {
+      arrival: '2026-12-15T09:58:00Z',
+      scheduledArrival: '2026-12-15T09:58:00Z',
+      departure: '2026-12-15T09:59:00Z',
+      scheduledDeparture: '2026-12-15T09:59:00Z',
+    })
+    const to = place(KOELN, { arrival: '2026-12-15T10:35:00Z', scheduledArrival: '2026-12-15T10:28:00Z' })
+    const ride = leg({ from, to, intermediateStops: [bonn] })
+    const walk: UpPlanLeg = { mode: 'WALK', from: place(KOELN), to: place({ name: 'END', lat: 50.94, lon: 6.96 }), startTime: '2026-12-15T10:35:00Z', endTime: '2026-12-15T10:40:00Z' }
+    const plan: UpPlan = { itineraries: [{ startTime: '2026-12-15T09:28:00Z', endTime: '2026-12-15T10:40:00Z', transfers: 0, legs: [ride, walk] }] }
+
+    expect(await tracks(api).fill(planRequests(plan), 10)).toMatchObject({ timed: 2 })
+    syncPlanTimes(plan)
+    const journey = buildJourneyPlan(plan).journeys[0]
+    const [r, w] = journey.legs
+    if (r.kind !== 'transit' || w.kind !== 'walk') throw new Error('unexpected legs')
+    expect(r.from.time).toBe(epoch('2026-12-15T09:34:00Z'))
+    // Bonn: 6 min later, like the departure before it
+    expect(r.intermediate[0]).toMatchObject({ time: epoch('2026-12-15T10:04:00Z'), scheduled: epoch('2026-12-15T09:58:00Z') })
+    expect(r.to.time).toBe(epoch('2026-12-15T10:40:00Z'))
+    expect(r.realtime).toBe(true)
+    expect(w).toMatchObject({ dep: epoch('2026-12-15T10:40:00Z'), arr: epoch('2026-12-15T10:45:00Z') })
+    expect(journey).toMatchObject({ dep: epoch('2026-12-15T09:34:00Z'), arr: epoch('2026-12-15T10:45:00Z'), scheduledDep: epoch('2026-12-15T09:28:00Z') })
+  })
+
+  it('carries a changed delay on to the stops of a run DB has no time for, never leaving early', async () => {
+    // S19, 10 min late at every stop for Transitous, 5 min at S7
+    const stop = (i: number): UpPlace => {
+      const planned = NOW + (i - 2) * 300
+      return {
+        name: `S${i}`,
+        lat: KOELN.lat,
+        lon: KOELN.lon,
+        stopId: `de-DELFI_de:05315:1120${i}`,
+        departure: new Date((planned + (i === 7 ? 300 : 600)) * 1000).toISOString(),
+        scheduledDeparture: new Date(planned * 1000).toISOString(),
+      }
+    }
+    const places = Array.from({ length: 10 }, (_, i) => stop(i))
+    const run: UpItinerary = {
+      legs: [{ mode: 'SUBURBAN', tripId: 's19', displayName: 'S19', tripShortName: '031057', from: places[0], to: places[9], intermediateStops: places.slice(1, 9) }],
+    }
+    // DB: only 2 min late at S2
+    const s19 = { number: 31057, scheduled: '2026-12-15T11:00:00+01:00', time: '2026-12-15T11:02:00+01:00', timeType: 'PREVIEW' as const }
+    const { api } = fakeApi({ ['departures|de:05315:11202']: board('departures', [s19]) })
+    expect(await tracks(api).fill(tripRequests(run, NOW - 900), 8)).toMatchObject({ timed: 1 })
+    const late = (i: number) => (toEpochOf(places[i].departure) - toEpochOf(places[i].scheduledDeparture)) / 60
+    expect([0, 1, 2, 3, 6, 7, 8, 9].map(late)).toEqual([10, 10, 2, 2, 2, 0, 2, 2])
   })
 })
 

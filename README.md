@@ -131,7 +131,7 @@ tests/    Vitest-Tests für shared/ und die Worker-Transformationen
 | --- | --- |
 | Fahrzeuge, Fahrten, Haltestellen, Abfahrten/Ankünfte, Suche | [Transitous](https://transitous.org) (öffentliche MOTIS-Instanz, europaweit, GTFS + Echtzeit) |
 | Ausstattung deutscher Bahnhöfe, Status von Aufzügen und Rolltreppen | [DB StaDa](https://developers.deutschebahn.com/db-api-marketplace/apis/product/stada) und [DB FaSta](https://developers.deutschebahn.com/db-api-marketplace/apis/product/fasta) (DB API Marketplace) |
-| Gleise von Regionalzügen und S-Bahnen in Deutschland | [DB OpenBoards](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards) (DB API Marketplace), nur wo Transitous keins hat |
+| Gleise von Regionalzügen und S-Bahnen in Deutschland, Live-Zeiten und Ausfälle von Zügen in Deutschland | [DB OpenBoards](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards) (DB API Marketplace); Gleise nur wo Transitous keins hat, Zeiten wo die DB eine Prognose hat |
 | Kartenkacheln | [OpenFreeMap](https://openfreemap.org) (OpenStreetMap), Style „Positron“, zur Laufzeit aufgehellt |
 
 Wichtig: Die Positionen sind **aus Fahrplan- und Echtzeitdaten interpoliert** (Abfahrt/Ankunft je Halt inkl. Verspätung,
@@ -189,7 +189,16 @@ Gleis; Regionalzüge und S-Bahnen sind nur dem Bahnhof zugeordnet. Fehlt ein Gle
 `de:05315:11201`, bei Steigen die des Bahnhofs), inkl. der anderen Haltestellen desselben Bahnhofs
 (`boardConfigurations: DIRECT`). Der Zug wird über Zugnummer (`tripShortName`, z. B. `028514`, sonst „RE5 (28514)“)
 und Planzeit (±1 min) zum Eintrag der Tafel; passt nichts, bleibt das Gleis leer, ein falsches kommt so nicht zustande.
-Gleis ist `platform` (bester Stand), Plangleis `platformSchedule`; weichen sie ab, ist das ein Gleiswechsel. Gefragt
+Gleis ist `platform` (bester Stand), Plangleis `platformSchedule`; weichen sie ab, ist das ein Gleiswechsel.
+**Live-Zeiten von der DB:** Der Echtzeit-Feed, den Transitous liest, hinkt dem der DB oft hinterher (in der DB-App steht
+die Verspätung schon, bei uns noch die Planzeit). Darum wird jeder Zug im DB-Netz (Fern-, Regionalverkehr, S-Bahn) mit
+DHID nachgeschlagen, auch mit Gleis von Transitous. Ist `timeType` der Tafel `PREVIEW` (Prognose) oder `REAL`
+(passiert), ersetzt `time` die Zeit von Transitous und die Fahrt gilt als Echtzeit; bei `SCHEDULE` bleibt es bei
+Transitous. `cancelled` markiert den Halt als ausgefallen. Die geänderte Verspätung übernehmen die folgenden Halte
+derselben Fahrt, nach denen nicht gefragt wurde, bis zum nächsten mit eigener DB-Zeit (Abfahrt nie vor Plan). In
+`/api/plan` rücken danach Beginn und Ende der Fahrt, die Fußwege (vor der ersten Fahrt mit deren Abfahrt, sonst mit der
+Ankunft davor) und Beginn und Ende der Verbindung mit (`syncPlanTimes`). Busse, Trams, U-Bahnen und die Fahrzeuge auf
+der Karte bleiben bei Transitous. Gefragt
 wird in 30-Minuten-Fenstern pro Haltestelle und Richtung (das Fenster der Planzeit und der erwarteten Zeit, nahe am Rand
 auch das daneben), gecacht 90 s, ab 3 h voraus 15 min. Ergänzt werden Ein- und Ausstiege in `/api/plan` (höchstens 10
 Haltestellen pro Suche), die Tafeln in `/api/stoptimes` und in `/api/trip` die nächsten 5 Halte einer Fahrt (für weiter
