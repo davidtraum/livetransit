@@ -601,7 +601,7 @@ const en: Messages = {
     editRide: 'Alternatives to {line}',
     change: {
       at: 'Change at {place}',
-      tight: 'Very tight',
+      tight: 'Tight',
       missed: 'Not possible',
       walkDistance: '{duration} ({distance})',
     },

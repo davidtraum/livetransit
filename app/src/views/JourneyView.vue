@@ -394,7 +394,8 @@ const blockedGuide = computed(() => {
   if (!g || g.kind === 'walk') return null
   const problem = (leg: number | null, kinds: JourneyIssue['kind'][]) => (leg == null ? null : issueAt(leg, kinds))
   const own = problem(g.ride, g.kind === 'onboard' ? ['cancelled', 'skipped'] : ['cancelled', 'skipped', 'missed'])
-  const next = g.kind === 'onboard' ? problem(g.next, ['cancelled', 'skipped', 'missed']) : null
+  // before the ride (start, change) the change after it counts too: when it cannot be made, look for another way now
+  const next = g.kind === 'onboard' ? problem(g.next, ['cancelled', 'skipped', 'missed']) : problem(rideAfter(g.ride), ['missed'])
   const issue = own ?? next
   if (!issue) return null
   const at = g.kind === 'change' || (g.kind === 'onboard' && !own) ? shortStation(g.at) : null
@@ -407,6 +408,13 @@ const blockedGuide = computed(() => {
   const text = issue.kind === 'missed' ? missedText(issue.leg) : t('current.guide.blocked.text', { issue: issueText(issue) })
   return { title, text, ride: null, change: null, checkin: null, ask: false, line: '' }
 })
+
+/** The next ride after leg `i`, or null when it is the last. */
+function rideAfter(i: number): number | null {
+  const legs = j.value?.legs ?? []
+  for (let k = i + 1; k < legs.length; k++) if (isRide(legs[k])) return k
+  return null
+}
 
 /** Why a change is too tight: how long there is from which track to which, and how long the way takes. */
 function missedText(next: number): string {
@@ -503,7 +511,7 @@ function changeTitle(r: ChangeRow): string {
   return viaNames.value.has(normalize(r.at)) ? t('journey.stayAt', { place }) : t('current.change.at', { place })
 }
 
-/** How it stands with a change, on a line below: "Sehr knapp", "Nicht möglich"; nothing when it works out. */
+/** How it stands with a change, on a line below: "Knapp", "Nicht möglich"; nothing when it works out. */
 function changeTag(r: ChangeRow): string | null {
   if (r.issue?.kind === 'missed') return t('current.change.missed')
   return r.issue?.kind === 'tight' ? t('current.change.tight') : null

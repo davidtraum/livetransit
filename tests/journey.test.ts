@@ -230,12 +230,17 @@ describe('journeyIssues', () => {
   })
 
   it('finds a connection that cannot be made, problems first', () => {
-    const j = plan({ ice: { to: stop('Mannheim Hbf', min(49), { scheduled: min(40), id: 'M1' }) }, re: { from: stop('Mannheim Hbf', min(50), { trackChanged: true, track: '9' }) } })
+    const j = plan({ ice: { to: stop('Mannheim Hbf', min(50), { scheduled: min(40), id: 'M1' }) }, re: { from: stop('Mannheim Hbf', min(50), { trackChanged: true, track: '9' }) } })
     const issues = journeyIssues(j, min(10))
     expect(issues.map((i) => [i.kind, i.severity, i.place])).toEqual([
       ['missed', 'problem', 'Mannheim Hbf'],
       ['track', 'warning', 'Mannheim Hbf'],
     ])
+  })
+
+  it('calls a change tight, not lost, while there is still time left, even if the way takes longer', () => {
+    const j = plan({ ice: { to: stop('Mannheim Hbf', min(49), { scheduled: min(40), id: 'M1' }) } })
+    expect(journeyIssues(j, min(10))).toMatchObject([{ kind: 'tight', severity: 'warning', minutes: 0 }])
   })
 
   it('warns when a change gets tight', () => {

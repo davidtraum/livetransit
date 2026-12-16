@@ -605,7 +605,7 @@ const de = {
     editRide: 'Alternativen zu {line}',
     change: {
       at: 'Umstieg in {place}',
-      tight: 'Sehr knapp',
+      tight: 'Knapp',
       missed: 'Nicht möglich',
       walkDistance: '{duration} ({distance})',
     },

@@ -611,7 +611,7 @@ const pl: Messages = {
     editRide: 'Alternatywy dla {line}',
     change: {
       at: 'Przesiadka: {place}',
-      tight: 'Bardzo ciasno',
+      tight: 'Ciasno',
       missed: 'Niemożliwe',
       walkDistance: '{duration} ({distance})',
     },
