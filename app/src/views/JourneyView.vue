@@ -336,17 +336,31 @@ function trackLabel(leg: JourneyTransitLeg): string {
 
 /** Title, one sentence, the vehicle that matters next and whether to offer the check-in (and to ask about it). */
 const guideView = computed(() => {
+  const stop = blockedGuide.value
+  if (!stop) return plainGuide.value
+  if (!stop.hard) return stop
+  // only hard to make: the connection may still be caught (it waits, you run), so checking in stays on offer
+  const g = guide.value
+  const plain = plainGuide.value
+  const checkin = g?.kind === 'change' ? rideAt(g.ride) : (plain?.checkin ?? null)
+  return { ...stop, checkin, ask: !!checkin && !checkedIn(checkin), line: checkin ? lineText(checkin) : '' }
+})
+
+/** "RE 5", or "Bus 460" for a bare number that says nothing on its own */
+function lineText(leg: JourneyTransitLeg): string {
+  const name = lineName(leg.line)
+  return /^\d+$/.test(name) ? `${modeLabel(leg.mode)} ${name}` : name
+}
+
+/** The guide as it is when nothing stands in the way. */
+const plainGuide = computed(() => {
   const g = guide.value
   if (!g) return null
-  const stop = blockedGuide.value
-  if (stop) return stop
   if (g.kind === 'walk') {
     return { title: t('current.guide.almost'), text: t('current.guide.walkLeft', { walk: walkText(tail.value!), place: shortStation(a.value?.toLabel ?? '') }), ride: null, change: null, checkin: null, ask: false }
   }
   const leg = rideAt(g.ride)
-  // a bare number ("460") says nothing on its own: "Bus 460"
-  const name = lineName(leg.line)
-  const line = /^\d+$/.test(name) ? `${modeLabel(leg.mode)} ${name}` : name
+  const line = lineText(leg)
   if (g.kind === 'start') {
     const title =
       g.leaveIn >= 60
@@ -416,7 +430,7 @@ const blockedGuide = computed(() => {
           : t('current.guide.blocked.start')
   const text =
     issue.kind === 'missed' || issue.kind === 'tight' ? missedText(issue.leg) : t('current.guide.blocked.text', { issue: issueText(issue) })
-  return { title, text, ride: null, change: null, checkin: null, ask: false, line: '' }
+  return { title, text, ride: null, change: null, checkin: null as JourneyTransitLeg | null, ask: false, line: '', hard: issue.kind === 'tight' }
 })
 
 /** The ride before leg `i`, or null when it is the first. */
