@@ -293,12 +293,12 @@ const de = {
       pl: 'Polski',
       it: 'Italiano',
     },
-    account: 'Account',
     privacy:
       'Gespeichert werden dein Name, dein Bild, deine E-Mail-Adresse (siehst nur du) und die Fahrten, in denen du angemeldet eingecheckt warst – nie dein Standort.',
     privacyLink: 'Datenschutz',
     signOut: 'Abmelden',
     signedOut: 'Du bist abgemeldet.',
+    settings: 'Kontoeinstellungen',
     deleteAccount: 'Account löschen',
     deleteTitle: 'Account wirklich löschen?',
     deleteText: 'Dein Name, dein Bild, deine Punkte und alle gespeicherten Fahrten werden sofort und endgültig gelöscht.',

@@ -187,12 +187,14 @@ const languages = computed(() => [
 
 /* ---- account ---- */
 
+const settingsOpen = ref(false)
 const deleteOpen = ref(false)
 const deleting = ref(false)
 const deleteError = ref<string | null>(null)
 
 function askDelete() {
   deleteError.value = null
+  settingsOpen.value = false
   deleteOpen.value = true
 }
 
@@ -209,7 +211,19 @@ async function confirmDelete() {
 <template>
   <section class="page" :aria-label="t('profile.title')">
     <div class="inner">
-      <h1>{{ t('profile.title') }}</h1>
+      <div class="head">
+        <h1>{{ t('profile.title') }}</h1>
+        <button
+          v-if="account"
+          class="gear"
+          type="button"
+          :aria-label="t('profile.settings')"
+          :title="t('profile.settings')"
+          @click="settingsOpen = true"
+        >
+          <Icon name="gear" />
+        </button>
+      </div>
 
       <!-- signed out: sign in with Google -->
       <div v-if="accountReady && !account" class="card signin">
@@ -352,17 +366,6 @@ async function confirmDelete() {
         </button>
       </div>
 
-      <template v-if="account">
-        <h2 class="section">{{ t('profile.account') }}</h2>
-        <div class="card account">
-          <p class="privacy">{{ t('profile.privacy') }}</p>
-          <div class="row-actions wide">
-            <button class="btn" type="button" @click="signOut"><Icon name="logout" /> {{ t('profile.signOut') }}</button>
-            <button class="btn danger" type="button" @click="askDelete"><Icon name="trash" /> {{ t('profile.deleteAccount') }}</button>
-          </div>
-        </div>
-      </template>
-
       <p class="privacy-link"><RouterLink to="/privacy">{{ t('profile.privacyLink') }}</RouterLink></p>
     </div>
 
@@ -397,6 +400,14 @@ async function confirmDelete() {
       <p v-if="pictureError" class="error" role="alert">{{ pictureError }}</p>
     </ActionSheet>
 
+    <ActionSheet :open="settingsOpen && !!account" :title="t('profile.settings')" @close="settingsOpen = false">
+      <p class="sheet-hint">{{ t('profile.privacy') }}</p>
+      <div class="row-actions wide">
+        <button class="btn" type="button" @click="signOut"><Icon name="logout" /> {{ t('profile.signOut') }}</button>
+        <button class="btn danger" type="button" @click="askDelete"><Icon name="trash" /> {{ t('profile.deleteAccount') }}</button>
+      </div>
+    </ActionSheet>
+
     <ActionSheet :open="deleteOpen" :title="t('profile.deleteTitle')" @close="deleteOpen = false">
       <p class="sheet-hint">{{ t('profile.deleteText') }}</p>
       <p v-if="deleteError" class="error" role="alert">{{ deleteError }}</p>
@@ -427,8 +438,17 @@ async function confirmDelete() {
   padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) 32px calc(var(--safe-left) + 12px);
 }
 
-h1 {
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 6px 4px 12px;
+}
+
+h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -925,18 +945,27 @@ h1 {
   stroke-width: 3;
 }
 
-.account {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.gear {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink-soft);
 }
 
-.privacy {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--ink-soft);
+.gear:hover,
+.gear:focus-visible {
+  background: var(--surface-soft);
+  outline: none;
+}
+
+.gear svg {
+  width: 22px;
+  height: 22px;
 }
 
 .privacy-link {

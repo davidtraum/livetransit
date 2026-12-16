@@ -289,12 +289,12 @@ const en: Messages = {
       pl: 'Polski',
       it: 'Italiano',
     },
-    account: 'Account',
     privacy:
       'We store your name, your picture, your email address (only you see it) and the rides you checked in on while signed in – never your location.',
     privacyLink: 'Privacy',
     signOut: 'Sign out',
     signedOut: 'You are signed out.',
+    settings: 'Account settings',
     deleteAccount: 'Delete account',
     deleteTitle: 'Really delete your account?',
     deleteText: 'Your name, picture, points and all saved rides are deleted immediately and for good.',

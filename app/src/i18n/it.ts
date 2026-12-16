@@ -295,12 +295,12 @@ const it: Messages = {
       pl: 'Polski',
       it: 'Italiano',
     },
-    account: 'Account',
     privacy:
       'Salviamo il tuo nome, la tua foto, il tuo indirizzo email (lo vedi solo tu) e i viaggi con check-in effettuati dopo l’accesso – mai la tua posizione.',
     privacyLink: 'Privacy',
     signOut: 'Esci',
     signedOut: 'Disconnessione effettuata.',
+    settings: 'Impostazioni account',
     deleteAccount: 'Elimina account',
     deleteTitle: 'Eliminare davvero l’account?',
     deleteText: 'Il tuo nome, la tua foto, i tuoi punti e tutti i viaggi salvati vengono eliminati subito e per sempre.',

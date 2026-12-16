@@ -299,12 +299,12 @@ const pl: Messages = {
       pl: 'Polski',
       it: 'Italiano',
     },
-    account: 'Konto',
     privacy:
       'Zapisujemy twoją nazwę, zdjęcie, adres e-mail (widoczny tylko dla ciebie) i przejazdy zameldowane po zalogowaniu – nigdy twojej lokalizacji.',
     privacyLink: 'Prywatność',
     signOut: 'Wyloguj się',
     signedOut: 'Wylogowano.',
+    settings: 'Ustawienia konta',
     deleteAccount: 'Usuń konto',
     deleteTitle: 'Na pewno usunąć konto?',
     deleteText: 'Twoja nazwa, zdjęcie, punkty i wszystkie zapisane przejazdy zostaną natychmiast i bezpowrotnie usunięte.',
