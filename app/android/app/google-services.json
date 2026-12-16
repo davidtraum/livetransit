@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "817129706561",
+    "project_id": "livetransit-d82cd",
+    "storage_bucket": "livetransit-d82cd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:817129706561:android:d7e00f7a8c673b438f22c0",
+        "android_client_info": {
+          "package_name": "com.traummedia.livetransit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfR3SRBietk02sd4gdopOezo24g8JAvGg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
