@@ -176,6 +176,8 @@ export const resultPlaces = shallowRef<{ from: PlannerPlace; to: PlannerPlace; v
 const cursors = ref<{ earlier: string | null; later: string | null }>({ earlier: null, later: null })
 export const canPageEarlier = computed(() => !!cursors.value.earlier)
 export const canPageLater = computed(() => !!cursors.value.later)
+/** how often "früher"/"später" was loaded for the shown results, so a refresh brings the same range back */
+let pagesLoaded = { earlier: 0, later: 0 }
 
 let lastQuery: PlanQuery | null = null
 
@@ -246,6 +248,8 @@ export async function search() {
   const via = viaStops.value.map((v) => ({ ...v }))
   if (!from || !to) return
   const signature = formSignature()
+  // refreshing the shown search keeps what was loaded with "früher"/"später"
+  const keep = signature !== null && signature === searchedSignature.value ? { ...pagesLoaded } : { earlier: 0, later: 0 }
   controller?.abort()
   const ctrl = (controller = new AbortController())
   searching.value = true
@@ -273,9 +277,28 @@ export async function search() {
     if (chain.some((p, i) => i > 0 && p === chain[i - 1])) throw new PlannerInputError(t('planner.errors.viaSame'))
     const plan = await fetchPlan(query, ctrl.signal)
     if (ctrl.signal.aborted) return
+    let list = plan.journeys
+    const next = { earlier: plan.earlier, later: plan.later }
+    const loaded = { earlier: 0, later: 0 }
+    for (const dir of ['earlier', 'later'] as const) {
+      while (loaded[dir] < keep[dir] && next[dir]) {
+        let more
+        try {
+          more = await fetchPlan({ ...query, cursor: next[dir]! }, ctrl.signal)
+        } catch (e) {
+          if ((e as Error).name === 'AbortError') throw e
+          break // show what came back; the rest can be paged again
+        }
+        list = dir === 'earlier' ? merge(more.journeys, list) : merge(list, more.journeys)
+        next[dir] = more[dir]
+        loaded[dir]++
+      }
+    }
+    if (ctrl.signal.aborted) return
     lastQuery = query
-    journeys.value = plan.journeys
-    cursors.value = { earlier: plan.earlier, later: plan.later }
+    journeys.value = list
+    cursors.value = next
+    pagesLoaded = loaded
     resultPlaces.value = { from: a, to: b, via }
     searchedAt.value = serverNow()
     searchedSignature.value = signature
@@ -301,6 +324,7 @@ function clearResults() {
   planError.value = null
   journeys.value = []
   cursors.value = { earlier: null, later: null }
+  pagesLoaded = { earlier: 0, later: 0 }
   resultPlaces.value = null
   searchedAt.value = null
   searchedSignature.value = null
@@ -326,6 +350,7 @@ export async function page(dir: 'earlier' | 'later') {
     journeys.value = dir === 'earlier' ? merge(plan.journeys, journeys.value) : merge(journeys.value, plan.journeys)
     // only move the cursor of the side we paged; the other end stays where it was
     cursors.value = { ...cursors.value, [dir]: plan[dir] }
+    pagesLoaded = { ...pagesLoaded, [dir]: pagesLoaded[dir] + 1 }
   } catch (e) {
     if ((e as Error).name !== 'AbortError') planError.value = messageFor(e)
   } finally {
