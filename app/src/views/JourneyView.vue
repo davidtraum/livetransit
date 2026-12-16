@@ -367,8 +367,8 @@ const guideView = computed(() => {
     return { title: t('current.guide.change', { stop: shortStation(g.at) }), text, ride: leg, change: null, checkin: g.boarding ? leg : null, ask: true, line }
   }
   const next = g.next === null ? null : rideAt(g.next)
-  // not checked in yet: the question comes first, the tracks of the change only once you are on board
-  const change = next && g.checkedIn ? changeView(g.ride, g.next!) : null
+  // the change ahead, from which track to which and how long there is: whether checked in or not
+  const change = next ? changeView(g.ride, g.next!) : null
   const text = next
     ? t('current.guide.changeIn', { duration: inTime(g.in), stop: shortStation(g.at) })
     : t('current.guide.arriveIn', { duration: inTime(g.in), stop: shortStation(g.at) })
