@@ -1063,14 +1063,15 @@ function searchConnection() {
               </div>
 
               <!-- what to do on a ride still ahead: one bar along the bottom of its card;
-                   checking in only on the next ride (or the one you are checked in to) -->
+                   checking in only on the next ride (or the one you are checked in to), also before
+                   it is on its way: on the platform the check-in waits for the vehicle -->
               <div v-if="hasBar(r)" class="ride-actions">
                 <button
                   v-if="hasActions(r)"
                   class="act checkin"
                   :class="{ on: checkedIn(r.leg) }"
                   type="button"
-                  :disabled="loadingTrip === r.leg.tripId || (!checkedIn(r.leg) && !isLive(r.leg))"
+                  :disabled="loadingTrip === r.leg.tripId || (!checkedIn(r.leg) && r.leg.cancelled)"
                   @click="onCheckin(r.leg, $event)"
                 >
                   <Icon :name="loadingTrip === r.leg.tripId ? 'spinner' : 'checkin'" />
