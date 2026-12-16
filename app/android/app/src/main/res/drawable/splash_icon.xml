@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bahnpilot bus from favicon.svg, for the splash screen; generated, see the commit that added it -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group android:translateX="35.2" android:translateY="33.5" android:scaleX="3.4" android:scaleY="3.4">
+        <path android:fillColor="#46A302" android:pathData="M24,18H40A7,7 0 0 1 47,25V35A7,7 0 0 1 40,42H24A7,7 0 0 1 17,35V25A7,7 0 0 1 24,18Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M24,15H40A7,7 0 0 1 47,22V32A7,7 0 0 1 40,39H24A7,7 0 0 1 17,32V22A7,7 0 0 1 24,15Z" />
+        <path android:fillColor="#58CC02" android:pathData="M24,19H40A3,3 0 0 1 43,22V25A3,3 0 0 1 40,28H24A3,3 0 0 1 21,25V22A3,3 0 0 1 24,19Z" />
+        <path android:fillColor="#58CC02" android:pathData="M21.5,34A2.5,2.5 0 1 1 26.5,34A2.5,2.5 0 1 1 21.5,34Z" />
+        <path android:fillColor="#58CC02" android:pathData="M37.5,34A2.5,2.5 0 1 1 42.5,34A2.5,2.5 0 1 1 37.5,34Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M22,42L18,49M42,42L46,49" />
+    </group>
+</vector>

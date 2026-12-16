@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bahnpilot green, as in favicon.svg -->
+    <color name="splash_background">#58CC02</color>
+</resources>
