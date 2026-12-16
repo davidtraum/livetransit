@@ -547,8 +547,15 @@ const statusAfter = computed(() => {
   return journeyProblems.value.some((i) => i.leg === at && (i.kind === 'cancelled' || i.kind === 'skipped')) ? at : null
 })
 
-/** the status line, when it shows */
-const statusLine = computed(() => (statusAfter.value != null && !blockedGuide.value ? status.value : null))
+/**
+ * The status line, when it shows. Before the journey starts an all-clear tells nothing the guide above does not:
+ * only problems show then (the alternatives stay on the ride's edit button).
+ */
+const statusLine = computed(() => {
+  if (statusAfter.value == null || blockedGuide.value) return null
+  if (status.value?.cls === 'ok' && journeyPos.value?.kind === 'before') return null
+  return status.value
+})
 
 const altOpen = ref(false)
 /** the ride whose edit button asked for the alternatives: from where it is boarded; null = from where you are */
