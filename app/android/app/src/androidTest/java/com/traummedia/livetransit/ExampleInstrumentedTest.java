@@ -1,4 +1,4 @@
-package app.livetransit;
+package com.traummedia.livetransit;
 
 import static org.junit.Assert.*;
 
@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("app.livetransit", appContext.getPackageName());
+        assertEquals("com.traummedia.livetransit", appContext.getPackageName());
     }
 }

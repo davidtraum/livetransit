@@ -265,7 +265,7 @@ Systemeinstellungen abschalten. Ist eine Fahrt vorbei, vergisst der Server sie; 
 **Einrichten (einmalig):**
 
 1. In der [Firebase-Konsole](https://console.firebase.google.com) ein Projekt anlegen (am besten das Google-Cloud-Projekt der
-   Anmeldung) und darin eine Android-App (`app.livetransit`) und eine iOS-App (Bundle-ID `app.livetransit`) registrieren.
+   Anmeldung) und darin eine Android-App (`com.traummedia.livetransit`) und eine iOS-App (Bundle-ID `app.livetransit`) registrieren.
 2. **Android:** `google-services.json` nach `app/android/app/` legen; `app/build.gradle` wendet das Google-Services-Plugin
    dann an.
 3. **iOS:** `GoogleService-Info.plist` in Xcode in die Gruppe „App“ ziehen (Target „App“ angehakt). Bei Apple einen
@@ -327,7 +327,7 @@ Der dritte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
    `http://localhost:5173`).
 2. Dessen Client-ID in `worker/wrangler.jsonc` bei `GOOGLE_CLIENT_ID` eintragen und deployen. Leer = keine Anmeldung,
    das Profil sagt dann „noch nicht eingerichtet“.
-3. **Android:** je Signaturschlüssel einen OAuth-Client vom Typ Android anlegen (Paketname `app.livetransit`, SHA-1
+3. **Android:** je Signaturschlüssel einen OAuth-Client vom Typ Android anlegen (Paketname `com.traummedia.livetransit`, SHA-1
    des Schlüssels): für Builds aus dem Play Store der App-Signaturschlüssel von Google (Play Console → App-Integrität),
    für eigene Test-Builds der Debug-Schlüssel (`cd app/android && ./gradlew signingReport`). Die App meldet sich mit
    der Web-Client-ID an, es gibt nichts weiter einzutragen.
@@ -450,8 +450,8 @@ in den Apps (`SocialLogin.providers` in `capacitor.config.ts`).
   `Info.plist` und übersetzt in `app/ios/App/App/<sprache>.lproj/InfoPlist.strings`; `tests/native.test.ts` prüft,
   dass jede App-Sprache alle hat. `CFBundleLocalizations` nennt die vier Sprachen: Die Webview auf iOS meldet als
   Sprache nur eine, die die App selbst angibt, sonst Englisch.
-- **Name:** Die Apps heißen Bahnpilot (früher livetransit). Paketname und Bundle-ID bleiben `app.livetransit`, eine
-  neue ID wäre im Store eine neue App und bräuchte neue OAuth-Clients. Auch die Speicherschlüssel auf dem Gerät
+- **Name:** Die Apps heißen Bahnpilot (früher livetransit). Der Android-Paketname ist `com.traummedia.livetransit`, die iOS-Bundle-ID
+  bleibt `app.livetransit`; eine neue ID wäre im Store eine neue App und bräuchte neue OAuth-Clients. Auch die Speicherschlüssel auf dem Gerät
   (`livetransit.*`) bleiben, sonst wären Anmeldung, gemerkte Verbindungen und Einstellungen nach dem Update weg.
 - **Ausrichtung:** Handys im Hochformat (wie die PWA), iPads drehen frei (große Android-Bildschirme ab Android 16 auch).
 - **Systemleisten:** dunkle Symbole auf hellem Grund (`SystemBars` in `capacitor.config.ts`), auch im Dark Mode des

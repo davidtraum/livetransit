@@ -17,10 +17,10 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "app.livetransit"
+    namespace = "com.traummedia.livetransit"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.livetransit"
+        applicationId "com.traummedia.livetransit"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"

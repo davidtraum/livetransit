@@ -1,4 +1,4 @@
-package app.livetransit;
+package com.traummedia.livetransit;
 
 import static org.junit.Assert.*;
 
