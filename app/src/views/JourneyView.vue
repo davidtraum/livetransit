@@ -833,6 +833,12 @@ function searchConnection() {
           </div>
           <div v-else-if="ended" class="guide">
             <p class="guide-title arrived"><Icon name="check" />{{ t('current.arrived') }}</p>
+            <div class="guide-action">
+              <button class="btn btn-primary guide-checkin" type="button" @click="end">
+                <Icon name="check" />
+                {{ t('current.done') }}
+              </button>
+            </div>
           </div>
 
           <button v-if="statusLine" class="status" :class="statusLine.cls" type="button" aria-haspopup="dialog" @click="openAlternatives($event)">

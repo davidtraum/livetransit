@@ -605,6 +605,7 @@ const de = {
       stop: 'Warten in {stop}',
     },
     end: 'Fahrt beenden',
+    done: 'Fertig',
     ended: 'Fahrt beendet.',
     adapted: 'Fahrt angepasst: weiter mit {line}.',
     adaptedGap: 'Fahrt angepasst, aber ab {place} fehlt die Weiterfahrt.',
