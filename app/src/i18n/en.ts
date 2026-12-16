@@ -601,6 +601,7 @@ const en: Messages = {
       stop: 'Wait at {stop}',
     },
     end: 'End trip',
+    done: 'Done',
     ended: 'Trip ended.',
     adapted: 'Trip updated: on with {line}.',
     adaptedGap: 'Trip updated, but there is no onward connection from {place}.',

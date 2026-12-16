@@ -611,6 +611,7 @@ const pl: Messages = {
       stop: 'Czekaj na przystanku {stop}',
     },
     end: 'Zakończ podróż',
+    done: 'Gotowe',
     ended: 'Podróż zakończona.',
     adapted: 'Podróż zaktualizowana: dalej z {line}.',
     adaptedGap: 'Podróż zaktualizowana, ale z: {place} brak dalszego połączenia.',

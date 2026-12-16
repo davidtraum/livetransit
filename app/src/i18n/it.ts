@@ -607,6 +607,7 @@ const it: Messages = {
       stop: 'Attendi a {stop}',
     },
     end: 'Termina il viaggio',
+    done: 'Fatto',
     ended: 'Viaggio terminato.',
     adapted: 'Viaggio aggiornato: si prosegue con {line}.',
     adaptedGap: 'Viaggio aggiornato, ma da {place} manca la prosecuzione.',
