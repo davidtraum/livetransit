@@ -378,7 +378,8 @@ const guideView = computed(() => {
     text: after ? `${text} ${after}` : text,
     ride: null,
     change,
-    checkin: g.checkedIn || leg.cancelled ? null : leg,
+    // checked in: the same button checks out again
+    checkin: leg.cancelled && !g.checkedIn ? null : leg,
     ask: false,
     line,
   }
@@ -838,13 +839,14 @@ function searchConnection() {
             <div v-if="guideView.checkin" class="guide-action">
               <span v-if="guideView.ask" class="guide-ask">{{ t('current.guide.sitIn', { line: guideView.line }) }}</span>
               <button
-                class="btn btn-primary guide-checkin"
+                class="btn guide-checkin"
+                :class="{ 'btn-primary': !checkedIn(guideView.checkin) }"
                 type="button"
                 :disabled="loadingTrip === guideView.checkin.tripId"
                 @click="onCheckin(guideView.checkin, $event)"
               >
                 <Icon :name="loadingTrip === guideView.checkin.tripId ? 'spinner' : 'checkin'" />
-                {{ t('trip.checkIn') }}
+                {{ checkedIn(guideView.checkin) ? t('trip.checkOut') : t('trip.checkIn') }}
               </button>
             </div>
           </div>
