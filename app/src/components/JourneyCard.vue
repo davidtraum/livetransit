@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { ticketQuery, ticketTrip } from '@shared/tickets'
 import type { Journey, JourneyStop, JourneyTransitLeg, JourneyWalkLeg } from '@shared/types'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDistance, modeLabel } from '@/i18n'
+import { apiUrl } from '@/lib/api'
 import { formatDuration, formatTime } from '@/lib/clock'
 import { normalize } from '@/lib/recents'
 import { MODE_STYLE, splitLineName } from '@/lib/theme'
@@ -101,6 +103,12 @@ const cancelled = computed(() => rides.value.some((r) => r.cancelled || r.from.c
 const broken = computed(() => steps.value.some((s) => s.kind === 'transfer' && s.tight))
 const firstRide = computed(() => rides.value[0] ?? null)
 
+/** Prices and tickets on bahn.de (by way of the worker, which knows DB's station numbers); null if there is nothing to buy there. */
+const ticketHref = computed(() => {
+  const trip = ticketTrip(props.journey, props.now)
+  return trip ? apiUrl(`/api/tickets?${ticketQuery(trip)}`) : null
+})
+
 function isLive(leg: JourneyTransitLeg): boolean {
   if (leg.cancelled || leg.runStart == null || leg.runEnd == null) return false
   return props.now >= leg.runStart - LIVE_LEAD_SECONDS && props.now <= leg.runEnd
@@ -189,7 +197,7 @@ const walkText = (w: JourneyWalkLeg) => {
     </button>
 
     <ol v-if="expanded" class="details">
-      <li v-if="!hideSave || pickLabel" class="save-row">
+      <li v-if="!hideSave || pickLabel || ticketHref" class="save-row">
         <button v-if="pickLabel" class="btn btn-primary pick-btn" type="button" @click="emit('pick')">
           <Icon name="journey" />
           {{ pickLabel }}
@@ -200,6 +208,17 @@ const walkText = (w: JourneyWalkLeg) => {
             {{ saved ? t('journey.unsave') : t('journey.save') }}
           </button>
         </template>
+        <a
+          v-if="ticketHref"
+          class="save-btn ticket-btn"
+          :href="ticketHref"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="t('journey.ticketsHint')"
+        >
+          <Icon name="ticket" />
+          {{ t('journey.tickets') }}
+        </a>
       </li>
       <template v-for="(s, si) in steps" :key="s.key">
         <li v-if="s.kind === 'ride'" class="ride" :style="{ '--accent': MODE_STYLE[s.leg.mode].color }">
@@ -786,6 +805,14 @@ const walkText = (w: JourneyWalkLeg) => {
 
 .save-btn.on svg {
   fill: currentColor;
+}
+
+.ticket-btn {
+  text-decoration: none;
+}
+
+.ticket-btn:active {
+  background: var(--surface-soft);
 }
 
 .pick-btn {

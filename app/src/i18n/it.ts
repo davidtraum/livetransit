@@ -482,6 +482,8 @@ const it: Messages = {
     unsave: 'Rimuovi dai salvati',
     start: 'Inizia il viaggio',
     saved: 'Salvato',
+    tickets: 'Biglietti',
+    ticketsHint: 'Prezzi e prenotazione: apre la ricerca su bahn.de',
   },
   current: {
     title: 'Viaggio',

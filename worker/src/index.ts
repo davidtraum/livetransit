@@ -2,6 +2,8 @@ import { currentBucket, isValidStopTile, isValidTile, TILE_BUCKET_SECONDS, TILE_
 import type { StopEventKind, StopInfo, StopTile } from '../../shared/types'
 import { cached, readFallback, storeFallback, type CacheSource } from './cache'
 import { ACCOUNT } from '../../shared/account'
+import { stopPlaceDhid } from '../../shared/dhid'
+import { bahnBookingUrl, parseTicketQuery, type TicketPlace } from '../../shared/tickets'
 import { cleanSavedState, SAVED } from '../../shared/saved'
 import type { AccountView, AuthConfig, ChatFeed, RideHistory, SignInResult } from '../../shared/types'
 import { parseRideInfo, parseToken, pictureType } from './account'
@@ -11,7 +13,7 @@ import type { PostResult } from './chatRoom'
 import { parseClaim, parseEnd, parseReport, parseStarted } from './checkins'
 import { searchOrigin, toPlaceMatches, UPSTREAM_RESULTS } from './geocode'
 import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google'
-import { boardRequests, DbTracks, planRequests, stopPlaceDhid, tripRequests, type TrackRequest } from './dbTracks'
+import { boardRequests, DbTracks, planRequests, tripRequests, type TrackRequest } from './dbTracks'
 import { buildFacilities, DbApiError, DbStations, type StadaStation } from './dbStations'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, parseVias } from './plan'
@@ -207,6 +209,67 @@ async function handleStation(id: string | null, env: Env, ctx: ExecutionContext)
     if (e instanceof DbApiError || e instanceof OpenBoardsError) return error(e.status === 429 ? 503 : 502, `db: ${e.message}`)
     throw e
   }
+}
+
+/* ---- tickets: on to the booking search of bahn.de (see shared/tickets.ts) ---- */
+
+/** Longest the lookup of a stop may take before the link goes out with the name only. */
+const TICKET_LOOKUP_MS = 6_000
+
+/** The main stop place (EVA) of a StaDa station. */
+function mainEva(station: StadaStation | null): number | null {
+  const evas = station?.evaNumbers ?? []
+  const n = (evas.find((e) => e.isMain) ?? evas[0])?.number
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null
+}
+
+/** A German stop as a station of DB: its EVA from StaDa (both lookups cached for a day); null if DB does not know it. */
+async function ticketStation(id: string, env: Env, ctx: ExecutionContext): Promise<TicketPlace | null> {
+  const auth = openBoardsAuth(env)
+  const dhid = stopPlaceDhid(id)
+  if (!auth || !dhid) return null
+  const db = new DbStations(auth)
+  const number = await stationNumber(id, dhid, db, env, ctx)
+  if (!number) return null
+  const { body } = await cached(`v${CACHE_VERSION}:db:stada:${number}`, DAY, ctx, async () => JSON.stringify(await db.station(number)))
+  const station = JSON.parse(body) as StadaStation | null
+  const eva = mainEva(station)
+  return eva ? { name: station?.name?.trim() || '', eva } : null
+}
+
+/** Where a ticket search starts or ends: a station of DB, else the spot of the stop, else just its name. */
+async function ticketPlace(id: string, name: string, env: Env, ctx: ExecutionContext): Promise<TicketPlace> {
+  try {
+    const station = await ticketStation(id, env, ctx)
+    if (station) return { ...station, name: station.name || name }
+  } catch (e) {
+    console.warn(`ticket station ${id}`, e instanceof Error ? e.message : e)
+  }
+  try {
+    const info = JSON.parse((await stopInfoCached(id, env, ctx)).body) as StopInfo
+    return { name, lat: info.lat, lon: info.lon }
+  } catch (e) {
+    console.warn(`ticket stop ${id}`, e instanceof Error ? e.message : e)
+    return { name }
+  }
+}
+
+/** GET /api/tickets?from&to&fromName&toName&time: sends the browser on to the booking search of bahn.de. */
+async function handleTickets(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const trip = parseTicketQuery(url.searchParams)
+  if (!trip) return error(400, 'invalid ticket query')
+  const lookup = Promise.all([ticketPlace(trip.fromId, trip.fromName, env, ctx), ticketPlace(trip.toId, trip.toName, env, ctx)])
+  const names: [TicketPlace, TicketPlace] = [{ name: trip.fromName }, { name: trip.toName }]
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const late = new Promise<[TicketPlace, TicketPlace]>((resolve) => {
+    timer = setTimeout(() => resolve(names), TICKET_LOOKUP_MS)
+  })
+  const [from, to] = await Promise.race([lookup, late])
+  if (timer !== null) clearTimeout(timer)
+  return new Response(null, {
+    status: 302,
+    headers: { ...CORS, location: bahnBookingUrl(from, to, trip.dep), 'cache-control': 'no-store' },
+  })
 }
 
 /** Events per page; a big station has this many in about ten minutes. */
@@ -649,6 +712,7 @@ export default {
       if (stopTile) return await handleStopTile(Number(stopTile[1]), Number(stopTile[2]), Number(stopTile[3]), env, ctx)
       if (path === '/api/stop') return await handleStopInfo(url.searchParams.get('id'), env, ctx)
       if (path === '/api/station') return await handleStation(url.searchParams.get('id'), env, ctx)
+      if (path === '/api/tickets') return await handleTickets(url, env, ctx)
       if (path === '/api/stoptimes') return await handleStopTimes(url, env, ctx)
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
       if (path === '/api/gps') return await handleGps(env, ctx)

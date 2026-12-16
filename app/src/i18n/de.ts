@@ -480,6 +480,8 @@ const de = {
     unsave: 'Nicht mehr merken',
     start: 'Fahrt starten',
     saved: 'Gemerkt',
+    tickets: 'Tickets',
+    ticketsHint: 'Preise und Buchung: öffnet die Suche auf bahn.de',
   },
   current: {
     title: 'Fahrt',

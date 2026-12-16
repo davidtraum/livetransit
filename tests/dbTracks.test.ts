@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stopPlaceDhid } from '../shared/dhid'
 import worker from '../worker/src/index'
 import {
   boardRequests,
   DbTracks,
   planRequests,
-  stopPlaceDhid,
   trainNumber,
   tripRequests,
   type BoardsApi,

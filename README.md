@@ -27,7 +27,12 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   gewählt). Der zuletzt gewählte Tab bleibt für die Sitzung. Bis zu zwei Zwischenhalte (nur Haltestellen, keine Adressen), je mit
   Mindestaufenthalt („Ohne Aufenthalt“ = Durchfahren im selben Zug reicht); „Tauschen“ dreht dann die ganze Route um.
   In den Ergebnissen heißt der Umstieg am Zwischenhalt „Aufenthalt in …“, durchfahrene Zwischenhalte sind markiert.
-  „Verbindung merken“ legt eine Verbindung unter „Gemerkt“ ab, bis 24 Stunden nach Ankunft. Nach einer Suche merkt das
+  „Verbindung merken“ legt eine Verbindung unter „Gemerkt“ ab, bis 24 Stunden nach Ankunft. „Tickets“ an einer
+  aufgeklappten Verbindung öffnet die Suche von bahn.de, ausgefüllt mit dem Einstieg der ersten Fahrt, dem Ausstieg der
+  letzten und der geplanten Abfahrt: dort stehen die Preise, gebucht wird bei der DB (eine öffentliche Schnittstelle für
+  Preise gibt es nicht). Bahnhöfe der DB kommen mit ihrer EVA-Nummer (aus StaDa) hin, andere Halte mit ihren Koordinaten,
+  ohne beides nur mit dem Namen; der Link führt über `/api/tickets` (`shared/tickets.ts`). Nur für Verbindungen, die in
+  Deutschland beginnen oder enden, bis 10 min nach der Abfahrt. Nach einer Suche merkt das
   Lesezeichen neben „Aktualisieren“ die ganze Suche (Start, Zwischenhalte mit Aufenthalt, Ziel; „Mein Standort“ ohne
   Koordinaten); gemerkte Suchen bleiben, bis man sie entfernt, und stehen unter „Gemerkt“ als eigene Liste über den
   Verbindungen – antippen sucht sofort neu. Angemeldet sind gemerkte Verbindungen und Suchen auf allen Geräten gleich:

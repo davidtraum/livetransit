@@ -476,6 +476,8 @@ const en: Messages = {
     unsave: 'Remove from saved',
     start: 'Start trip',
     saved: 'Saved',
+    tickets: 'Tickets',
+    ticketsHint: 'Prices and booking: opens the search on bahn.de',
   },
   current: {
     title: 'Trip',

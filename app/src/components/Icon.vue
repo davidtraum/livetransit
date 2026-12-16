@@ -43,6 +43,7 @@ defineProps<{
     | 'escalator'
     | 'accessible'
     | 'phone'
+    | 'ticket'
 }>()
 </script>
 
@@ -212,6 +213,10 @@ defineProps<{
     </template>
     <template v-else-if="name === 'navigate'">
       <path d="M20.5 3.5 3.5 10.6l7.1 2.8 2.8 7.1 7.1-17Z" />
+    </template>
+    <template v-else-if="name === 'ticket'">
+      <path d="M3.5 8a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V16a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5Z" />
+      <path d="M14.5 6.5v1.5M14.5 11.25v1.5M14.5 16v1.5" />
     </template>
   </svg>
 </template>

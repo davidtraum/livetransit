@@ -11,6 +11,7 @@
  * builders treat it like a track from Transitous, track changes included.
  */
 
+import { stopPlaceDhid } from '../../shared/dhid'
 import { toModeGroup } from '../../shared/modes'
 import type { ModeGroup, StopEventKind } from '../../shared/types'
 import { OpenBoardsError, type BoardEntry, type BoardKind, type OpenBoards } from './openBoards'
@@ -20,17 +21,6 @@ import { toEpoch, type UpItinerary, type UpPlace, type UpPlan, type UpStopTimes 
 
 /** Trains on DB boards; U-Bahn and trams run at stops of their own. */
 const DB_MODES: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban'])
-
-/**
- * The DHID of the stop place of a Transitous stop id: "de-DELFI_de:05315:11201"
- * (a station) and "de-DELFI_de:07111:010001:72:02" (one of its platforms) are
- * both "de:…:…" after the feed name; platforms are not asked for, their station is.
- */
-export function stopPlaceDhid(stopId: string | null | undefined): string | null {
-  if (!stopId) return null
-  const raw = stopId.slice(stopId.indexOf('_') + 1)
-  return raw.match(/^(de:\d{5}:\d+)(?::|$)/)?.[1] ?? null
-}
 
 /**
  * The train number of a ride: the trip short name of the German timetable

@@ -486,6 +486,8 @@ const pl: Messages = {
     unsave: 'Nie zapamiętuj',
     start: 'Rozpocznij podróż',
     saved: 'Zapamiętane',
+    tickets: 'Bilety',
+    ticketsHint: 'Ceny i rezerwacja: otwiera wyszukiwarkę na bahn.de',
   },
   current: {
     title: 'Podróż',
