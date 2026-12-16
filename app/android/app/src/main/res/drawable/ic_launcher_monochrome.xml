@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bahnpilot launcher icon for themed icons (Android 13+): the bus as one shape -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="9.2" android:translateY="8.5" android:scaleX="1.4" android:scaleY="1.4">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M24,15H40A7,7 0 0 1 47,22V32A7,7 0 0 1 40,39H24A7,7 0 0 1 17,32V22A7,7 0 0 1 24,15ZM24,19H40A3,3 0 0 1 43,22V25A3,3 0 0 1 40,28H24A3,3 0 0 1 21,25V22A3,3 0 0 1 24,19ZM21.5,34A2.5,2.5 0 1 1 26.5,34A2.5,2.5 0 1 1 21.5,34ZM37.5,34A2.5,2.5 0 1 1 42.5,34A2.5,2.5 0 1 1 37.5,34Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M22,42L18,49M42,42L46,49" />
+    </group>
+</vector>
