@@ -22,8 +22,6 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
   <template v-if="notifyAvailable">
     <h2 class="section">{{ t('notify.title') }}</h2>
     <div class="card notify">
-      <p class="hint">{{ t('notify.hint') }}</p>
-
       <div v-if="notifyPermission === 'granted'" class="topics" role="group" :aria-label="t('notify.title')">
         <button
           v-for="topic in NOTE_TOPICS"
@@ -34,10 +32,7 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
           :aria-checked="notifyTopics[topic]"
           @click="toggle(topic)"
         >
-          <span class="topic-text">
-            <b>{{ t(`notify.topics.${topic}`) }}</b>
-            <span>{{ t(`notify.topics.${topic}Hint`) }}</span>
-          </span>
+          <span class="topic-text">{{ t(`notify.topics.${topic}`) }}</span>
           <span class="switch" :class="{ on: notifyTopics[topic] }"><span class="knob" /></span>
         </button>
       </div>
@@ -48,7 +43,6 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
 
       <p v-if="notifyServer === false" class="note">{{ t('notify.unavailable') }}</p>
       <p v-else-if="notifyFailed" class="note" role="alert">{{ t('notify.failed') }}</p>
-      <p class="hint small">{{ t('notify.privacy') }}</p>
     </div>
   </template>
 </template>
@@ -77,21 +71,12 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
   gap: 12px;
 }
 
-.hint,
 .note {
   margin: 0;
   font-size: 14px;
   font-weight: 500;
   line-height: 1.45;
-  color: var(--ink-soft);
-}
-
-.note {
   color: var(--ink);
-}
-
-.hint.small {
-  font-size: 13px;
 }
 
 .btn svg {
@@ -112,7 +97,7 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 60px;
+  min-height: 52px;
   padding: 10px 14px;
   border: 0;
   background: none;
@@ -130,23 +115,10 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
 }
 
 .topic-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   flex: 1;
   min-width: 0;
-}
-
-.topic-text b {
   font-size: 16px;
   font-weight: 600;
-}
-
-.topic-text span {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--ink-soft);
 }
 
 .switch {

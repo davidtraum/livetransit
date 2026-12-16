@@ -614,6 +614,7 @@ const de = {
       stop: 'Warten in {stop}',
     },
     end: 'Fahrt beenden',
+    done: 'Fertig',
     ended: 'Fahrt beendet.',
     adapted: 'Fahrt angepasst: weiter mit {line}.',
     adaptedGap: 'Fahrt angepasst, aber ab {place} fehlt die Weiterfahrt.',
@@ -639,12 +640,10 @@ const de = {
   },
   notify: {
     title: 'Benachrichtigungen',
-    hint: 'Auch wenn die App zu ist: wenn sich an deiner Fahrt etwas ändert, wann du losmusst und umsteigst, Nachrichten im Chat an Bord und wenn dein Check-in endet.',
     allow: 'Benachrichtigungen erlauben',
     denied: 'Benachrichtigungen sind für Bahnpilot ausgeschaltet. Erlaube sie in den Einstellungen deines Geräts.',
     unavailable: 'Benachrichtigungen sind auf diesem Server noch nicht eingerichtet.',
     failed: 'Benachrichtigungen konnten nicht eingerichtet werden. Bist du online?',
-    privacy: 'Dafür kennt unser Server deine Fahrt und deinen Check-in, bis sie vorbei sind.',
     topics: {
       changes: 'Änderungen an der Fahrt',
       changesHint: 'Verspätung, Ausfall, Gleiswechsel, gefährdeter Anschluss',
