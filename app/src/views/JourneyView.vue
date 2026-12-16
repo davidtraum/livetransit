@@ -1299,8 +1299,9 @@ h1 {
   position: absolute;
   left: -13px;
   right: -13px;
-  bottom: 100%;
-  height: 9px;
+  /* measured from inside the border: start above it, so the strip does not cover the top border */
+  bottom: calc(100% + 1px);
+  height: 8px;
   background: var(--surface-soft);
   pointer-events: none;
 }
