@@ -143,6 +143,16 @@ describe('buildJourneyPlan', () => {
     expect(plan.journeys).toHaveLength(1)
     expect(plan.journeys[0].legs[0]).toMatchObject({ kind: 'walk', distance: 700 })
   })
+
+  it('works out how far a walk is when MOTIS does not say (the footpath of a change)', () => {
+    const leg = (over: Partial<UpPlanLeg>) => ({ ...walk(0, 480, 'Köln Hbf', 'Köln Messe/Deutz'), ...over })
+    const plan = (l: UpPlanLeg) => buildJourneyPlan({ itineraries: [], direct: [{ startTime: iso(0), endTime: iso(480), transfers: 0, legs: [l] }] })
+    // straight line: 0.002° of latitude is about 222 m
+    const straight = plan(leg({ from: place('Köln Hbf', { lat: 50.942 }), to: place('Köln Messe/Deutz', { lat: 50.944 }) }))
+    expect((straight.journeys[0].legs[0] as { distance: number }).distance).toBeCloseTo(222, -1)
+    // both ends at the same place: no distance rather than "0 m"
+    expect(plan(leg({})).journeys[0].legs[0]).toMatchObject({ kind: 'walk', distance: null })
+  })
 })
 
 describe('parseVias', () => {

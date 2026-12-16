@@ -78,7 +78,7 @@ const stopClass = (s: JourneyStop) => delayClass(s.time, s.scheduled)
 
 type Row =
   | { kind: 'walk'; key: string; leg: JourneyWalkLeg; place: string | null; to: boolean; past: boolean }
-  | { kind: 'station'; key: string; station: JourneyStation; past: boolean; stay: number | null; walk: number }
+  | { kind: 'station'; key: string; station: JourneyStation; past: boolean; stay: number | null; walk: number; distance: number | null }
   | { kind: 'ride'; key: string; index: number; leg: JourneyTransitLeg; past: boolean; current: boolean }
 
 const departed = (s: JourneyStop) => (timeOf(s) ?? 0) <= now.value
@@ -96,6 +96,11 @@ const rows = computed<Row[]>(() => {
   const walks = (from: number, to: number) =>
     jj.legs.slice(from, to).flatMap((l, k) => (l.kind === 'walk' ? [{ leg: l, i: from + k }] : []))
   const walkTime = (from: number, to: number) => walks(from, to).reduce((s, w) => s + w.leg.arr - w.leg.dep, 0)
+  /** meters of those walks; null when one of them does not say */
+  const walkMeters = (from: number, to: number) => {
+    const list = walks(from, to)
+    return list.length && list.every((w) => w.leg.distance != null) ? list.reduce((m, w) => m + w.leg.distance!, 0) : null
+  }
 
   const out: Row[] = []
   const rides = jj.legs.flatMap((l, i) => (isRide(l) ? [i] : []))
@@ -115,6 +120,7 @@ const rows = computed<Row[]>(() => {
       stay: s.role === 'change' ? stationStay(s, next) : null,
       // changing at one station: the walk from one platform to the other
       walk: s.arr && s.dep ? walkTime(s.arr.leg + 1, s.dep.leg) : 0,
+      distance: s.arr && s.dep ? walkMeters(s.arr.leg + 1, s.dep.leg) : null,
     })
     if (s.dep) {
       const i = s.dep.leg
@@ -139,9 +145,12 @@ const rows = computed<Row[]>(() => {
 /** the way on from the last ride to the goal is missing (no connection found after a change) */
 const gap = computed(() => journeyProblems.value.find((i) => i.kind === 'gap') ?? null)
 
-const walkText = (w: JourneyWalkLeg) => {
-  const duration = formatDuration(w.arr - w.dep)
-  return w.distance ? t('journey.walkDistance', { duration, distance: formatDistance(w.distance) }) : t('journey.walk', { duration })
+const walkText = (w: JourneyWalkLeg) => walkFor(w.arr - w.dep, w.distance)
+
+/** "5 min Fußweg (350 m)", the distance when it is known. */
+function walkFor(seconds: number, distance: number | null): string {
+  const duration = formatDuration(seconds)
+  return distance ? t('journey.walkDistance', { duration, distance: formatDistance(distance) }) : t('journey.walk', { duration })
 }
 
 const rideTime = (leg: JourneyTransitLeg) => {
@@ -267,7 +276,7 @@ watch(expanded, scrollToNow)
                 <Icon name="swap" />
                 <span>
                   {{ r.stay != null && r.stay >= 60 ? t('journeyMap.change', { duration: formatDuration(r.stay) }) : t('journey.transfer') }}
-                  <template v-if="r.walk"> · {{ t('journey.walk', { duration: formatDuration(r.walk) }) }}</template>
+                  <template v-if="r.walk"> · {{ walkFor(r.walk, r.distance) }}</template>
                 </span>
               </span>
               <span v-if="r.station.arr?.stop.track || r.station.dep?.stop.track" class="tracks">

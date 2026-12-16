@@ -1,4 +1,6 @@
+import { distance } from '../../shared/geo'
 import { toModeGroup } from '../../shared/modes'
+import { decodePolyline } from '../../shared/polyline'
 import type { Journey, JourneyLeg, JourneyPlan, JourneyStop } from '../../shared/types'
 import { MAX_VIA_STAY, MAX_VIAS } from '../../shared/via'
 import { toEpoch, type UpPlace, type UpPlan, type UpPlanItinerary, type UpPlanLeg } from './upstream'
@@ -24,6 +26,28 @@ function toJourneyStop(p: UpPlace, use: 'dep' | 'arr', withId = false): JourneyS
     trackChanged: !!p.track && !!p.scheduledTrack && p.track !== p.scheduledTrack,
     cancelled: p.cancelled ?? false,
   }
+}
+
+/**
+ * How far a walk is, in meters. MOTIS leaves `distance` out on many walks
+ * between two rides (the footpaths of a change): then the length of its path,
+ * or else the straight line from one end to the other. null when unknown or 0.
+ */
+function walkDistance(leg: UpPlanLeg): number | null {
+  if (typeof leg.distance === 'number') return Math.round(leg.distance) || null
+  let coords: [number, number][] = []
+  if (leg.legGeometry?.points) {
+    try {
+      coords = decodePolyline(leg.legGeometry.points, leg.legGeometry.precision)
+    } catch {
+      coords = []
+    }
+  }
+  if (coords.length < 2) coords = [[leg.from.lon, leg.from.lat], [leg.to.lon, leg.to.lat]]
+  if (!coords.every(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))) return null
+  let m = 0
+  for (let i = 1; i < coords.length; i++) m += distance(coords[i - 1], coords[i])
+  return Math.round(m) || null
 }
 
 /** null = a vehicle we cannot show (e.g. a ferry), so the whole connection is dropped. */
@@ -62,7 +86,7 @@ function toLeg(leg: UpPlanLeg): JourneyLeg | null {
     to: placeName(leg.to),
     dep,
     arr,
-    distance: typeof leg.distance === 'number' ? Math.round(leg.distance) : null,
+    distance: walkDistance(leg),
   }
 }
 
