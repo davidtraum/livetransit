@@ -14,7 +14,7 @@ export type PlannerSettings = { modes: ModeGroup[]; options: PlanOptions }
 /**
  * Settings of the connection search, in two tabs so neither gets crowded: which vehicles the
  * connections may use (at least one; a switch for local and regional transport only), and the
- * options: changes, time per change, step-free, bicycle.
+ * options: changes, time per change, bicycle.
  */
 const props = defineProps<{ open: boolean; modes: ModeGroup[]; options: PlanOptions }>()
 const emit = defineEmits<{ close: []; apply: [settings: PlannerSettings] }>()
@@ -161,14 +161,6 @@ const tabs: { id: Tab; label: string }[] = [
             </button>
           </div>
         </div>
-
-        <button type="button" role="switch" class="switch-row" :aria-checked="draft.accessible" @click="set('accessible', !draft.accessible)">
-          <span class="switch-text">
-            <span class="switch-label">{{ t('planner.options.accessible') }}</span>
-            <span class="switch-sub">{{ t('planner.options.accessibleHint') }}</span>
-          </span>
-          <span class="switch" :class="{ on: draft.accessible }" aria-hidden="true" />
-        </button>
 
         <button type="button" role="switch" class="switch-row" :aria-checked="draft.bikes" @click="set('bikes', !draft.bikes)">
           <span class="switch-text">

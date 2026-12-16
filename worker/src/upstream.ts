@@ -294,11 +294,6 @@ export class Upstream {
     // 0 = direct connections only
     if (opts.maxTransfers !== undefined && opts.maxTransfers !== null) params.maxTransfers = opts.maxTransfers
     if (opts.transferTime) params.additionalTransferTime = opts.transferTime
-    if (opts.accessible) {
-      // walks without stairs; changes then follow the routed (OpenStreetMap) paths, where lifts and ramps are known
-      params.pedestrianProfile = 'WHEELCHAIR'
-      params.useRoutedTransfers = 'true'
-    }
     if (opts.cursor) params.pageCursor = opts.cursor
     return this.get('/api/v6/plan', params, 15_000)
   }

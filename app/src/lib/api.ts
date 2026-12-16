@@ -134,7 +134,6 @@ export function fetchPlan(q: PlanQuery, signal?: AbortSignal): Promise<JourneyPl
   if (o?.bikes) params.set('bikes', '1')
   if (o && o.maxTransfers !== null) params.set('maxTransfers', String(o.maxTransfers))
   if (o?.transferTime) params.set('transferTime', String(o.transferTime))
-  if (o?.accessible) params.set('accessible', '1')
   if (q.cursor) params.set('cursor', q.cursor)
   return getJson(`/api/plan?${params}`, signal)
 }

@@ -444,13 +444,10 @@ const it: Messages = {
       transferTime: 'Tempo per il cambio',
       transferTimeNormal: 'Normale',
       transferTimePlus: '+{n} min',
-      accessible: 'Senza gradini',
-      accessibleHint: 'Percorsi e cambi senza scale, con ascensore o rampa',
       summary: {
         direct: 'solo diretti',
         maxTransfers: 'max. 1 cambio | max. {n} cambi',
         transferTime: '+{n} min per il cambio',
-        accessible: 'senza gradini',
         bikes: 'con bici',
       },
       reset: 'Ripristina',

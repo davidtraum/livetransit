@@ -442,13 +442,10 @@ const de = {
       transferTime: 'Zeit zum Umsteigen',
       transferTimeNormal: 'Normal',
       transferTimePlus: '+{n} Min.',
-      accessible: 'Stufenfrei',
-      accessibleHint: 'Wege und Umstiege ohne Treppen, mit Aufzug oder Rampe',
       summary: {
         direct: 'nur direkt',
         maxTransfers: 'max. 1 Umstieg | max. {n} Umstiege',
         transferTime: '+{n} Min. Umstiegszeit',
-        accessible: 'stufenfrei',
         bikes: 'mit Fahrrad',
       },
       reset: 'Zurücksetzen',

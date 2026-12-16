@@ -325,7 +325,7 @@ function intParam(url: URL, name: string, max: number, fallback: number | null):
   return n <= max ? n : undefined
 }
 
-/** bikes=1, maxTransfers=0…10, transferTime=0…60 (minutes), accessible=1; null when a value is invalid. */
+/** bikes=1, maxTransfers=0…10, transferTime=0…60 (minutes); null when a value is invalid. */
 function parsePlanOptions(url: URL): PlanOptions | null {
   const maxTransfers = intParam(url, 'maxTransfers', MAX_TRANSFERS_LIMIT, null)
   const transferTime = intParam(url, 'transferTime', MAX_TRANSFER_TIME, 0)
@@ -334,7 +334,6 @@ function parsePlanOptions(url: URL): PlanOptions | null {
     bikes: url.searchParams.get('bikes') === '1',
     maxTransfers,
     transferTime,
-    accessible: url.searchParams.get('accessible') === '1',
   }
 }
 
@@ -344,7 +343,6 @@ function planOptionsKey(o: PlanOptions): string {
   if (o.bikes) key += '|bikes'
   if (o.maxTransfers !== null) key += `|maxTransfers:${o.maxTransfers}`
   if (o.transferTime) key += `|transferTime:${o.transferTime}`
-  if (o.accessible) key += '|accessible'
   return key
 }
 

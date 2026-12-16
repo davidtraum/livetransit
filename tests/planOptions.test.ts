@@ -4,13 +4,12 @@ import { DEFAULT_PLAN_OPTIONS, isDefaultPlanOptions, validPlanOptions } from '..
 describe('validPlanOptions', () => {
   it('keeps what makes sense and falls back to the defaults for the rest', () => {
     expect(validPlanOptions(null)).toEqual(DEFAULT_PLAN_OPTIONS)
-    expect(validPlanOptions({ bikes: true, maxTransfers: 0, transferTime: 10, accessible: true })).toEqual({
+    expect(validPlanOptions({ bikes: true, maxTransfers: 0, transferTime: 10 })).toEqual({
       bikes: true,
       maxTransfers: 0,
       transferTime: 10,
-      accessible: true,
     })
-    expect(validPlanOptions({ bikes: 'yes', maxTransfers: -1, transferTime: 2.5, accessible: 1 })).toEqual(DEFAULT_PLAN_OPTIONS)
+    expect(validPlanOptions({ bikes: 'yes', maxTransfers: -1, transferTime: 2.5 })).toEqual(DEFAULT_PLAN_OPTIONS)
     expect(validPlanOptions({ maxTransfers: 99, transferTime: 999 })).toEqual(DEFAULT_PLAN_OPTIONS)
   })
 

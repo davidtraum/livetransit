@@ -136,7 +136,6 @@ const optionsLabel = computed(() => {
   if (o.maxTransfers === 0) parts.push(t('planner.options.summary.direct'))
   else if (o.maxTransfers !== null) parts.push(t('planner.options.summary.maxTransfers', { n: o.maxTransfers }, o.maxTransfers))
   if (o.transferTime) parts.push(t('planner.options.summary.transferTime', { n: o.transferTime }))
-  if (o.accessible) parts.push(t('planner.options.summary.accessible'))
   if (o.bikes) parts.push(t('planner.options.summary.bikes'))
   return parts.join(' · ')
 })

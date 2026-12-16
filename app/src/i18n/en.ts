@@ -438,13 +438,10 @@ const en: Messages = {
       transferTime: 'Time to change',
       transferTimeNormal: 'Normal',
       transferTimePlus: '+{n} min',
-      accessible: 'Step-free',
-      accessibleHint: 'Walks and changes without stairs, with lifts or ramps',
       summary: {
         direct: 'direct only',
         maxTransfers: 'max. 1 change | max. {n} changes',
         transferTime: '+{n} min to change',
-        accessible: 'step-free',
         bikes: 'with bicycle',
       },
       reset: 'Reset',

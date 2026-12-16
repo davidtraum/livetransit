@@ -448,13 +448,10 @@ const pl: Messages = {
       transferTime: 'Czas na przesiadkę',
       transferTimeNormal: 'Normalny',
       transferTimePlus: '+{n} min',
-      accessible: 'Bez schodów',
-      accessibleHint: 'Dojścia i przesiadki bez schodów, z windą lub rampą',
       summary: {
         direct: 'tylko bezpośrednio',
         maxTransfers: 'maks. 1 przesiadka | maks. {n} przesiadki | maks. {n} przesiadek',
         transferTime: '+{n} min na przesiadkę',
-        accessible: 'bez schodów',
         bikes: 'z rowerem',
       },
       reset: 'Resetuj',

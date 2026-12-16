@@ -6,11 +6,9 @@ export type PlanOptions = {
   maxTransfers: number | null
   /** extra minutes reserved for every change */
   transferTime: number
-  /** walks and changes without stairs (lifts, ramps) */
-  accessible: boolean
 }
 
-export const DEFAULT_PLAN_OPTIONS: Readonly<PlanOptions> = { bikes: false, maxTransfers: null, transferTime: 0, accessible: false }
+export const DEFAULT_PLAN_OPTIONS: Readonly<PlanOptions> = { bikes: false, maxTransfers: null, transferTime: 0 }
 
 /** What the planner offers for the number of changes: any, at most 2, at most 1, direct only. */
 export const MAX_TRANSFER_CHOICES: readonly (number | null)[] = [null, 2, 1, 0]
@@ -31,9 +29,8 @@ export function validPlanOptions(o: unknown): PlanOptions {
     bikes: v.bikes === true,
     maxTransfers: intIn(v.maxTransfers, MAX_TRANSFERS_LIMIT),
     transferTime: intIn(v.transferTime, MAX_TRANSFER_TIME) ?? 0,
-    accessible: v.accessible === true,
   }
 }
 
 export const isDefaultPlanOptions = (o: PlanOptions) =>
-  !o.bikes && o.maxTransfers === null && o.transferTime === 0 && !o.accessible
+  !o.bikes && o.maxTransfers === null && o.transferTime === 0
