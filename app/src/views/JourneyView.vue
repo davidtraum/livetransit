@@ -703,6 +703,8 @@ function searchConnection() {
     @touchend="onTouchEnd"
     @touchcancel="onTouchEnd"
   >
+    <!-- covers the status bar, so the course does not scroll visibly beneath it (Android draws it see-through) -->
+    <div class="safe-cover" aria-hidden="true" />
     <!-- pull to refresh: the circle that comes down with the pull and turns while it loads -->
     <div
       v-if="pull > 0 || reloading"
@@ -1101,6 +1103,16 @@ function searchConnection() {
   max-width: 720px;
   margin: 0 auto;
   padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) 24px calc(var(--safe-left) + 12px);
+}
+
+.safe-cover {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--safe-top);
+  margin-bottom: calc(-1 * var(--safe-top));
+  background: var(--surface-soft);
+  pointer-events: none;
 }
 
 /* ---- pull to refresh ---- */
