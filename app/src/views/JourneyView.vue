@@ -1796,6 +1796,26 @@ button.change:focus-visible {
   flex-shrink: 0;
 }
 
+/* in the course: no way on from the last ride (the icon beside the text, the way to alternatives under it) */
+.gap-box {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 8px;
+  color: var(--red-dark);
+}
+
+.gap-box svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+}
+
+.gap-box .link {
+  grid-column: 2;
+  justify-self: start;
+}
+
 /* the step does not work: the way to another one, as big as it gets */
 .guide-search {
   justify-content: center;
