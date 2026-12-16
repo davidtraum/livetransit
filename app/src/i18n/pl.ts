@@ -647,8 +647,8 @@ const pl: Messages = {
       changesHint: 'Opóźnienia, odwołania, zmiany toru, zagrożone przesiadki',
       transfers: 'Wyjście, przesiadka, przyjazd',
       transfersHint: 'Tuż przed wyjściem i przed wysiadaniem',
-      checkin: 'Koniec zameldowania',
-      checkinHint: 'Gdy twoje zameldowanie się kończy',
+      checkin: 'Zameldowanie',
+      checkinHint: 'Przypomnienie o zameldowaniu przy odjeździe i gdy kończy się twoje zameldowanie',
       chat: 'Czat na pokładzie',
       chatHint: 'Nowe wiadomości w pojeździe, w którym jesteś zameldowany',
     },
@@ -691,6 +691,10 @@ const pl: Messages = {
       soon: 'Za {n} min w: {place}',
       now: 'Zaraz w: {place}',
       body: 'Przyjazd o {time}. Pamiętaj, żeby wysiąść.',
+    },
+    board: {
+      title: '{line} odjeżdża',
+      body: 'Zamelduj się teraz.',
     },
     checkin: {
       title: 'Zameldowanie zakończone',

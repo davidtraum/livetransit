@@ -92,7 +92,8 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
 - **Benachrichtigungen (nur in den Apps):** auch bei geschlossener App – wenn sich an der Fahrt etwas ändert (fällt aus,
   hält nicht, Anschluss gefährdet oder knapp, Gleiswechsel, Ankunft 5 min später oder wieder pünktlich, keine Weiterfahrt),
   10 min bevor man losmuss, 4 min vor jedem Umstieg („In 4 min umsteigen in …“ mit Anschluss, Gleis und Umsteigezeit) und
-  vor der Ankunft, bei Nachrichten im Chat an Bord und wenn der Check-in endet. Im Profil einzeln ein- und ausschaltbar;
+  vor der Ankunft, wenn ein Fahrzeug der Fahrt abfährt und man nicht darin eingecheckt ist („RE 4 fährt ab. Checke jetzt
+  ein.“), bei Nachrichten im Chat an Bord und wenn der Check-in endet. Im Profil einzeln ein- und ausschaltbar;
   gefragt wird beim ersten Start einer Fahrt oder einem Check-in. Ein Tipp öffnet die Fahrt bzw. den Chat
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
@@ -251,7 +252,7 @@ mit derselben Logik wie die App (`shared/journey.ts`) und entscheidet in `shared
 | --- | --- |
 | Änderungen an der Fahrt | neue Probleme (fällt aus, hält nicht, Anschluss gefährdet, Umstieg knapp, Gleiswechsel, keine Weiterfahrt), jedes nur einmal; Ankunft am Ziel um 5 min später oder früher als zuletzt gesagt |
 | Losgehen, Umsteigen, Ankunft | 10 min, bevor man losmuss (Fußweg eingerechnet), bis zur Abfahrt; 4 min vor der Ankunft an jedem Umstieg (mit Anschluss, Gleis, Umsteigezeit) und am Ziel |
-| Ende des Check-ins | wenn seine Zeit abläuft (wie die App ihn beenden würde) oder die App ihn im Hintergrund beendet (am Ausstieg, nicht mehr auf der Strecke, anderes Gerät) |
+| Check-in | wenn ein Fahrzeug der Fahrt abfährt (Live-Zeit) und man nicht darin eingecheckt ist, bis 5 min danach: „RE 4 fährt ab. Checke jetzt ein.“ (ein Tipp öffnet die Fahrt mit „Einchecken“); Ende des Check-ins: wenn seine Zeit abläuft (wie die App ihn beenden würde) oder die App ihn im Hintergrund beendet (am Ausstieg, nicht mehr auf der Strecke, anderes Gerät) |
 | Chat an Bord | jede Nachricht der anderen im Fahrzeug, in dem man eingecheckt ist (der `ChatRoom` sagt den angemeldeten Geräten Bescheid) |
 
 Wie oft der Server schaut, richtet sich nach der Fahrt: jede Minute ab 45 min vor dem Start, davor alle 3 bzw. 30 min, und

@@ -76,7 +76,8 @@ describe('reminders', () => {
 
   it('keeps saying it until the first ride leaves, unless you are on board', () => {
     expect(kinds(fresh(view(plan(), min(-1))))).toEqual(['setOff'])
-    expect(kinds(fresh(view(plan(), min(0))))).toEqual([])
+    // then it is time to check in
+    expect(kinds(fresh(view(plan(), min(0))))).toEqual(['board'])
     const checkin = { tripId: 'ice', line: 'ICE 593', alightName: 'Mannheim Hbf', startedAt: min(-3), deadline: min(60) }
     expect(kinds(fresh(view(plan(), min(-2), { checkin })))).toEqual([])
   })
@@ -108,6 +109,33 @@ describe('reminders', () => {
   it('does not remind of a ride that falls out', () => {
     const j = plan({ ice: { cancelled: true } })
     expect(fresh(view(j, min(-10))).map(noteKey)).toEqual(['issue|cancelled|ice||'])
+  })
+})
+
+describe('check in now', () => {
+  it('says so when each ride leaves, for five minutes', () => {
+    expect(kinds(fresh(view(plan(), min(-0.5))))).toEqual(['setOff'])
+    const [n] = fresh(view(plan(), min(0)))
+    expect(n).toEqual({ kind: 'board', tripId: 'ice', line: 'ICE 593', mode: 'regional', stop: 'Frankfurt Hbf', time: min(0) })
+    expect(noteTopic(n)).toBe('checkin')
+    expect(kinds(fresh(view(plan(), min(4.9))))).toEqual(['board'])
+    expect(kinds(fresh(view(plan(), min(5))))).toEqual([])
+    // after the change, for the next ride
+    expect(fresh(view(plan(), min(50))).map(noteKey)).toEqual(['board|re'])
+  })
+
+  it('goes by the live departure, and not for a ride you are in or that falls out', () => {
+    const late = plan({ re: { from: stop('Mannheim Hbf', min(53), { scheduled: min(50), id: 'M2', track: '7' }) } })
+    expect(kinds(fresh(view(late, min(51))))).toEqual([])
+    expect(kinds(fresh(view(late, min(53))))).toEqual(['board'])
+    const checkin = { tripId: 're', line: 'RE 4', alightName: 'Karlsruhe Hbf', startedAt: min(49), deadline: min(100) }
+    expect(kinds(fresh(view(late, min(53), { checkin })))).toEqual([])
+    expect(kinds(fresh(view(plan({ re: { cancelled: true } }), min(50))))).toEqual(['issue'])
+  })
+
+  it('is looked at in time', () => {
+    const memory = remember(emptyMemory(), dueNotes(view(plan(), min(36))))
+    expect(nextCheck(view(plan(), min(49.5)), memory)).toBe(min(50))
   })
 })
 

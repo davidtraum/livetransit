@@ -74,6 +74,13 @@ describe('notePush', () => {
     expect(notePush({ ...setOff, walk: false, track: null }, ctx('en'))).toMatchObject({ title: 'ICE 593 leaves in 9 min', body: 'From Frankfurt Hbf at 09:45.' })
   })
 
+  it('asks to check in when a ride leaves', () => {
+    const board: Note = { kind: 'board', tripId: 're', line: 'RE 4 (4711)', mode: 'regional', stop: 'Mannheim Hbf', time: min(36) }
+    expect(notePush(board, ctx())).toMatchObject({ title: 'RE 4 fährt ab', body: 'Checke jetzt ein.', channel: 'checkin', tag: 'guide', data: { route: '/journey', kind: 'board' } })
+    // a bare number gets its kind of vehicle, as on the journey page
+    expect(notePush({ ...board, line: '460', mode: 'bus' }, ctx('en'))).toMatchObject({ title: 'Bus 460 is departing', body: 'Check in now.' })
+  })
+
   it('tells chat messages and the end of a check-in', () => {
     expect(notePush({ kind: 'chat', tripId: 'x', line: 'S 6', name: 'Ana', text: 'Wir stehen' }, ctx())).toMatchObject({
       title: 'Chat an Bord · S 6',
