@@ -5,7 +5,7 @@ import { ACCOUNT } from '../../shared/account'
 import { stopPlaceDhid } from '../../shared/dhid'
 import { bahnBookingUrl, parseTicketQuery, type TicketPlace } from '../../shared/tickets'
 import { cleanSavedState, SAVED } from '../../shared/saved'
-import { cleanWatchSync, DEVICE_ID, NOTIFY } from '../../shared/notify'
+import { APNS_TOKEN, cleanWatchSync, DEVICE_ID, NOTIFY } from '../../shared/notify'
 import type { AccountView, AuthConfig, ChatFeed, RideHistory, SignInResult } from '../../shared/types'
 import { parseRideInfo, parseToken, pictureType } from './account'
 import type { AccountResult } from './accountObject'
@@ -550,6 +550,24 @@ async function handleWatch(req: Request, env: Env): Promise<Response> {
   return json(JSON.stringify({ ok: true, push: true }))
 }
 
+/**
+ * POST /api/watch/live: the push token of the Live Activity of journey `key`
+ * on an iPhone (`device`), sent by the app's native part as soon as iOS hands
+ * it out: also for one started by push while the app is not running. 404 when
+ * the device has no such journey (any more).
+ */
+async function handleWatchLive(req: Request, env: Env): Promise<Response> {
+  const body = (await readJson(req)) as { device?: unknown; key?: unknown; token?: unknown } | null
+  if (!body || typeof body.device !== 'string' || !DEVICE_ID.test(body.device)) return error(400, 'invalid')
+  if (typeof body.key !== 'string' || !body.key || body.key.length > 4000) return error(400, 'invalid')
+  if (typeof body.token !== 'string' || !APNS_TOKEN.test(body.token)) return error(400, 'invalid')
+  const wait = watchSyncs.take(body.device, Date.now() / 1000)
+  if (wait > 0) return retryLater(429, 'too many updates', wait)
+  if (!parseServiceAccount(env.FCM_SERVICE_ACCOUNT)) return json(JSON.stringify({ ok: true, push: false }))
+  const known = await watchOf(env, body.device).liveToken(body.key, body.token)
+  return known ? json(JSON.stringify({ ok: true, push: true })) : error(404, 'no such journey')
+}
+
 /** POST /api/watch/stop: no more notifications for the device; everything it sent is deleted. */
 async function handleWatchStop(req: Request, env: Env): Promise<Response> {
   const body = (await readJson(req)) as { device?: unknown } | null
@@ -723,6 +741,7 @@ export default {
           if (path === '/api/chat/name') return await handleChatName(req, env)
           if (path === '/api/watch') return await handleWatch(req, env)
           if (path === '/api/watch/stop') return await handleWatchStop(req, env)
+          if (path === '/api/watch/live') return await handleWatchLive(req, env)
           if (path === '/api/auth/google') return await handleGoogleSignIn(req, env)
         }
       } catch (e) {

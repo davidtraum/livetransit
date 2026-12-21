@@ -4,6 +4,9 @@ import FirebaseMessagingPlugin
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // the journey live: Live Activities and their push tokens, also when iOS starts the app in the background
+        // for one the server started by push (LiveActivities.swift)
+        LiveActivities.shared.observe()
         return true
     }
 

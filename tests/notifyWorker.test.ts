@@ -22,8 +22,12 @@ const keysOf = (tree: Tree, prefix = ''): string[] =>
 
 describe('translate', () => {
   const i18n = createI18n({ legacy: false, locale: 'de', fallbackLocale: 'de', messages: { de, en, pl, it: italian }, pluralRules: { pl: polishPlural } })
-  const keys = [...keysOf((de as unknown as Tree).notify, 'notify.'), ...keysOf((de as unknown as Tree).current, 'current.')]
-  const params = { line: 'RE 4', place: 'Mannheim', goal: 'Karlsruhe', time: '09:50', track: '7', platform: 'Gleis 7', stop: 'Köln', name: 'Ana', text: 'Hallo', walk: '5 min', duration: '3 min', from: '1', to: '2', issue: 'x' }
+  const keys = [
+    ...keysOf((de as unknown as Tree).notify, 'notify.'),
+    ...keysOf((de as unknown as Tree).current, 'current.'),
+    ...keysOf((de as unknown as Tree).liveJourney, 'liveJourney.'),
+  ]
+  const params = { line: 'RE 4', place: 'Mannheim', goal: 'Karlsruhe', time: '09:50', track: '7', platform: 'Gleis 7', stop: 'Köln', name: 'Ana', text: 'Hallo', walk: '5 min', duration: '3 min', from: '1', to: '2', issue: 'x', m: 4, h: 1 }
 
   it.each(LOCALES)('reads the app texts as vue-i18n does (%s)', (locale) => {
     i18n.global.locale.value = locale
@@ -183,6 +187,8 @@ describe('JourneyWatch', () => {
 
   function setup() {
     const sent: { fid: string; title: string; body: string }[] = []
+    /** everything that went to FCM, the live updates included */
+    const messages: Record<string, any>[] = []
     let unregistered = false
     vi.stubGlobal(
       'fetch',
@@ -191,7 +197,8 @@ describe('JourneyWatch', () => {
         if (url.startsWith('https://fcm.googleapis.com/')) {
           if (unregistered) return new Response('{"error":{"status":"NOT_FOUND"}}', { status: 404 })
           const { message } = JSON.parse(String(init?.body))
-          sent.push({ fid: message.fid, ...message.notification })
+          messages.push(message)
+          if (message.notification) sent.push({ fid: message.fid, ...message.notification })
           return Response.json({ name: 'projects/x/messages/1' })
         }
         // the live data stays out of reach: the times the app sent count
@@ -211,7 +218,7 @@ describe('JourneyWatch', () => {
     }
     const state = fakeState()
     const watch = new JourneyWatch(state as never, env as never)
-    return { watch, state, sent, rooms, room, unregister: () => (unregistered = true) }
+    return { watch, state, sent, messages, rooms, room, unregister: () => (unregistered = true) }
   }
 
   const journey = journeyOf([
@@ -224,11 +231,12 @@ describe('JourneyWatch', () => {
     platform: 'android',
     locale: 'de',
     timeZone: 'Europe/Berlin',
-    topics: { changes: true, transfers: true, checkin: true, chat: true },
+    topics: { live: true, changes: true, transfers: true, checkin: true, chat: true },
     journey: { key: 'k1', journey, tail: null, incomplete: false, toLabel: 'Karlsruhe' },
     checkin: null,
     seen: null,
     ended: null,
+    live: null,
     ...over,
   })
 
@@ -259,7 +267,7 @@ describe('JourneyWatch', () => {
 
     const off = setup()
     vi.setSystemTime(min(77) * 1000)
-    await off.watch.sync(sync({ topics: { changes: true, transfers: false, checkin: true, chat: true } }))
+    await off.watch.sync(sync({ topics: { live: true, changes: true, transfers: false, checkin: true, chat: true } }))
     await off.watch.alarm()
     expect(off.sent).toEqual([])
   })
@@ -305,6 +313,151 @@ describe('JourneyWatch', () => {
     await watch.alarm()
     expect(state.data.size).toBe(0)
     expect(state.alarm()).toBeNull()
+  })
+
+  /* ---- the journey live ---- */
+
+  const android = { offset: 0, activity: null, activityKey: null, start: null }
+  const card = (m: Record<string, any>) => (m.data?.live ? JSON.parse(m.data.live) : null)
+
+  it('shows the journey live on Android, only when something changed', async () => {
+    vi.useFakeTimers({ now: min(-70) * 1000, toFake: ['Date'] })
+    const { watch, state, messages } = setup()
+    await watch.sync(sync({ live: android }))
+    await watch.alarm()
+    // too early: nothing yet, but a look by the time it starts
+    expect(messages).toEqual([])
+    expect(state.alarm()).toBeLessThanOrEqual(min(-60) * 1000)
+
+    vi.setSystemTime(min(-60) * 1000)
+    await watch.alarm()
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toMatchObject({ fid: 'cR_9dXeY0kZ3eW8xL1aB2c', android: { priority: 'HIGH', collapse_key: 'live' } })
+    expect(messages[0].notification).toBeUndefined()
+    expect(card(messages[0])).toMatchObject({ key: 'k1', tone: 'ok', title: 'ICE 593 ab Frankfurt Hbf', text: 'Abfahrt 09:00, Gleis 7', timer: min(0) })
+    // every minute while it shows
+    expect(state.alarm()).toBe(min(-59) * 1000)
+
+    vi.setSystemTime(min(-59) * 1000)
+    await watch.alarm()
+    expect(messages).toHaveLength(1)
+  })
+
+  it('puts its times on the clock of the device', async () => {
+    vi.useFakeTimers({ now: min(-30) * 1000, toFake: ['Date'] })
+    const { watch, messages } = setup()
+    await watch.sync(sync({ live: { ...android, offset: 90 } }))
+    await watch.alarm()
+    expect(card(messages[0])).toMatchObject({ at: min(-30) - 90, timer: min(0) - 90, start: min(0) - 90 })
+  })
+
+  it('sends no reminders of its own while live, only what breaks the journey', async () => {
+    vi.useFakeTimers({ now: min(36) * 1000, toFake: ['Date'] })
+    const { watch, sent, messages } = setup()
+    await watch.sync(sync({ live: android }))
+    await watch.alarm()
+    expect(sent).toEqual([])
+    expect(card(messages[0])).toMatchObject({ title: 'Nächster Umstieg in Mannheim Hbf', text: 'Ankunft 09:40 · Weiter mit RE 4 um 09:50, Gleis 7' })
+
+    // the connection cannot be made: that comes on its own too
+    const late = journeyOf([
+      ride('ice', 'ICE 593', stop('Frankfurt Hbf', min(0), { track: '7' }), stop('Mannheim Hbf', min(52), { scheduled: min(40) })),
+      ride('re', 'RE 4', stop('Mannheim Hbf', min(50), { track: '7' }), stop('Karlsruhe Hbf', min(80))),
+    ])
+    const broken = setup()
+    await broken.watch.sync(sync({ live: android, journey: { key: 'k1', journey: late, tail: null, incomplete: false, toLabel: 'Karlsruhe' } }))
+    await broken.watch.alarm()
+    expect(broken.sent.map((s) => s.title)).toEqual(['Anschluss in Mannheim Hbf gefährdet'])
+    expect(card(broken.messages.find((m) => m.data?.live)!)).toMatchObject({ tone: 'alert', title: 'Anschluss in Mannheim Hbf gefährdet' })
+  })
+
+  it('without the live topic, or before the app could show it, sends the reminders as before', async () => {
+    vi.useFakeTimers({ now: min(36) * 1000, toFake: ['Date'] })
+    const off = setup()
+    await off.watch.sync(sync({ live: android, topics: { live: false, changes: true, transfers: true, checkin: true, chat: true } }))
+    await off.watch.alarm()
+    expect(off.sent.map((s) => s.title)).toEqual(['In 4 min umsteigen in Mannheim Hbf'])
+    expect(off.messages.filter(card)).toEqual([])
+
+    const old = setup()
+    await old.watch.sync(sync({ live: null }))
+    await old.watch.alarm()
+    expect(old.sent.map((s) => s.title)).toEqual(['In 4 min umsteigen in Mannheim Hbf'])
+  })
+
+  it('puts the card of a journey away that is gone', async () => {
+    vi.useFakeTimers({ now: min(10) * 1000, toFake: ['Date'] })
+    const { watch, messages } = setup()
+    await watch.sync(sync({ live: android }))
+    await watch.alarm()
+    await watch.sync(sync({ live: android, journey: null }))
+    await watch.alarm()
+    expect(messages.map((m) => m.data)).toEqual([expect.objectContaining({ live: expect.any(String) }), { liveEnd: 'k1' }])
+  })
+
+  const TOKEN = 'ab'.repeat(32)
+  const START = 'cd'.repeat(32)
+  const ios = (over: Partial<NonNullable<WatchSync['live']>> = {}) => ({ offset: 0, activity: null, activityKey: null, start: START, ...over })
+
+  it('starts the Live Activity on iOS by push, then updates it through its own token', async () => {
+    vi.useFakeTimers({ now: min(-30) * 1000, toFake: ['Date'] })
+    const { watch, messages, sent } = setup()
+    await watch.sync(sync({ platform: 'ios', live: ios() }))
+    await watch.alarm()
+    expect(messages).toHaveLength(1)
+    expect(messages[0].apns).toMatchObject({
+      live_activity_token: START,
+      headers: { 'apns-priority': '10' },
+      payload: {
+        aps: {
+          event: 'start',
+          'attributes-type': 'JourneyAttributes',
+          attributes: { key: 'k1' },
+          alert: { title: 'ICE 593 ab Frankfurt Hbf', body: 'Abfahrt 09:00, Gleis 7' },
+          'content-state': { tone: 'ok', title: 'ICE 593 ab Frankfurt Hbf', timer: min(0), start: min(0) },
+        },
+      },
+    })
+
+    // no token yet: nothing more to send for a while
+    vi.setSystemTime(min(-28) * 1000)
+    await watch.alarm()
+    expect(messages).toHaveLength(1)
+
+    // the token comes in from the app
+    expect(await watch.liveToken('other', TOKEN)).toBe(false)
+    expect(await watch.liveToken('k1', TOKEN)).toBe(true)
+    await watch.alarm()
+    expect(messages).toHaveLength(2)
+    expect(messages[1].apns).toMatchObject({ live_activity_token: TOKEN, payload: { aps: { event: 'update', 'stale-date': min(80) + 600 } } })
+    expect(sent).toEqual([])
+  })
+
+  it('falls back to single notifications when a started Live Activity never says where it is', async () => {
+    vi.useFakeTimers({ now: min(-30) * 1000, toFake: ['Date'] })
+    const { watch, sent } = setup()
+    await watch.sync(sync({ platform: 'ios', live: ios() }))
+    await watch.alarm()
+    vi.setSystemTime(min(36) * 1000)
+    await watch.alarm()
+    expect(sent.map((s) => s.title)).toEqual(['In 4 min umsteigen in Mannheim Hbf'])
+  })
+
+  it('ends the Live Activity on arrival, the last state staying a little', async () => {
+    vi.useFakeTimers({ now: min(70) * 1000, toFake: ['Date'] })
+    const { watch, messages } = setup()
+    await watch.sync(sync({ platform: 'ios', live: ios({ activity: TOKEN, activityKey: 'k1' }) }))
+    await watch.alarm()
+    expect(messages[0].apns.payload.aps).toMatchObject({ event: 'update' })
+    vi.setSystemTime(min(81) * 1000)
+    await watch.alarm()
+    expect(messages[1].apns).toMatchObject({
+      live_activity_token: TOKEN,
+      payload: { aps: { event: 'end', 'dismissal-date': min(90), 'content-state': { tone: 'done', title: 'Angekommen in Karlsruhe' } } },
+    })
+    vi.setSystemTime(min(91) * 1000)
+    await watch.alarm()
+    expect(messages).toHaveLength(2)
   })
 })
 

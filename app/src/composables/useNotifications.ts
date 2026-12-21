@@ -10,6 +10,7 @@ import { deviceId } from '@/lib/device'
 import { loadJson, saveJson } from '@/lib/storage'
 import { checkin, checkinEnded } from './useCheckin'
 import { activeJourney, currentJourney, journeyViewOpen } from './useJourney'
+import { liveTarget, liveTargetKey, startLiveJourney } from './useLiveJourney'
 import { toast } from './useToast'
 
 /*
@@ -85,6 +86,7 @@ function payload(seen: boolean, ended: WatchSync['ended'] = null): WatchSync | n
     checkin: watched,
     seen: seen && a ? remember(emptyMemory(), dueNotes(view)) : null,
     ended,
+    live: liveTarget(),
   }
 }
 
@@ -138,6 +140,8 @@ function scheduleSync() {
 async function createChannels() {
   if (Capacitor.getPlatform() !== 'android') return
   const importance: Record<NoteTopic, Importance> = {
+    // the journey live: quiet, it stays and changes all the time
+    live: Importance.Low,
     changes: Importance.High,
     transfers: Importance.High,
     checkin: Importance.Default,
@@ -150,7 +154,7 @@ async function createChannels() {
         name: t(`notify.topics.${topic}`),
         description: t(`notify.topics.${topic}Hint`),
         importance: importance[topic],
-        vibration: true,
+        vibration: topic !== 'live',
       }),
     ),
   )
@@ -242,7 +246,9 @@ export function startNotifications(router: Router): () => void {
       const c = checkin.value
       return c ? `${c.tripId}|${c.alightIndex}|${c.startedAt}|${Math.round(c.deadline / 300)}` : null
     }
-    stops.push(watch([activeJourney, checkinKey, notifyTopics, currentLocale], () => scheduleSync()))
+    stops.push(watch([activeJourney, checkinKey, notifyTopics, currentLocale, liveTargetKey], () => scheduleSync()))
+    // the journey live in a notification that stays: on iOS a Live Activity, which needs no permission for notifications
+    stops.push(startLiveJourney(router, () => notifyTopics.value.live && (Capacitor.getPlatform() === 'ios' || notifyPermission.value === 'granted')))
     // the channel names follow the app language
     stops.push(watch(currentLocale, () => notifyPermission.value === 'granted' && void createChannels().catch(() => undefined)))
     // the first journey or check-in: the moment to ask for the permission

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { journeyOf, splitTail } from '../shared/journey'
 import {
+  alertWhileLive,
   cleanWatchSync,
   dueNotes,
   emptyMemory,
@@ -226,6 +227,31 @@ describe('memory', () => {
   })
 })
 
+describe('alertWhileLive', () => {
+  const issue = (kind: 'cancelled' | 'skipped' | 'missed' | 'tight' | 'track' | 'gap'): Note => ({
+    kind: 'issue',
+    issue: kind,
+    tripId: 'x',
+    line: 'RE 4',
+    place: 'Mannheim',
+    track: null,
+    rail: true,
+    minutes: null,
+    time: min(0),
+  })
+
+  it('lets through only what breaks the journey, and what is not about it', () => {
+    expect(['cancelled', 'skipped', 'missed', 'gap'].map((k) => alertWhileLive(issue(k as never)))).toEqual([true, true, true, true])
+    expect(alertWhileLive(issue('tight'))).toBe(false)
+    expect(alertWhileLive(issue('track'))).toBe(false)
+    expect(alertWhileLive({ kind: 'delay', minutes: 12, time: min(80), place: 'K' })).toBe(false)
+    expect(alertWhileLive({ kind: 'arrive', tripId: 'x', at: 'K', arrives: min(80) })).toBe(false)
+    expect(alertWhileLive({ kind: 'board', tripId: 'x', line: 'RE 4', mode: 'regional', stop: 'M', time: min(0) })).toBe(false)
+    expect(alertWhileLive({ kind: 'chat', tripId: 'x', line: 'RE 4', name: 'A', text: 'B' })).toBe(true)
+    expect(alertWhileLive({ kind: 'checkinEnd', tripId: 'x', startedAt: 0, line: 'RE 4', stop: 'K', reason: 'timeout' })).toBe(true)
+  })
+})
+
 describe('cleanWatchSync', () => {
   const base = {
     device: 'abcdef12-3456',
@@ -239,9 +265,20 @@ describe('cleanWatchSync', () => {
   it('takes a valid body, everything optional filled in', () => {
     const s = cleanWatchSync({ ...base, journey: { key: 'k', toLabel: 'Karlsruhe', journey: plan(), tail: null }, seen: { keys: ['a'], late: 6.4 } })
     expect(s).toMatchObject({ device: base.device, platform: 'android', locale: 'pl', timeZone: 'Europe/Warsaw', checkin: null, ended: null })
-    expect(s?.topics).toEqual({ changes: true, transfers: true, checkin: true, chat: false })
+    expect(s?.topics).toEqual({ live: true, changes: true, transfers: true, checkin: true, chat: false })
+    expect(s?.live).toBeNull()
     expect(s?.journey?.journey.legs).toHaveLength(5)
     expect(s?.seen).toEqual({ keys: ['a'], late: 6 })
+  })
+
+  it('takes how the device shows the journey live', () => {
+    const token = 'a1'.repeat(32)
+    expect(cleanWatchSync({ ...base, live: { offset: -2.5 } })?.live).toEqual({ offset: -2.5, activity: null, activityKey: null, start: null })
+    expect(cleanWatchSync({ ...base, live: { offset: 0, activity: token, activityKey: 'k', start: token } })?.live).toEqual({ offset: 0, activity: token, activityKey: 'k', start: token })
+    // a token without its journey, or one that is no APNs token, counts as none
+    expect(cleanWatchSync({ ...base, live: { offset: 0, activity: token } })?.live).toMatchObject({ activity: null, activityKey: null })
+    expect(cleanWatchSync({ ...base, live: { offset: 0, start: 'not a token' } })?.live).toMatchObject({ start: null })
+    expect(cleanWatchSync({ ...base, live: { offset: 'x' } })?.live).toBeNull()
   })
 
   it('turns down what is not one', () => {

@@ -12,12 +12,17 @@ import type { Journey, JourneyTransitLeg, JourneyWalkLeg, ModeGroup } from './ty
  * on the server (what to send). Words come later, in the device's language.
  */
 
-/** What can be switched on and off, each on its own. */
-export const NOTE_TOPICS = ['changes', 'transfers', 'checkin', 'chat'] as const
+/**
+ * What can be switched on and off, each on its own. `live` is the journey live
+ * in a notification that stays (shared/live.ts): while it shows, the other
+ * topics about the journey are in it, and only what breaks the journey comes
+ * on its own (`alertWhileLive`).
+ */
+export const NOTE_TOPICS = ['live', 'changes', 'transfers', 'checkin', 'chat'] as const
 export type NoteTopic = (typeof NOTE_TOPICS)[number]
 export type NoteTopics = Record<NoteTopic, boolean>
 
-export const ALL_TOPICS: NoteTopics = { changes: true, transfers: true, checkin: true, chat: true }
+export const ALL_TOPICS: NoteTopics = { live: true, changes: true, transfers: true, checkin: true, chat: true }
 
 export const NOTIFY = {
   /** "set off now" comes this long before you have to leave (walks to the first stop included) */
@@ -80,6 +85,16 @@ export type Note =
   | { kind: 'chat'; tripId: string; line: string; name: string; text: string }
 
 export type CheckinEndNote = 'arrived' | 'timeout' | 'off-route' | 'elsewhere'
+
+/** Problems that break the journey: a ride that falls out or does not stop, a connection that cannot be made, no way on. */
+const BREAKING: ReadonlySet<IssueKind> = new Set<IssueKind>(['cancelled', 'skipped', 'missed', 'gap'])
+
+/**
+ * Whether a note still comes on its own while the journey shows live: when a
+ * train or connection can no longer be reached, and what is not about the
+ * journey (chat, the end of the check-in). Everything else is in the live notification.
+ */
+export const alertWhileLive = (n: Note): boolean => (n.kind === 'issue' ? BREAKING.has(n.issue) : n.kind === 'chat' || n.kind === 'checkinEnd')
 
 export const noteTopic = (n: Note): NoteTopic =>
   n.kind === 'issue' || n.kind === 'delay'
@@ -335,6 +350,17 @@ export interface WatchedJourney {
   toLabel: string
 }
 
+/** How the device shows the journey live (null: not at all, e.g. switched off or not allowed). */
+export interface LiveTarget {
+  /** server clock minus device clock in seconds: the times of the live notification go out on the device's clock */
+  offset: number
+  /** iOS: push token of the Live Activity of the journey `activityKey` */
+  activity: string | null
+  activityKey: string | null
+  /** iOS 17.2 and later: the token to start a Live Activity by push */
+  start: string | null
+}
+
 export interface WatchSync {
   device: string
   /** where pushes go: the Firebase Installation ID of the app */
@@ -349,6 +375,8 @@ export interface WatchSync {
   seen: NoteMemory | null
   /** a check-in that ended on the device while the app was in the background */
   ended: Extract<Note, { kind: 'checkinEnd' }> | null
+  /** the journey live in a notification that stays: how this device does it */
+  live: LiveTarget | null
 }
 
 /** The random id of an install (lib/device.ts in the app). */
@@ -356,6 +384,8 @@ export const DEVICE_ID = /^[A-Za-z0-9-]{8,64}$/
 const FID = /^[\w:.-]{16,4096}$/
 const LOCALE = /^[a-z]{2}$/
 const TIME_ZONE = /^[A-Za-z0-9_+\-/]{1,64}$/
+/** APNs tokens (of a Live Activity, or to start one): hex */
+export const APNS_TOKEN = /^[0-9a-fA-F]{32,400}$/
 const END_REASONS: readonly CheckinEndNote[] = ['arrived', 'timeout', 'off-route', 'elsewhere']
 
 const str = (v: unknown, max = 300): v is string => typeof v === 'string' && v.length > 0 && v.length <= max
@@ -397,6 +427,15 @@ function cleanEnded(raw: unknown): WatchSync['ended'] {
   return { kind: 'checkinEnd', tripId: r.tripId, startedAt: r.startedAt, line: r.line, stop: r.stop, reason: r.reason as CheckinEndNote }
 }
 
+function cleanLive(raw: unknown): LiveTarget | null {
+  const r = obj(raw)
+  if (!r || !num(r.offset) || Math.abs(r.offset) > 7 * 24 * 3600) return null
+  const token = (v: unknown) => (typeof v === 'string' && APNS_TOKEN.test(v) ? v : null)
+  const activity = token(r.activity)
+  const activityKey = activity && str(r.activityKey, 4000) ? r.activityKey : null
+  return { offset: r.offset, activity: activityKey ? activity : null, activityKey, start: token(r.start) }
+}
+
 /** Validates the body of POST /api/watch; null if unusable. A broken journey or check-in counts as none. */
 export function cleanWatchSync(raw: unknown): WatchSync | null {
   const r = obj(raw)
@@ -415,5 +454,6 @@ export function cleanWatchSync(raw: unknown): WatchSync | null {
     checkin: r.checkin ? cleanCheckin(r.checkin) : null,
     seen: r.seen ? cleanMemory(r.seen) : null,
     ended: r.ended ? cleanEnded(r.ended) : null,
+    live: r.live ? cleanLive(r.live) : null,
   }
 }

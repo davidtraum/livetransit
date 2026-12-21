@@ -1,3 +1,4 @@
+import { activityState, type LiveCard } from '../../shared/live'
 import type { PushPlatform } from '../../shared/notify'
 
 /*
@@ -122,12 +123,16 @@ export function deadTarget(status: number, body: string): boolean {
   return /UNREGISTERED|registration token|installation id|\bfid\b/i.test(body)
 }
 
-export async function sendPush(sa: ServiceAccount, fid: string, platform: PushPlatform, p: Push): Promise<PushResult> {
+export function sendPush(sa: ServiceAccount, fid: string, platform: PushPlatform, p: Push): Promise<PushResult> {
+  return send(sa, fcmMessage(fid, platform, p, Date.now() / 1000))
+}
+
+async function send(sa: ServiceAccount, body: unknown): Promise<PushResult> {
   try {
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
       method: 'POST',
       headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
-      body: JSON.stringify(fcmMessage(fid, platform, p, Date.now() / 1000)),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(8000),
     })
     if (res.ok) return 'sent'
@@ -141,4 +146,62 @@ export async function sendPush(sa: ServiceAccount, fid: string, platform: PushPl
     console.warn('fcm send', e instanceof Error ? e.message : e)
     return 'failed'
   }
+}
+
+/* ---- the journey live (shared/live.ts) ---- */
+
+/**
+ * What goes to the live notification, its times on the device's clock:
+ * show (or update) the card, or put away the one of journey `key` (with its
+ * last state, if known). `start`: on iOS, the Live Activity is started by this
+ * push; `important`: what to do changed (iOS updates it right away then, else when it suits).
+ */
+export type LiveMessage = { kind: 'show'; card: LiveCard; start: boolean; important: boolean } | { kind: 'end'; key: string; card: LiveCard | null }
+
+/** The Swift type of the Live Activity's attributes (ios/App/Shared/JourneyAttributes.swift). */
+export const ACTIVITY_TYPE = 'JourneyAttributes'
+/** A live update that cannot be delivered within this time is dropped (a newer one follows anyway). */
+const LIVE_TTL = 10 * 60
+
+/**
+ * The request body for messages:send. Android gets a data message (its app
+ * draws the notification itself, see LiveNotification.java), iOS an ActivityKit
+ * push to the Live Activity's token (`token`), or to the token that starts one.
+ */
+export function liveFcmMessage(fid: string, platform: PushPlatform, m: LiveMessage, token: string | null, now: number) {
+  if (platform === 'android') {
+    const data: Record<string, string> = m.kind === 'show' ? { live: JSON.stringify(m.card) } : { liveEnd: m.key }
+    return { message: { fid, data, android: { priority: 'HIGH', ttl: `${LIVE_TTL}s`, collapse_key: 'live' } } }
+  }
+  const aps: Record<string, unknown> = { timestamp: Math.floor(now) }
+  if (m.kind === 'end') {
+    aps.event = 'end'
+    if (m.card) aps['content-state'] = activityState(m.card)
+    // the last state stays a little on the Lock Screen
+    aps['dismissal-date'] = Math.floor(m.card ? Math.max(m.card.until, m.card.at) : now)
+  } else {
+    aps.event = m.start ? 'start' : 'update'
+    aps['content-state'] = activityState(m.card)
+    aps['stale-date'] = Math.floor(m.card.until)
+    if (m.start) {
+      aps['attributes-type'] = ACTIVITY_TYPE
+      aps.attributes = { key: m.card.key }
+      aps.alert = { title: m.card.title, body: m.card.text }
+    }
+  }
+  const important = m.kind === 'end' || m.start || m.important
+  return {
+    message: {
+      fid,
+      apns: {
+        live_activity_token: token,
+        headers: { 'apns-priority': important ? '10' : '5', 'apns-expiration': String(Math.floor(now) + LIVE_TTL) },
+        payload: { aps },
+      },
+    },
+  }
+}
+
+export function sendLive(sa: ServiceAccount, fid: string, platform: PushPlatform, m: LiveMessage, token: string | null): Promise<PushResult> {
+  return send(sa, liveFcmMessage(fid, platform, m, token, Date.now() / 1000))
 }

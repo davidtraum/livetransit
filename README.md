@@ -97,6 +97,18 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Sekunden: die älteste Antwort der Fahrten, die noch geladen werden). Gespeichert wird die Fahrt auf dem
   Gerät (`livetransit.journey`), eine Stunde nach der Ankunft verschwindet sie; mit Benachrichtigungen kennt sie auch der
   Server, bis sie vorbei ist
+- **Fahrt live (nur in den Apps):** Die laufende Fahrt steht ständig in einer Benachrichtigung, die bleibt – auf Android
+  oben in der Mitteilungsleiste (ab Android 16 als „Live-Update“ mit Chip in der Statusleiste), auf dem iPhone als
+  Live-Aktivität auf dem Sperrbildschirm und in der Dynamic Island. Ab einer Stunde vor dem Losgehen bis zehn Minuten
+  nach der Ankunft: oben Ziel und Ankunft (mit Verspätung), darunter, was jetzt zu tun ist („Losgehen zu …“,
+  „Einsteigen in RE 4“, „Umsteigen in …“, „Nächster Umstieg in …“, „Ankunft in …“, an Bord kurz nach der Abfahrt
+  „Sitzt du in RE 4?“), mit Linie, Zeit und Gleis, einem Countdown bis zu diesem Moment und einem Fortschrittsbalken
+  über die ganze Fahrt (Fahrten in der Farbe ihres Verkehrsmittels, Umstiege als Punkte). Probleme färben sie orange
+  (knapp, Gleiswechsel, 5 min und mehr zu spät) oder rot (fällt aus, hält nicht, Anschluss nicht zu schaffen, keine
+  Weiterfahrt); ein rotes Problem steht dann als Titel da. Ein Tipp öffnet die Fahrt. Solange sie live angezeigt wird,
+  kommen einzelne Benachrichtigungen zur Fahrt nur noch, wenn ein Zug oder Anschluss nicht mehr zu erreichen ist (dazu
+  wie bisher Chat und Ende des Check-ins). Im Profil abschaltbar („Fahrt live“); weggewischt bleibt sie für diese
+  Fahrt weg
 - **Benachrichtigungen (nur in den Apps):** auch bei geschlossener App – wenn sich an der Fahrt etwas ändert (fällt aus,
   hält nicht, Anschluss gefährdet oder knapp, Gleiswechsel, Ankunft 5 min später oder wieder pünktlich, keine Weiterfahrt),
   10 min bevor man losmuss, 4 min vor jedem Umstieg („In 4 min umsteigen in …“ mit Anschluss, Gleis und Umsteigezeit) und
@@ -158,8 +170,9 @@ berechnete Position.
 | `GET /api/chat?trip=…&after=…` | Chat eines Fahrzeugs: Nachrichten nach Nummer `after` (höchstens die letzten 100) | – |
 | `POST /api/chat` | Nachricht senden (`trip`, `device`, `name`, `text`); 422 mit `fields`, wenn Name oder Text anstößig ist | – |
 | `POST /api/chat/name` | Anzeigenamen vorab prüfen lassen | – |
-| `POST /api/watch` | Benachrichtigungen: Push-Ziel (FID), Plattform, Sprache, Zeitzone, Themen, Fahrt und Check-in eines Geräts (`device`); `push: false`, wenn der Server keine schickt | – |
+| `POST /api/watch` | Benachrichtigungen: Push-Ziel (FID), Plattform, Sprache, Zeitzone, Themen, Fahrt und Check-in eines Geräts (`device`), dazu wie es die Fahrt live zeigt (`live`: Uhrabweichung, auf dem iPhone die Tokens der Live-Aktivität); `push: false`, wenn der Server keine schickt | – |
 | `POST /api/watch/stop` | Keine Benachrichtigungen mehr für `device`; der Server vergisst alles dazu | – |
+| `POST /api/watch/live` | iPhone: Push-Token der Live-Aktivität (`token`) der Fahrt `key` eines Geräts (`device`), vom nativen Teil der App; 404, wenn das Gerät diese Fahrt nicht (mehr) hat | – |
 | `GET /api/auth/config` | Google-Client-IDs für die Anmeldung (`null` = nicht eingerichtet) | 5 min |
 | `POST /api/auth/google` | Google-ID-Token (`credential`) gegen eine eigene Session tauschen → `token` + Account | – |
 | `POST /api/auth/logout` | Session dieses Geräts beenden | – |
@@ -271,6 +284,7 @@ mit derselben Logik wie die App (`shared/journey.ts`) und entscheidet in `shared
 | Losgehen, Umsteigen, Ankunft | 10 min, bevor man losmuss (Fußweg eingerechnet), bis zur Abfahrt; 4 min vor der Ankunft an jedem Umstieg (mit Anschluss, Gleis, Umsteigezeit) und am Ziel |
 | Check-in | wenn ein Fahrzeug der Fahrt abfährt (Live-Zeit) und man nicht darin eingecheckt ist, bis 5 min danach: „RE 4 fährt ab. Checke jetzt ein.“ (ein Tipp öffnet die Fahrt mit „Einchecken“); Ende des Check-ins: wenn seine Zeit abläuft (wie die App ihn beenden würde) oder die App ihn im Hintergrund beendet (am Ausstieg, nicht mehr auf der Strecke, anderes Gerät) |
 | Chat an Bord | jede Nachricht der anderen im Fahrzeug, in dem man eingecheckt ist (der `ChatRoom` sagt den angemeldeten Geräten Bescheid) |
+| Fahrt live | die Fahrt in einer Benachrichtigung, die bleibt (siehe unten); solange sie läuft, gehen von den Themen oben zur Fahrt nur Ausfall, Halt fällt aus, Anschluss nicht zu schaffen und keine Weiterfahrt einzeln raus (`alertWhileLive`), der Rest steht in ihr |
 
 Wie oft der Server schaut, richtet sich nach der Fahrt: jede Minute ab 45 min vor dem Start, davor alle 3 bzw. 30 min, und
 genau dann, wenn eine Erinnerung fällig wird. Was die Fahrt-Seite zeigt, wenn die App in den Hintergrund geht, gilt als
@@ -280,6 +294,27 @@ liest sie dort (`worker/src/notifyText.ts`). Auf Android gibt es pro Thema einen
 Systemeinstellungen abschalten. Ist eine Fahrt vorbei, vergisst der Server sie; alles andere, wenn alle Themen aus sind
 (`POST /api/watch/stop`), FCM das Ziel nicht mehr kennt oder sich das Gerät drei Tage nicht meldet.
 
+**Fahrt live** (`shared/live.ts`): Was die Benachrichtigung zeigt, rechnen App und Server mit derselben Logik aus
+(`liveCard`): eine „Karte“ mit Kopfzeile, Titel, Text, Linie, Countdown-Ziel, Beginn und Ende der Fahrt, ihren
+Abschnitten und Umstiegen – die Wörter schon in der Sprache des Geräts (Texte `liveJourney.*`), die Zeiten auf seiner
+Uhr (die App schickt ihre Abweichung von der Serveruhr mit). Der native Teil zeichnet sie nur. Läuft die App, bringt sie
+die Karte selbst auf den neuesten Stand (`useLiveJourney.ts`, Plugin `LiveJourney`); sonst schickt der Server sie, sobald
+sich etwas daran ändert: jede Minute und genau an den Momenten, an denen sie wechselt (Losgehen, Einsteigen, Abfahrt,
+Ankunft, `liveChangesAt`).
+
+- **Android:** eine laufende Benachrichtigung im Kanal „live“ (leise), gezeichnet von `LiveNotification.java`; ab
+  Android 16 als Live-Update (`setRequestPromotedOngoing`, `ProgressStyle`, Berechtigung
+  `POST_PROMOTED_NOTIFICATIONS`), davor mit einfachem Fortschrittsbalken. Der Server schickt die Karte als
+  Datennachricht (`data.live`, Weg damit: `data.liveEnd`), die `JourneyMessagingService` statt des Dienstes des
+  Messaging-Plugins annimmt (alles andere reicht sie an ihn weiter). Ein Alarm (ohne das Gerät zu wecken) schiebt den
+  Fortschrittsbalken jede Minute weiter und nimmt die Karte nach ihrer Zeit weg.
+- **iOS:** eine Live-Aktivität (`JourneyAttributes`, gezeichnet von der Widget-Extension `LiveJourney`, ab iOS 16.2).
+  Die App startet sie, wenn sie läuft; sonst startet sie der Server per Push (ab iOS 17.2, mit dem Push-to-Start-Token)
+  und aktualisiert sie über ihr eigenes Token (FCM mit `apns.live_activity_token`). Die Tokens gibt der native Teil der
+  App an die App (für ihren Abgleich) und direkt an den Server (`POST /api/watch/live`), damit auch eine im Hintergrund
+  gestartete Live-Aktivität ihre Updates bekommt. Kommt das Token nicht binnen 3 Minuten, schickt der Server wieder
+  einzelne Benachrichtigungen. Countdown und Fortschrittsbalken laufen von selbst.
+
 **Einrichten (einmalig):**
 
 1. In der [Firebase-Konsole](https://console.firebase.google.com) ein Projekt anlegen (am besten das Google-Cloud-Projekt der
@@ -288,7 +323,11 @@ Systemeinstellungen abschalten. Ist eine Fahrt vorbei, vergisst der Server sie; 
    dann an.
 3. **iOS:** `GoogleService-Info.plist` in Xcode in die Gruppe „App“ ziehen (Target „App“ angehakt). Bei Apple einen
    APNs-Schlüssel (.p8) anlegen und in Firebase unter Projekteinstellungen → Cloud Messaging hochladen. Die Fähigkeit „Push
-   Notifications“ steht schon in `App.entitlements`, „Background Modes → Remote notifications“ in der `Info.plist`.
+   Notifications“ steht schon in `App.entitlements`, „Background Modes → Remote notifications“ in der `Info.plist`. Für
+   die Live-Aktivität gibt es das Target `LiveJourney` (Widget-Extension, Bundle-ID `app.livetransit.LiveJourney`):
+   in Xcode dasselbe Team wie für die App wählen und bei neuen Versionen Version und Build wie bei der App setzen;
+   `NSSupportsLiveActivities` steht in der `Info.plist`. Der APNs-Schlüssel muss Live-Aktivitäten erlauben (ein
+   .p8-Schlüssel mit „Apple Push Notifications service“ kann das).
 4. **Worker:** in der Google-Cloud-Konsole einen Service-Account mit der Rolle „Firebase Cloud Messaging API Admin“ anlegen,
    einen JSON-Schlüssel erzeugen und als Secret hinterlegen. Ohne ihn antwortet `/api/watch` mit `push: false`, die App
    sagt dann im Profil, dass Benachrichtigungen auf dem Server noch nicht eingerichtet sind.

@@ -1,6 +1,27 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { LOCALES } from '../app/src/i18n/detect'
+import { LIVE_URL } from '../app/src/lib/liveJourney'
+import { MODE_STYLE } from '../app/src/lib/theme'
+import { activityState, type LiveCard } from '../shared/live'
+import { ACTIVITY_TYPE } from '../worker/src/fcm'
+
+const sampleCard: LiveCard = {
+  key: 'k',
+  at: 0,
+  tone: 'ok',
+  head: 'h',
+  title: 't',
+  text: 'x',
+  line: null,
+  mode: null,
+  timer: null,
+  start: 0,
+  end: 1,
+  parts: [],
+  marks: [],
+  until: 2,
+}
 
 // The iOS permission dialogs take their texts from Info.plist (English, the development region)
 // and from <locale>.lproj/InfoPlist.strings; they cannot come from the app's i18n files.
@@ -85,5 +106,67 @@ describe('push notifications', () => {
     expect(manifest).toMatch(/firebase_messaging_installation_id_enabled"\s*android:value="true"/)
     expect(manifest).toMatch(/default_notification_icon"\s*android:resource="@drawable\/ic_stat_notify"/)
     expect(existsSync(new URL('res/drawable/ic_stat_notify.xml', androidMain))).toBe(true)
+  })
+})
+
+// The journey live in a notification that stays (shared/live.ts): Android draws it itself
+// (LiveNotification.java), iOS as a Live Activity (widget extension LiveJourney).
+describe('live notification', () => {
+  const androidMain = new URL('../app/android/app/src/main/', import.meta.url)
+  const javaDir = new URL('java/com/traummedia/livetransit/', androidMain)
+  const manifest = readFileSync(new URL('AndroidManifest.xml', androidMain), 'utf8')
+  const java = (name: string) => readFileSync(new URL(name, javaDir), 'utf8')
+  const extension = new URL('../app/ios/App/LiveJourney/', import.meta.url)
+  const widget = readFileSync(new URL('JourneyLiveActivity.swift', extension), 'utf8')
+  const attributes = readFileSync(new URL('JourneyAttributes.swift', iosApp), 'utf8')
+  const project = readFileSync(new URL('../App.xcodeproj/project.pbxproj', iosApp), 'utf8')
+
+  const expected = Object.entries(MODE_STYLE)
+    .map(([mode, s]) => [mode, s.color.toLowerCase()])
+    .sort()
+
+  it('draws each kind of vehicle in the color of the app', () => {
+    const javaColors = [...java('LiveNotification.java').matchAll(/MODE_COLORS\.put\("(\w+)", Color\.parseColor\("(#[0-9a-fA-F]{6})"\)\)/g)].map((m) => [m[1], m[2].toLowerCase()])
+    expect(javaColors.sort()).toEqual(expected)
+    const swiftColors = [...widget.matchAll(/"(\w+)": 0x([0-9a-fA-F]{6})/g)].map((m) => [m[1], `#${m[2].toLowerCase()}`])
+    expect(swiftColors.sort()).toEqual(expected)
+  })
+
+  it('opens the journey when tapped', () => {
+    expect(java('LiveNotification.java')).toContain(`OPEN_URL = "${LIVE_URL}"`)
+    expect(widget).toContain(`URL(string: "${LIVE_URL}")`)
+    const scheme = LIVE_URL.split(':')[0]
+    expect(infoPlist).toMatch(new RegExp(`<key>CFBundleURLSchemes</key>\\s*<array>\\s*<string>${scheme}</string>`))
+  })
+
+  it('draws the server’s data messages on Android, the plugin’s service handing on the rest', () => {
+    expect(manifest).toMatch(/android:name="io\.capawesome\.capacitorjs\.plugins\.firebase\.messaging\.MessagingService"\s*tools:node="remove"/)
+    expect(manifest).toMatch(/android:name="\.JourneyMessagingService"[\s\S]*?com\.google\.firebase\.MESSAGING_EVENT/)
+    expect(manifest).toMatch(/android:name="\.LiveReceiver"/)
+    expect(manifest).toContain('android.permission.POST_PROMOTED_NOTIFICATIONS')
+    expect(java('JourneyMessagingService.java')).toMatch(/data\.get\("live"\)[\s\S]*data\.get\("liveEnd"\)[\s\S]*super\.onMessageReceived/)
+    expect(java('MainActivity.java')).toMatch(/registerPlugin\(LiveJourneyPlugin\.class\);\s*super\.onCreate/)
+    expect(java('LiveJourneyPlugin.java')).toContain('@CapacitorPlugin(name = "LiveJourney")')
+  })
+
+  it('keeps the Live Activity’s state as the server sends it', () => {
+    const fields = [...(attributes.match(/struct ContentState[^{]*\{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/var (\w+):/g)].map((m) => m[1])
+    expect(fields.sort()).toEqual(Object.keys(activityState(sampleCard)).sort())
+    expect(attributes).toContain(`struct ${ACTIVITY_TYPE}: ActivityAttributes`)
+    expect(attributes).toMatch(/var key: String/)
+  })
+
+  it('builds the widget extension into the iOS app and allows Live Activities', () => {
+    expect(infoPlist).toMatch(/<key>NSSupportsLiveActivities<\/key>\s*<true\/>/)
+    expect(project).toContain('productType = "com.apple.product-type.app-extension";')
+    expect(project).toContain('LiveJourney.appex in Embed Foundation Extensions')
+    expect(project).toContain('PRODUCT_BUNDLE_IDENTIFIER = app.livetransit.LiveJourney;')
+    for (const file of ['JourneyAttributes.swift', 'LiveJourneyPlugin.swift', 'LiveActivities.swift', 'LiveJourneyBundle.swift', 'JourneyLiveActivity.swift']) {
+      expect(project, file).toContain(`/* ${file} in Sources */`)
+    }
+    // both targets compile the attributes
+    expect(project.match(/\/\* JourneyAttributes\.swift in Sources \*\/,/g)).toHaveLength(2)
+    expect(readFileSync(new URL('CapacitorView.swift', iosApp), 'utf8')).toContain('registerPluginInstance(LiveJourneyPlugin())')
+    expect(readFileSync(new URL('AppDelegate.swift', iosApp), 'utf8')).toContain('LiveActivities.shared.observe()')
   })
 })

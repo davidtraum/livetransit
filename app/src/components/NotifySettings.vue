@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core'
 import { NOTE_TOPICS, type NoteTopic } from '@shared/notify'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { liveStatus } from '@/composables/useLiveJourney'
 import {
   notifyAvailable,
   notifyFailed,
@@ -16,6 +19,14 @@ import Icon from './Icon.vue'
 const { t } = useI18n()
 
 const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[topic])
+
+const ios = Capacitor.getPlatform() === 'ios'
+/** the journey live needs a device that can show it (iOS 16.2 and later) */
+const topics = computed(() => NOTE_TOPICS.filter((topic) => topic !== 'live' || liveStatus.value?.supported !== false))
+const hint = (topic: NoteTopic) => (topic !== 'live' ? null : ios ? t('notify.live.ios') : t('notify.topics.liveHint'))
+/** on, but not allowed in the system settings (iOS: Live Activities) */
+const liveOff = computed(() => notifyTopics.value.live && liveStatus.value?.supported === true && !liveStatus.value.enabled)
+const liveOn = computed(() => notifyTopics.value.live && liveStatus.value?.supported === true && liveStatus.value.enabled)
 </script>
 
 <template>
@@ -24,7 +35,7 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
     <div class="card notify">
       <div v-if="notifyPermission === 'granted'" class="topics" role="group" :aria-label="t('notify.title')">
         <button
-          v-for="topic in NOTE_TOPICS"
+          v-for="topic in topics"
           :key="topic"
           class="topic"
           type="button"
@@ -32,11 +43,16 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
           :aria-checked="notifyTopics[topic]"
           @click="toggle(topic)"
         >
-          <span class="topic-text">{{ t(`notify.topics.${topic}`) }}</span>
+          <span class="topic-text">
+            {{ t(`notify.topics.${topic}`) }}
+            <span v-if="hint(topic)" class="topic-hint">{{ hint(topic) }}</span>
+          </span>
           <span class="switch" :class="{ on: notifyTopics[topic] }"><span class="knob" /></span>
         </button>
       </div>
-      <p v-else-if="notifyPermission === 'denied'" class="note">{{ t('notify.denied') }}</p>
+      <p v-if="notifyPermission === 'granted' && liveOff" class="note">{{ t('notify.live.off') }}</p>
+      <p v-else-if="notifyPermission === 'granted' && liveOn" class="hint">{{ t('notify.live.only') }}</p>
+      <p v-if="notifyPermission === 'denied'" class="note">{{ t('notify.denied') }}</p>
       <button v-else-if="notifyPermission === 'prompt'" class="btn btn-primary" type="button" @click="requestNotifications">
         <Icon name="bell" /> {{ t('notify.allow') }}
       </button>
@@ -119,6 +135,23 @@ const toggle = (topic: NoteTopic) => setNotifyTopic(topic, !notifyTopics.value[t
   min-width: 0;
   font-size: 16px;
   font-weight: 600;
+}
+
+.topic-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-soft);
 }
 
 .switch {

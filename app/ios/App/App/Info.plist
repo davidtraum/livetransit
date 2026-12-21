@@ -35,6 +35,14 @@
 				<string>com.googleusercontent.apps.188559640677-frh5s4nvqfecikp7c3n8spq1el8t32gp</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.livetransit.journey</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>bahnpilot</string>
+			</array>
+		</dict>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
@@ -44,6 +52,10 @@
 	<array>
 		<string>remote-notification</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>FirebaseMessagingInstallationIdEnabled</key>
 	<true/>
 	<key>FirebaseAnalyticsCollectionEnabled</key>

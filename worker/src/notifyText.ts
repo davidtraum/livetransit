@@ -5,6 +5,7 @@ import it from '../../app/src/i18n/it'
 import pl from '../../app/src/i18n/pl'
 import { polishPlural } from '../../app/src/i18n/plural'
 import { splitLineName } from '../../shared/lineName'
+import type { LiveWords } from '../../shared/live'
 import { noteKey, noteTopic, NOTIFY, type Note, type NoteTopic } from '../../shared/notify'
 import { shortStation } from '../../shared/stationName'
 import type { Push } from './fcm'
@@ -57,8 +58,8 @@ export interface NoteContext {
   goal: string
 }
 
-const CHANNEL: Record<NoteTopic, string> = { changes: 'changes', transfers: 'transfers', checkin: 'checkin', chat: 'chat' }
-const THREAD: Record<NoteTopic, string> = { changes: 'journey', transfers: 'journey', checkin: 'checkin', chat: 'chat' }
+const CHANNEL: Record<NoteTopic, string> = { live: 'live', changes: 'changes', transfers: 'transfers', checkin: 'checkin', chat: 'chat' }
+const THREAD: Record<NoteTopic, string> = { live: 'journey', changes: 'journey', transfers: 'journey', checkin: 'checkin', chat: 'chat' }
 const END_KEY = { arrived: 'arrived', timeout: 'timeout', 'off-route': 'offRoute', elsewhere: 'elsewhere' } as const
 
 /** Short, stable tag for a key (APNs allows 64 bytes). */
@@ -76,6 +77,24 @@ function clock(locale: Locale, timeZone: string) {
     format = new Intl.DateTimeFormat(INTL_LOCALES[locale], { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })
   }
   return (t: number | null) => (t == null ? '' : format.format(new Date(t * 1000)))
+}
+
+/** The words of the live notification (shared/live.ts), in the language and time zone of the device. */
+export function liveWords(locale: Locale, timeZone: string): LiveWords {
+  const t = (key: string, params: Params = {}) => translate(locale, key, params)
+  const time = clock(locale, timeZone)
+  return {
+    t,
+    time: (epoch) => time(epoch),
+    // as formatDuration in the app
+    duration: (seconds) => {
+      const total = Math.max(0, Math.round(seconds / 60))
+      if (total < 60) return t('time.minutes', { m: total })
+      const h = Math.floor(total / 60)
+      const m = total % 60
+      return m ? t('time.hoursMinutes', { h, m }) : t('time.hours', { h })
+    },
+  }
 }
 
 /** Within this many seconds something counts as "now" rather than "in n min". */
