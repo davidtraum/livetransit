@@ -25,6 +25,11 @@ export function formatTime(epochSeconds: number | null | undefined): string {
   return new Date(epochSeconds * 1000).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
 
+/** "14:32:07" */
+export function formatTimeSeconds(epochSeconds: number): string {
+  return new Date(epochSeconds * 1000).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+}
+
 export function delayMinutes(actual: number | null, scheduled: number | null): number | null {
   if (actual == null || scheduled == null) return null
   return Math.round((actual - scheduled) / 60)

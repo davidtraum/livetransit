@@ -619,6 +619,7 @@ const it: Messages = {
       stop: 'Attendi a {stop}',
     },
     end: 'Termina il viaggio',
+    dataAt: 'Dati aggiornati alle {time}',
     done: 'Fatto',
     ended: 'Viaggio terminato.',
     adapted: 'Viaggio aggiornato: si prosegue con {line}.',

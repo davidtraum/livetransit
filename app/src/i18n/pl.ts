@@ -623,6 +623,7 @@ const pl: Messages = {
       stop: 'Czekaj na przystanku {stop}',
     },
     end: 'Zakończ podróż',
+    dataAt: 'Stan danych: {time}',
     done: 'Gotowe',
     ended: 'Podróż zakończona.',
     adapted: 'Podróż zaktualizowana: dalej z {line}.',

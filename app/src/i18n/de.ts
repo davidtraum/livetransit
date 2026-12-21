@@ -617,6 +617,7 @@ const de = {
       stop: 'Warten in {stop}',
     },
     end: 'Fahrt beenden',
+    dataAt: 'Datenstand: {time}',
     done: 'Fertig',
     ended: 'Fahrt beendet.',
     adapted: 'Fahrt angepasst: weiter mit {line}.',

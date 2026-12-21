@@ -19,6 +19,7 @@ import {
   endJourney,
   issueText,
   journeyArrival,
+  journeyDataAt,
   journeyNow,
   journeyPos,
   journeyProblems,
@@ -33,7 +34,7 @@ import { toast } from '@/composables/useToast'
 import { following, tripProgress } from '@/composables/useTrip'
 import { formatDistance, modeLabel } from '@/i18n'
 import { fetchTrip } from '@/lib/api'
-import { formatDuration, formatTime, serverNow } from '@/lib/clock'
+import { formatDuration, formatTime, formatTimeSeconds, serverNow } from '@/lib/clock'
 import {
   alternativesAfter,
   changeTimes,
@@ -1132,6 +1133,7 @@ function searchConnection() {
         </ol>
 
         <button class="end-btn" type="button" @click="end">{{ t('current.end') }}</button>
+        <p v-if="journeyDataAt" class="data-at">{{ t('current.dataAt', { time: formatTimeSeconds(journeyDataAt) }) }}</p>
 
         <AlternativesSheet :open="altOpen" :at="altAt" @close="closeAlternatives" @live="showOnMap" />
         <JourneyStationSheet :open="stationOpen" @close="closeStation" />
@@ -2335,6 +2337,14 @@ button.mid-name:focus-visible {
 
 .end-btn:hover {
   background: var(--surface);
+}
+
+.data-at {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-mute);
 }
 
 .chev {

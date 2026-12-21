@@ -13,11 +13,13 @@ import {
   joinCheckin,
   journeyCurrent,
   journeyExpiresAt,
+  journeyDataTime,
   journeyIssues,
   journeyOf,
   journeyPosition,
   journeyWithRide,
   liveJourney,
+  liveTripIds,
   nextStopIndex,
   plannedRide,
   rideOnTrip,
@@ -50,8 +52,6 @@ const TICK_MS = 10_000
 /** live data of the vehicles: this often while the tab is open, else less often */
 const REFRESH_OPEN_SECONDS = 30
 const REFRESH_SECONDS = 90
-/** a ride's live data is still loaded this long after it arrived */
-const AFTER_RIDE_SECONDS = 10 * 60
 
 export const activeJourney = shallowRef<ActiveJourney | null>(null)
 /** live data of the journey's vehicles, by trip id */
@@ -81,6 +81,11 @@ export const journeyBroken = computed(() => journeyProblems.value.some((i) => i.
 
 /** Some ride of the journey has live data (else it goes by the timetable only). */
 export const journeyRealtime = computed(() => !!currentJourney.value?.legs.some((l) => isRide(l) && l.realtime))
+
+/** When the live data shown is from (server time); null before any came. */
+export const journeyDataAt = computed(() =>
+  currentJourney.value ? journeyDataTime(currentJourney.value, journeyTrips.value, journeyNow.value) : null,
+)
 
 /** At the goal, with the walk to it: live and as planned. Unknown while the way there is missing. */
 export const journeyArrival = computed(() => {
@@ -279,10 +284,7 @@ async function loadTrips(force: boolean): Promise<boolean> {
   const have = journeyTrips.value
   // a journey far ahead is loaded once, then again when it comes close
   if (!force && !journeyCurrent(a, now) && Object.keys(have).length) return true
-  const ids = liveJourney(a.journey, have)
-    .legs.filter(isRide)
-    .filter((l) => (l.to.time ?? l.to.scheduled ?? 0) + AFTER_RIDE_SECONDS > now)
-    .map((l) => l.tripId)
+  const ids = liveTripIds(liveJourney(a.journey, have), now)
   if (!ids.length) return true
   const results = await Promise.allSettled(ids.map((id) => fetchTrip(id)))
   if (gen !== generation) return true

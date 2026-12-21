@@ -604,6 +604,30 @@ export function journeyCurrent(a: ActiveJourney, now: number): boolean {
   return now >= a.journey.dep - JOURNEY_LEAD_SECONDS && now <= end + 30 * 60
 }
 
+/** A ride's live data is still loaded this long after it arrived. */
+export const AFTER_RIDE_SECONDS = 10 * 60
+
+/** The vehicles whose live data is still loaded: of the rides that have not arrived (long) ago. `j` with its live data. */
+export function liveTripIds(j: Journey, now: number): string[] {
+  return j.legs
+    .filter(isRide)
+    .filter((l) => (l.to.time ?? l.to.scheduled ?? 0) + AFTER_RIDE_SECONDS > now)
+    .map((l) => l.tripId)
+}
+
+/**
+ * When the live data of the journey is from (server time, epoch seconds): the oldest answer
+ * of the vehicles still loaded, so one that could not be loaded again shows; once all rides
+ * are over, the newest answer. Null before any data came.
+ */
+export function journeyDataTime(j: Journey, trips: TripsById, now: number): number | null {
+  const loaded = (ids: string[]) => ids.map((id) => trips[id]?.generatedAt).filter((t): t is number => t != null)
+  const live = loaded(liveTripIds(j, now))
+  if (live.length) return Math.min(...live)
+  const all = loaded(j.legs.filter(isRide).map((l) => l.tripId))
+  return all.length ? Math.max(...all) : null
+}
+
 /** When the journey can be put away. */
 export function journeyExpiresAt(a: ActiveJourney): number {
   const end = Math.max(a.journey.arr, a.journey.scheduledArr) + (a.tail ? a.tail.arr - a.tail.dep : 0)

@@ -613,6 +613,7 @@ const en: Messages = {
       stop: 'Wait at {stop}',
     },
     end: 'End trip',
+    dataAt: 'Data as of {time}',
     done: 'Done',
     ended: 'Trip ended.',
     adapted: 'Trip updated: on with {line}.',

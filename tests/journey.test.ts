@@ -9,12 +9,14 @@ import {
   continueWith,
   joinCheckin,
   journeyCurrent,
+  journeyDataTime,
   journeyGuide,
   journeyIssues,
   journeyOf,
   journeyPosition,
   journeyWithRide,
   liveJourney,
+  liveTripIds,
   mergeRides,
   plannedRide,
   replanPoint,
@@ -501,6 +503,42 @@ describe('bestConnection', () => {
 
   it('skips what leaves before you are there', () => {
     expect(bestConnection([at(min(-10), min(20)), at(min(10), min(60))], min(0))).toMatchObject({ dep: min(10) })
+  })
+})
+
+describe('journeyDataTime', () => {
+  const reTrip = (generatedAt: number) =>
+    trip('re', 'RE 4', [tripStop('M2', 'Mannheim Hbf', null, min(50)), tripStop('K', 'Karlsruhe Hbf', min(80), null)], { generatedAt })
+
+  it('loads the rides that have not long arrived', () => {
+    expect(liveTripIds(plan(), min(0))).toEqual(['ice', 're'])
+    expect(liveTripIds(plan(), min(45))).toEqual(['ice', 're'])
+    expect(liveTripIds(plan(), min(55))).toEqual(['re'])
+    expect(liveTripIds(plan(), min(95))).toEqual([])
+  })
+
+  it('is unknown before any live data came', () => {
+    expect(journeyDataTime(plan(), {}, min(0))).toBeNull()
+  })
+
+  it('goes by the oldest answer still loaded', () => {
+    const trips = { ice: iceTrip(), re: reTrip(T + 31) }
+    expect(journeyDataTime(liveJourney(plan(), trips), trips, min(0))).toBe(T)
+  })
+
+  it('leaves out rides that are over', () => {
+    const trips = { ice: iceTrip(), re: reTrip(T + 31) }
+    expect(journeyDataTime(liveJourney(plan(), trips), trips, min(60))).toBe(T + 31)
+  })
+
+  it('skips vehicles not loaded yet', () => {
+    const trips = { re: reTrip(T + 7) }
+    expect(journeyDataTime(liveJourney(plan(), trips), trips, min(0))).toBe(T + 7)
+  })
+
+  it('takes the newest answer once every ride is over', () => {
+    const trips = { ice: iceTrip(), re: reTrip(T + 31) }
+    expect(journeyDataTime(liveJourney(plan(), trips), trips, min(120))).toBe(T + 31)
   })
 })
 
