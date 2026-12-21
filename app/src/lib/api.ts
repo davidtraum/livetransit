@@ -76,9 +76,9 @@ async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, msg, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null, fields)
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal, auth = false): Promise<T> {
+async function getJson<T>(path: string, signal?: AbortSignal, auth = false, cache?: RequestCache): Promise<T> {
   const headers = { Accept: 'application/json' }
-  const res = await fetch(BASE + path, { signal, headers: auth ? withAuth(headers) : headers })
+  const res = await fetch(BASE + path, { signal, headers: auth ? withAuth(headers) : headers, cache })
   if (!res.ok) throw await toApiError(res)
   return (await res.json()) as T
 }
@@ -92,7 +92,9 @@ export function fetchTile(z: number, x: number, y: number, signal?: AbortSignal)
   return getJson(`/api/vehicles/${z}/${x}/${y}`, signal)
 }
 
-export function fetchTrip(id: string, signal?: AbortSignal): Promise<TripDetails> {
+/** `fresh`: loaded anew, past the caches of the browser and the server (pulled to refresh). */
+export function fetchTrip(id: string, signal?: AbortSignal, fresh = false): Promise<TripDetails> {
+  if (fresh) return getJson(`/api/trip?id=${encodeURIComponent(id)}&fresh=1`, signal, false, 'no-store')
   return getJson(`/api/trip?id=${encodeURIComponent(id)}`, signal)
 }
 

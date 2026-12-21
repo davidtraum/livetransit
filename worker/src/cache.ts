@@ -33,12 +33,18 @@ const failures = new Map<string, { error: unknown; expires: number }>()
 
 const CACHE_HOST = 'https://livetransit-cache.internal/'
 
+/**
+ * The value for `key`: from the cache, else made by `produce` and kept `ttlSeconds`.
+ * `refresh`: made anew even if cached (unless someone is making it right now), and
+ * replaces what was cached, so the next requests get it too.
+ */
 export async function cached(
   key: string,
   ttlSeconds: number,
   ctx: Waiter,
   produce: () => Promise<string>,
   errorTtlSeconds = 10,
+  { refresh = false }: { refresh?: boolean } = {},
 ): Promise<{ body: string; source: CacheSource }> {
   const lookup = () => {
     const t = Date.now()
@@ -49,7 +55,7 @@ export async function cached(
     return null
   }
 
-  const found = lookup()
+  const found = refresh ? null : lookup()
   if (found) return found
 
   // someone else is already on it: wait for their result instead of asking the upstream twice
@@ -66,7 +72,7 @@ export async function cached(
     const cacheKey = new Request(CACHE_HOST + encodeURIComponent(key))
     const edgeCache = await openEdgeCache()
 
-    const edge = await edgeCache?.match(cacheKey)
+    const edge = refresh ? undefined : await edgeCache?.match(cacheKey)
     if (edge) {
       const body = await edge.text()
       const expires = Number(edge.headers.get('x-expires')) || now + ttlSeconds * 1000

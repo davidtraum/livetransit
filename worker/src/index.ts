@@ -83,11 +83,12 @@ async function handleTile(z: number, x: number, y: number, env: Env, ctx: Execut
 /** A fallback tile must still cover at least this much of the future to be worth serving. */
 const STALE_MARGIN_SECONDS = 30
 
-async function handleTrip(id: string | null, env: Env, ctx: ExecutionContext): Promise<Response> {
+/** `fresh`: loaded anew instead of from the cache, and not kept by the browser (pulled to refresh). */
+async function handleTrip(id: string | null, fresh: boolean, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!id || id.length > 300) return error(400, 'missing trip id')
   try {
-    const { body, source } = await tripBody(id, env, ctx)
-    return json(body, { maxAge: 10, source })
+    const { body, source } = await tripBody(id, env, ctx, fresh)
+    return json(body, { maxAge: fresh ? undefined : 10, source })
   } catch (e) {
     if (e instanceof UpstreamError && (e.status === 404 || e.status === 400 || e.status === 422)) {
       return error(404, 'trip not found')
@@ -738,7 +739,7 @@ export default {
       const tile = path.match(/^\/api\/vehicles\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/)
       if (tile) return await handleTile(Number(tile[1]), Number(tile[2]), Number(tile[3]), env, ctx)
 
-      if (path === '/api/trip') return await handleTrip(url.searchParams.get('id'), env, ctx)
+      if (path === '/api/trip') return await handleTrip(url.searchParams.get('id'), url.searchParams.get('fresh') === '1', env, ctx)
       if (path === '/api/geocode') return await handleGeocode(req, url, env, ctx)
 
       const stopTile = path.match(/^\/api\/stops\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/)

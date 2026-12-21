@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { distance, positionAt, prepareSegment } from '../shared/geo'
 import { decodePolyline, encodePolyline, type LonLat } from '../shared/polyline'
 import type { TripDetails } from '../shared/types'
 import { matchesAllWords, searchOrigin, sortByDistance, toPlaceMatches } from '../worker/src/geocode'
+import worker from '../worker/src/index'
 import { buildTripDetails } from '../worker/src/trip'
-import type { UpItinerary, UpTripSegment } from '../worker/src/upstream'
+import { resetUpstreamState, type UpItinerary, type UpTripSegment } from '../worker/src/upstream'
 import { buildVehicles } from '../worker/src/vehicles'
 
 const iso = (s: number) => new Date(s * 1000).toISOString()
@@ -197,6 +198,54 @@ describe('buildTripDetails', () => {
     const cuts = [ends(d)[0][0], ...ends(d).map(([, end]) => end)]
     const expected = [xy(0, 0), xy(300, 0), xy(600, 3), xy(300, 6), xy(0, 6)]
     cuts.forEach((p, i) => expect(distance(p, expected[i])).toBeLessThan(2))
+  })
+})
+
+describe('GET /api/trip', () => {
+  const env = { UPSTREAM_BASE: 'https://upstream.test', USER_AGENT: 'test' } as Env
+  const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext
+  const run: UpItinerary = {
+    legs: [
+      {
+        mode: 'TRAM',
+        displayName: '12',
+        realTime: true,
+        from: { name: 'A', lat: 50, lon: 8, departure: iso(1000), scheduledDeparture: iso(1000) },
+        to: { name: 'B', lat: 50, lon: 8.1, arrival: iso(1100), scheduledArrival: iso(1100) },
+      },
+    ],
+  }
+  const get = async (path: string) => {
+    const res = await worker.fetch(new Request(`https://api.test${path}`) as Parameters<typeof worker.fetch>[0], env, ctx)
+    return { cache: res.headers.get('cache-control'), at: ((await res.json()) as TripDetails).generatedAt }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    resetUpstreamState()
+  })
+
+  it('loads a trip anew when pulled to refresh, and hands that out from then on', async () => {
+    // the start of a 15-second bucket
+    const t = 1_797_063_300
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(t * 1000)
+    const upstream = vi.fn(async () => Response.json(run))
+    vi.stubGlobal('fetch', upstream)
+
+    expect(await get('/api/trip?id=refresh-me')).toEqual({ cache: 'public, max-age=10', at: t })
+    vi.setSystemTime((t + 5) * 1000)
+    // within the bucket: from the cache
+    expect((await get('/api/trip?id=refresh-me')).at).toBe(t)
+    expect(upstream).toHaveBeenCalledTimes(1)
+
+    // pulled to refresh: anew, and not kept by the browser
+    expect(await get('/api/trip?id=refresh-me&fresh=1')).toEqual({ cache: 'no-store', at: t + 5 })
+    expect(upstream).toHaveBeenCalledTimes(2)
+    // the next ones in the bucket get the new answer
+    expect((await get('/api/trip?id=refresh-me')).at).toBe(t + 5)
+    expect(upstream).toHaveBeenCalledTimes(2)
   })
 })
 

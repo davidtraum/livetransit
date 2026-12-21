@@ -92,7 +92,9 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   Verbindung zum Ziel; findet sich keine, steht „Keine Weiterfahrt ab …“ im Verlauf. Das gilt für Check-ins nach der
   Auswahl, solange die Fahrt höchstens 2 Stunden voraus liegt oder läuft. Beim Einchecken markiert die Ausstiegsliste
   die Halte, die zur Fahrt passen („Deine Fahrt“). Live-Daten kommen über `/api/trip` je Fahrzeug, alle 30 s bei
-  offener Fahrt (oder ihrer Karte), sonst alle 90 s, nur für Fahrten, die noch nicht vorbei sind. Gespeichert wird die Fahrt auf dem
+  offener Fahrt (oder ihrer Karte), sonst alle 90 s, nur für Fahrten, die noch nicht vorbei sind; Herunterziehen lädt sie
+  sofort neu, an den Caches vorbei (`fresh=1`). Unter „Fahrt beenden“ steht, von wann die Daten sind (Datenstand mit
+  Sekunden: die älteste Antwort der Fahrten, die noch geladen werden). Gespeichert wird die Fahrt auf dem
   Gerät (`livetransit.journey`), eine Stunde nach der Ankunft verschwindet sie; mit Benachrichtigungen kennt sie auch der
   Server, bis sie vorbei ist
 - **Benachrichtigungen (nur in den Apps):** auch bei geschlossener App – wenn sich an der Fahrt etwas ändert (fällt aus,
@@ -145,7 +147,7 @@ berechnete Position.
 | Endpoint | Inhalt | Cache |
 | --- | --- | --- |
 | `GET /api/vehicles/{z}/{x}/{y}` | Fahrzeuge einer Kachel (z = 5, 7 oder 10) für die nächsten 4 Minuten | 60-s-Zeitfenster |
-| `GET /api/trip?id=…` | Eine Fahrt mit allen Halten (inkl. Gleiswechsel) und Streckenabschnitten (Live-Tracking, die Fahrt und ihre Karte) | 15–30 s |
+| `GET /api/trip?id=…` | Eine Fahrt mit allen Halten (inkl. Gleiswechsel) und Streckenabschnitten (Live-Tracking, die Fahrt und ihre Karte); `&fresh=1` lädt sie neu (Herunterziehen) und ersetzt den Cache-Eintrag, die DB-Tafeln behalten ihren Cache | 15–30 s |
 | `GET /api/geocode?q=…&lat=…&lon=…` | Haltestellen/Orte, Haltestellen zuerst, Dubletten entfernt | 1 Tag |
 | `GET /api/stops/12/{x}/{y}` | Bahnhöfe/Haltestellen einer z12-Kachel, Steige und Feeds je Station zusammengefasst | 1 Tag |
 | `GET /api/stop?id=…` | Station mit Verkehrsmitteln und Linien | 1 Tag |

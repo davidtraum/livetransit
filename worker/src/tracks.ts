@@ -34,9 +34,10 @@ export async function fillTracks(env: Env, ctx: Waiter, requests: () => TrackReq
 /**
  * One trip with all its stops (TripDetails as JSON), cached per 15-second
  * bucket: for GET /api/trip and for the notifications (JourneyWatch), so both
- * share one upstream call.
+ * share one upstream call. `fresh` (asked for by pulling to refresh): loaded
+ * anew, also within the bucket; the boards of DB keep their own cache.
  */
-export async function tripBody(id: string, env: Env, ctx: Waiter): Promise<{ body: string; source: CacheSource }> {
+export async function tripBody(id: string, env: Env, ctx: Waiter, fresh = false): Promise<{ body: string; source: CacheSource }> {
   const bucket = nowSeconds() - (nowSeconds() % 15)
   return cached(`v${CACHE_VERSION}:trip:${id}@${bucket}`, 30, ctx, async () => {
     const run = await new Upstream(env).trip(id)
@@ -44,5 +45,5 @@ export async function tripBody(id: string, env: Env, ctx: Waiter): Promise<{ bod
     const details = buildTripDetails(id, run)
     if (!details) throw new UpstreamError(404, 'trip has no transit leg')
     return JSON.stringify(details)
-  })
+  }, 10, { refresh: fresh })
 }

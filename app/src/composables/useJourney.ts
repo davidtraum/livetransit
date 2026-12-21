@@ -286,15 +286,17 @@ async function loadTrips(force: boolean): Promise<boolean> {
   if (!force && !journeyCurrent(a, now) && Object.keys(have).length) return true
   const ids = liveTripIds(liveJourney(a.journey, have), now)
   if (!ids.length) return true
-  const results = await Promise.allSettled(ids.map((id) => fetchTrip(id)))
+  // asked for (pulled to refresh): loaded anew, not from a cache
+  const results = await Promise.allSettled(ids.map((id) => fetchTrip(id, undefined, force)))
   if (gen !== generation) return true
   const next: Record<string, TripDetails> = { ...journeyTrips.value }
   let loaded = false
   results.forEach((r, i) => {
-    if (r.status === 'fulfilled') {
-      next[ids[i]] = r.value
-      loaded = true
-    }
+    if (r.status !== 'fulfilled') return
+    loaded = true
+    // a cache can still hand out an older answer than one loaded anew: that one stays
+    const had = next[ids[i]]
+    if (!had || r.value.generatedAt >= had.generatedAt) next[ids[i]] = r.value
   })
   journeyTrips.value = next
   return loaded
