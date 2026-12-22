@@ -239,9 +239,9 @@ const walkText = (w: JourneyWalkLeg) => {
           target="_blank"
           rel="noopener noreferrer"
           :title="t('journey.ticketsHint')"
+          :aria-label="t('journey.tickets')"
         >
           <Icon name="ticket" />
-          {{ t('journey.tickets') }}
         </a>
       </li>
       <template v-for="(s, si) in steps" :key="s.key">
@@ -886,6 +886,9 @@ const walkText = (w: JourneyWalkLeg) => {
 }
 
 .ticket-btn {
+  justify-content: center;
+  width: 42px;
+  padding: 0;
   text-decoration: none;
 }
 
