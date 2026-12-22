@@ -338,6 +338,12 @@ const it: Messages = {
   },
   settings: {
     title: 'Impostazioni',
+    theme: 'Aspetto',
+    themes: {
+      auto: 'Predefinito di sistema',
+      light: 'Chiaro',
+      dark: 'Scuro',
+    },
     account: 'Account',
   },
   stats: {
@@ -864,7 +870,7 @@ const it: Messages = {
   },
   privacy: {
     title: 'Informativa sulla privacy',
-    updated: 'Aggiornata al 16 dicembre 2026',
+    updated: 'Aggiornata al 22 dicembre 2026',
     intro: 'Bahnpilot mostra autobus e treni in tempo reale sulla mappa. Qui trovi quali dati vengono trattati, a che scopo e per quanto tempo. Niente pubblicità, niente tracciamento e nessuno strumento di analisi.',
     controllerTitle: 'Titolare del trattamento',
     controller: 'David Traum, e-mail: {email}',
@@ -881,7 +887,7 @@ const it: Messages = {
     accountTitle: 'Accesso con Google (facoltativo)',
     account: 'Se accedi con Google, Google ci trasmette l’ID dell’account, il nome, l’indirizzo e-mail e la foto del profilo. Conserviamo: l’ID dell’account, l’indirizzo e-mail (lo vedi solo tu), il tuo nome e la tua foto, i tuoi accessi (solo come checksum, scadono dopo 180 giorni di inattività), i tuoi viaggi degli ultimi cinque anni con linea, fermata di salita e di discesa, orari, ritardo e distanza percorsa (solo come numero), i tuoi punti e i collegamenti salvati (fino a un giorno dopo l’arrivo, così li vedi su tutti i tuoi dispositivi) – mai la tua posizione. Nel browser la pagina carica a questo scopo il servizio di accesso di Google, che può impostare cookie propri.',
     deviceTitle: 'Sul tuo dispositivo',
-    device: 'Nella memoria del dispositivo restano la lingua scelta, la porzione di mappa, i filtri, il tuo nome in chat, l’ID casuale del dispositivo, un check-in in corso, i collegamenti salvati, il viaggio che stai seguendo, le notifiche che vuoi ricevere e, se hai effettuato l’accesso, il tuo token di accesso.',
+    device: 'Nella memoria del dispositivo restano la lingua e l’aspetto scelti, la porzione di mappa, i filtri, il tuo nome in chat, l’ID casuale del dispositivo, un check-in in corso, i collegamenti salvati, il viaggio che stai seguendo, le notifiche che vuoi ricevere e, se hai effettuato l’accesso, il tuo token di accesso.',
     legalTitle: 'Base giuridica e destinatari',
     legal: 'Trattiamo i dati per offrirti le funzioni che usi (art. 6, par. 1, lett. b GDPR) e per un funzionamento sicuro e senza abusi (art. 6, par. 1, lett. f GDPR). Cloudflare, Google e TypeSafe possono trattare dati anche fuori dall’UE. I tuoi dati non vengono venduti né usati per pubblicità.',
     rightsTitle: 'Cancellazione e i tuoi diritti',

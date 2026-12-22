@@ -225,9 +225,9 @@ onBeforeUnmount(() => observer?.disconnect())
     <div class="screen" :style="screenStyle">
       <!-- the map: streets and water, then routes, you and the vehicles -->
       <svg class="map" viewBox="0 0 360 460" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-        <rect x="-300" y="-300" width="960" height="1060" fill="#f6f6f4" />
-        <path d="M-200 -200 H96 C116 10 90 44 52 48 S-60 58 -200 40 Z" fill="#e5eedf" />
-        <path d="M250 260 C240 200 300 190 560 196 V560 H250 Z" fill="#e5eedf" />
+        <rect x="-300" y="-300" width="960" height="1060" style="fill: var(--map-land)" />
+        <path d="M-200 -200 H96 C116 10 90 44 52 48 S-60 58 -200 40 Z" style="fill: var(--map-park)" />
+        <path d="M250 260 C240 200 300 190 560 196 V560 H250 Z" style="fill: var(--map-park)" />
         <path class="river" d="M262 -200 C246 -10 232 50 258 100 S326 190 292 260 S230 380 246 700" />
         <g class="streets">
           <path d="M-200 64 L560 34" />
@@ -443,14 +443,14 @@ onBeforeUnmount(() => observer?.disconnect())
 
 .river {
   fill: none;
-  stroke: #d5e4ee;
+  stroke: var(--map-water);
   stroke-width: 16;
   stroke-linecap: round;
 }
 
 .streets path {
   fill: none;
-  stroke: #fff;
+  stroke: var(--map-street);
   stroke-width: 6;
   stroke-linecap: round;
 }
@@ -558,7 +558,7 @@ onBeforeUnmount(() => observer?.disconnect())
   position: absolute;
   inset: 0;
   z-index: 3;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--scrim);
 }
 
 /* ---- sheets from the bottom (vehicles nearby, where to get off) ---- */
@@ -880,7 +880,7 @@ h3 {
 }
 
 .checkin-btn.on .riders {
-  background: rgb(255 255 255 / 0.7);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
 }
 
 .riders-icon {
@@ -1032,7 +1032,7 @@ h3 {
   margin-top: -14px;
   border: 0;
   background: var(--accent);
-  box-shadow: 0 0 0 4px #fff;
+  box-shadow: 0 0 0 4px var(--surface);
 }
 
 .stop.current .node::after {

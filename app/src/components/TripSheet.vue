@@ -649,7 +649,7 @@ header {
 }
 
 .checkin-btn.on .riders {
-  background: rgb(255 255 255 / 0.7);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
 }
 
 .riders-icon {
@@ -901,7 +901,7 @@ header {
   margin-top: -14px;
   border: 0;
   background: var(--accent);
-  box-shadow: 0 0 0 4px #fff;
+  box-shadow: 0 0 0 4px var(--surface);
 }
 
 .stop.current .node::after {

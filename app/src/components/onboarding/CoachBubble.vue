@@ -38,7 +38,7 @@ defineProps<{ text: string | null; success?: boolean }>()
   padding: 7px 14px 7px 12px;
   border-radius: 999px;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.2;
@@ -47,6 +47,7 @@ defineProps<{ text: string | null; success?: boolean }>()
 
 .bubble.success {
   background: var(--green);
+  color: #fff;
 }
 
 .dot {
@@ -54,7 +55,7 @@ defineProps<{ text: string | null; success?: boolean }>()
   height: 9px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #fff;
+  background: currentColor;
   animation: blink 1.2s ease-in-out infinite;
 }
 

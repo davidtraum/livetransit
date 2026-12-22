@@ -205,9 +205,9 @@ onBeforeUnmount(() => {
 
     <svg class="map" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet" @click="closeSearch">
       <!-- land, parks, river, streets -->
-      <rect x="-300" y="-300" width="900" height="900" fill="#f6f6f4" />
-      <path d="M-200 -200 H70 C90 0 70 36 34 40 S-60 50 -200 30 Z" fill="#e5eedf" />
-      <path d="M200 500 C190 290 240 258 300 262 S420 250 500 260 V500 Z" fill="#e5eedf" />
+      <rect x="-300" y="-300" width="900" height="900" style="fill: var(--map-land)" />
+      <path d="M-200 -200 H70 C90 0 70 36 34 40 S-60 50 -200 30 Z" style="fill: var(--map-park)" />
+      <path d="M200 500 C190 290 240 258 300 262 S420 250 500 260 V500 Z" style="fill: var(--map-park)" />
       <path class="river" d="M226 -200 C214 -40 200 40 222 80 S286 150 262 196 S186 260 204 500" />
       <g class="streets">
         <path d="M-200 60 L500 32" />
@@ -324,14 +324,14 @@ onBeforeUnmount(() => {
 
 .river {
   fill: none;
-  stroke: #d5e4ee;
+  stroke: var(--map-water);
   stroke-width: 16;
   stroke-linecap: round;
 }
 
 .streets path {
   fill: none;
-  stroke: #fff;
+  stroke: var(--map-street);
   stroke-width: 6;
   stroke-linecap: round;
 }
@@ -352,7 +352,7 @@ onBeforeUnmount(() => {
 }
 
 .station circle {
-  fill: #fff;
+  fill: var(--map-casing);
   stroke: var(--ink);
   stroke-width: 2.4;
 }
@@ -362,7 +362,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   fill: var(--ink-soft);
   paint-order: stroke;
-  stroke: #f6f6f4;
+  stroke: var(--map-land);
   stroke-width: 3px;
   stroke-linejoin: round;
 }

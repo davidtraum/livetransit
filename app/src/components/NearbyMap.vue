@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Map as MapLibreMap, setWorkerUrl, type GeoJSONSource, type MapMouseEvent, type PointLike } from 'maplibre-gl'
+import { Map as MapLibreMap, setWorkerUrl, type AddLayerObject, type GeoJSONSource, type MapMouseEvent, type PointLike } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { nearbyBounds, type NearbyStop } from '@shared/nearby'
 import type { UserPosition } from '@/composables/useGeolocation'
-import { BASE_STYLE_URL, brightenBaseStyle, LABEL_FONT } from '@/lib/mapStyle'
+import { theme } from '@/composables/useTheme'
+import { applyBaseStyle, BASE_STYLE_URL, LABEL_FONT, MAP_COLORS, recolorLayer, type MapColors } from '@/lib/mapStyle'
 import { MODE_STYLE } from '@/lib/theme'
 
 /**
@@ -26,7 +27,6 @@ const { t } = useI18n()
 
 setWorkerUrl(workerUrl)
 
-const INK = '#23272b'
 const ME = '#2577c8'
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 /** room around the stations, so markers and their names are not cut off at the edge */
@@ -54,7 +54,7 @@ function stopData(): GeoJSON.FeatureCollection {
         id: n.stop.id,
         name: n.stop.name,
         // the most important vehicle class, as the first dot in the list
-        color: n.stop.modes[0] ? MODE_STYLE[n.stop.modes[0]].color : INK,
+        color: n.stop.modes[0] ? MODE_STYLE[n.stop.modes[0]].color : MAP_COLORS[theme.value].ink,
         selected: n.stop.id === props.selected,
         rank,
       },
@@ -80,11 +80,8 @@ function updateMe() {
 
 const SELECTED = ['get', 'selected'] as ['get', string]
 
-function addLayers(m: MapLibreMap) {
-  m.addSource('me', { type: 'geojson', data: EMPTY })
-  m.addSource('nearby-stops', { type: 'geojson', data: EMPTY })
-
-  m.addLayer({
+function eachLayer(c: MapColors, add: (layer: AddLayerObject) => void) {
+  add({
     id: 'nearby-stop',
     type: 'circle',
     source: 'nearby-stops',
@@ -93,14 +90,14 @@ function addLayers(m: MapLibreMap) {
     layout: { 'circle-sort-key': ['-', 0, ['get', 'rank']] },
     paint: {
       'circle-radius': 7,
-      'circle-color': '#ffffff',
+      'circle-color': c.casing,
       'circle-stroke-color': ['get', 'color'],
       'circle-stroke-width': 3,
     },
   })
 
   // --- own position: above the stations, as on the big map ---
-  m.addLayer({
+  add({
     id: 'me-accuracy',
     type: 'circle',
     source: 'me',
@@ -114,7 +111,7 @@ function addLayers(m: MapLibreMap) {
       'circle-pitch-alignment': 'map',
     },
   })
-  m.addLayer({
+  add({
     id: 'me-dot',
     type: 'circle',
     source: 'me',
@@ -122,14 +119,14 @@ function addLayers(m: MapLibreMap) {
   })
 
   // --- the tapped station on top of everything ---
-  m.addLayer({
+  add({
     id: 'nearby-stop-halo',
     type: 'circle',
     source: 'nearby-stops',
     filter: SELECTED,
     paint: { 'circle-radius': 20, 'circle-color': ['get', 'color'], 'circle-opacity': 0.2 },
   })
-  m.addLayer({
+  add({
     id: 'nearby-stop-selected',
     type: 'circle',
     source: 'nearby-stops',
@@ -137,11 +134,11 @@ function addLayers(m: MapLibreMap) {
     paint: {
       'circle-radius': 10,
       'circle-color': ['get', 'color'],
-      'circle-stroke-color': '#ffffff',
+      'circle-stroke-color': c.casing,
       'circle-stroke-width': 3.5,
     },
   })
-  m.addLayer({
+  add({
     id: 'nearby-stop-label',
     type: 'symbol',
     source: 'nearby-stops',
@@ -156,9 +153,9 @@ function addLayers(m: MapLibreMap) {
       // where names collide, the one higher up in the list keeps its name
       'symbol-sort-key': ['get', 'rank'],
     },
-    paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+    paint: { 'text-color': c.ink, 'text-halo-color': c.casing, 'text-halo-width': 2 },
   })
-  m.addLayer({
+  add({
     id: 'nearby-stop-label-selected',
     type: 'symbol',
     source: 'nearby-stops',
@@ -172,7 +169,7 @@ function addLayers(m: MapLibreMap) {
       'text-max-width': 12,
       'text-allow-overlap': true,
     },
-    paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2.5 },
+    paint: { 'text-color': c.ink, 'text-halo-color': c.casing, 'text-halo-width': 2.5 },
   })
 }
 
@@ -232,11 +229,13 @@ onMounted(() => {
     console.error(e.error)
     failed.value = true
   })
+  m.once('style.load', () => applyBaseStyle(m, theme.value))
   m.on('load', () => {
     // the compact attribution starts expanded and would cover the stations at the bottom
     container.value?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
-    brightenBaseStyle(m)
-    addLayers(m)
+    m.addSource('me', { type: 'geojson', data: EMPTY })
+    m.addSource('nearby-stops', { type: 'geojson', data: EMPTY })
+    eachLayer(MAP_COLORS[theme.value], (layer) => m.addLayer(layer))
     updateMe()
     updateStops()
   })
@@ -247,6 +246,13 @@ onMounted(() => {
   }
 })
 
+watch(theme, (now) => {
+  const m = map
+  if (!m?.getLayer('background')) return // still loading: takes the theme of then
+  applyBaseStyle(m, now)
+  eachLayer(MAP_COLORS[now], (layer) => recolorLayer(m, layer))
+  updateStops()
+})
 watch(() => props.position, updateMe)
 watch(() => props.stops, updateStops)
 watch(
@@ -274,7 +280,7 @@ onBeforeUnmount(() => {
 .nearby-map {
   position: absolute;
   inset: 0;
-  background: #f6f6f4;
+  background: var(--map-land);
 }
 
 .canvas {

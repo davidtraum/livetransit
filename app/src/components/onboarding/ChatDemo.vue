@@ -173,8 +173,8 @@ onBeforeUnmount(() => clearTimeout(timer))
     <CoachBubble :text="bubble" :success="stage === 'sent'" />
 
     <svg class="map" viewBox="0 0 300 120" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-      <rect x="-300" y="-300" width="900" height="700" fill="#f6f6f4" />
-      <path d="M-200 -100 H70 C90 10 70 36 34 40 S-60 50 -200 30 Z" fill="#e5eedf" />
+      <rect x="-300" y="-300" width="900" height="700" style="fill: var(--map-land)" />
+      <path d="M-200 -100 H70 C90 10 70 36 34 40 S-60 50 -200 30 Z" style="fill: var(--map-park)" />
       <path class="river" d="M226 -200 C214 -40 200 40 222 80 S286 150 262 196" />
       <g class="streets">
         <path d="M-200 60 L500 32" />
@@ -201,7 +201,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           </span>
           <span class="msg-body">
             <span v-if="m.from" class="who">
-              <span class="who-name" :style="{ color: PEOPLE[m.from].color }">{{ name(m.from) }}</span>
+              <span class="who-name" :style="{ '--name': PEOPLE[m.from].color }">{{ name(m.from) }}</span>
               <span v-if="PEOPLE[m.from].level" class="lvl">{{ t('profile.level', { level: PEOPLE[m.from].level }) }}</span>
             </span>
             <span class="bubble">
@@ -248,14 +248,14 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 .river {
   fill: none;
-  stroke: #d5e4ee;
+  stroke: var(--map-water);
   stroke-width: 16;
   stroke-linecap: round;
 }
 
 .streets path {
   fill: none;
-  stroke: #fff;
+  stroke: var(--map-street);
   stroke-width: 6;
   stroke-linecap: round;
 }
@@ -389,6 +389,7 @@ header {
   white-space: nowrap;
   font-size: 11px;
   font-weight: 700;
+  color: color-mix(in srgb, var(--name) var(--name-mix), #fff);
 }
 
 .lvl {
@@ -420,7 +421,7 @@ header {
 
 .mine .bubble {
   border-radius: 16px 16px 6px 16px;
-  border-color: var(--green-dark);
+  border-color: color-mix(in srgb, var(--green) 77%, #000);
   background: var(--green);
   color: #fff;
 }

@@ -7,12 +7,14 @@ import { scene } from './scene'
  * The app in screenshot mode (shot.html, only served by the dev server): the
  * real app with the recorded data instead of the server, set up to show one
  * scene. ?scene=find|chat|live|gps&lang=de|en|pl|it&top=…&bottom=… (safe areas).
+ * Light, whatever the system says; &theme=dark shows it dark.
  */
 
 const params = new URLSearchParams(location.search)
 const sceneParam = params.get('scene')
 const sceneId: SceneId = isScene(sceneParam) ? sceneParam : 'find'
 const lang: Locale = LOCALES.includes(params.get('lang') as Locale) ? (params.get('lang') as Locale) : 'de'
+const theme = params.get('theme') === 'dark' ? 'dark' : 'light'
 const safeTop = Number(params.get('top') ?? 0)
 const safeBottom = Number(params.get('bottom') ?? 0)
 
@@ -46,6 +48,8 @@ installMemoryStorage(
   Object.fromEntries([
     ['livetransit.language', lang],
     pref('livetransit.language', lang),
+    ['livetransit.theme', theme],
+    pref('livetransit.theme', theme),
     pref('livetransit.onboarding', 99),
     ['livetransit.view', JSON.stringify({ center: VIEW[sceneId].onHero ? heroStop() : scene.center, zoom: VIEW[sceneId].zoom })],
     pref('livetransit.chat.room', { trip: trip.id, author: ME, read: 99 }),

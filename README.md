@@ -124,8 +124,8 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   (mit der Angabe, woraus: dieser Wochentag, Montag bis Freitag, alle Tage) und ein Diagramm über den Tag, umschaltbar pro
   Wochentag oder für alle zusammen. Ohne genug Messungen steht nichts da
 - **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
-  im Fahrzeug), die letzten eingecheckten Fahrten, Statistik, Sprache wählen, Account löschen. Angemeldet zeigt der Chat
-  an Bord Bild, Name und Level
+  im Fahrzeug), die letzten eingecheckten Fahrten, Statistik, Darstellung (hell, dunkel oder wie das System) und Sprache
+  wählen, Account löschen. Angemeldet zeigt der Chat an Bord Bild, Name und Level
 - **Statistik (im Profil):** Fahrten, Zeit an Bord, Strecke, Ø Verspätung bei Ankunft, Pünktlichkeit und Punkte für die
   letzten 12 Monate, ein Kalenderjahr oder alles („Gesamt“); Diagramme pro Monat (Fahrten, Zeit, Strecke, Verspätung,
   bei „Gesamt“ mit mehr als 24 Monaten pro Jahr) und pro Wochentag, Verkehrsmittel, häufigste Linien und Strecken,
@@ -152,7 +152,7 @@ tests/    Vitest-Tests für shared/ und die Worker-Transformationen
 | Fahrzeuge, Fahrten, Haltestellen, Abfahrten/Ankünfte, Suche | [Transitous](https://transitous.org) (öffentliche MOTIS-Instanz, europaweit, GTFS + Echtzeit) |
 | Ausstattung deutscher Bahnhöfe, Status von Aufzügen und Rolltreppen | [DB StaDa](https://developers.deutschebahn.com/db-api-marketplace/apis/product/stada) und [DB FaSta](https://developers.deutschebahn.com/db-api-marketplace/apis/product/fasta) (DB API Marketplace) |
 | Gleise von Regionalzügen und S-Bahnen in Deutschland, Live-Zeiten und Ausfälle von Zügen in Deutschland | [DB OpenBoards](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards) (DB API Marketplace); Gleise nur wo Transitous keins hat, Zeiten wo die DB eine Prognose hat |
-| Kartenkacheln | [OpenFreeMap](https://openfreemap.org) (OpenStreetMap), Style „Positron“, zur Laufzeit aufgehellt |
+| Kartenkacheln | [OpenFreeMap](https://openfreemap.org) (OpenStreetMap), Style „Positron“, zur Laufzeit für hell und dunkel umgefärbt |
 
 Wichtig: Die Positionen sind **aus Fahrplan- und Echtzeitdaten interpoliert** (Abfahrt/Ankunft je Halt inkl. Verspätung,
 entlang der echten Streckengeometrie). Es sind keine GPS-Positionen der Fahrzeuge. Ohne Echtzeitdaten zeigt die App
@@ -435,6 +435,18 @@ Im Profil lässt sie sich fest einstellen (wirkt sofort, auch ohne Anmeldung, ge
 - Zeiten, Daten und Zahlen werden passend zur Sprache formatiert (`intlLocale`, `formatDistance`, `formatNumber`)
 - Haltestellen- und Zielnamen kommen weiter von Transitous und werden nicht übersetzt
 
+### Hell und dunkel
+
+Unter Profil → Einstellungen → Darstellung: „Systemstandard“ (Vorgabe, folgt dem Gerät auch im laufenden Betrieb), „Hell“
+oder „Dunkel“, gespeichert auf dem Gerät (`app/src/composables/useTheme.ts`).
+
+- Farben sind CSS-Variablen in `app/src/styles/main.css`, die dunklen Werte unter `:root[data-theme='dark']`. In
+  Komponenten keine festen Farben für Flächen, Text und Linien, sondern diese Variablen; Text auf `--ink` nimmt `--on-ink`
+- Ein kleines Skript in `app/index.html` setzt `data-theme` vor dem ersten Bild, damit nichts hell aufblitzt
+- Die Karte bleibt derselbe Style und wird umgefärbt, ohne neu zu laden (`app/src/lib/mapStyle.ts`): Grundkarte,
+  Ebenen der App und die Ränder der Linien-Schilder
+- Die Store-Screenshots sind immer hell; `app/shot.html?…&theme=dark` zeigt eine Szene dunkel
+
 ## Entwicklung
 
 Voraussetzung: Node ≥ 22.19, für die Apps Node ≥ 24 (verlangt die Capacitor-CLI).
@@ -541,8 +553,8 @@ in den Apps (`SocialLogin.providers` in `capacitor.config.ts`).
   bleibt `app.livetransit`; eine neue ID wäre im Store eine neue App und bräuchte neue OAuth-Clients. Auch die Speicherschlüssel auf dem Gerät
   (`livetransit.*`) bleiben, sonst wären Anmeldung, gemerkte Verbindungen und Einstellungen nach dem Update weg.
 - **Ausrichtung:** Handys im Hochformat (wie die PWA), iPads drehen frei (große Android-Bildschirme ab Android 16 auch).
-- **Systemleisten:** dunkle Symbole auf hellem Grund (`SystemBars` in `capacitor.config.ts`), auch im Dark Mode des
-  Geräts. Auf Android zeichnet die App randlos, die Abstände kommen aus `env(safe-area-inset-*)`.
+- **Systemleisten:** dunkle Symbole auf hellem Grund, im Dunkelmodus der App umgekehrt (`styleSystemBars` in `App.vue`);
+  bis die App geladen ist, wie im System (`SystemBars` in `capacitor.config.ts`). Auf Android zeichnet die App randlos, die Abstände kommen aus `env(safe-area-inset-*)`.
 - **Version:** iOS in Xcode beim Target „App“ (Version/Build), Android in `app/android/app/build.gradle`
   (`versionName`/`versionCode`). Für jeden Store-Upload den Build bzw. `versionCode` hochzählen.
 

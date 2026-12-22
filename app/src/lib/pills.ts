@@ -32,7 +32,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath()
 }
 
-export function drawPill(mode: ModeGroup, line: string, size: PillSize): { image: ImageData; pixelRatio: number } {
+/** `outline`: MapColors.casing, keeps badges readable on any background and apart from each other. */
+export function drawPill(mode: ModeGroup, line: string, size: PillSize, outline: string): { image: ImageData; pixelRatio: number } {
   const style = MODE_STYLE[mode]
   const k = (size === 'lg' ? 1.3 : 1) * PIXEL_RATIO
   const fontPx = 12.5 * k
@@ -54,8 +55,7 @@ export function drawPill(mode: ModeGroup, line: string, size: PillSize): { image
   canvas.height = Math.ceil(bodyH + border * 2)
   ctx.font = font // resizing resets the context
 
-  // white outline keeps badges readable on any background
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = outline
   roundRect(ctx, 0, 0, canvas.width, canvas.height, radius + border)
   ctx.fill()
   ctx.fillStyle = style.color

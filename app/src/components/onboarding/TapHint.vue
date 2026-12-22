@@ -59,8 +59,9 @@
 }
 
 .hand path {
+  /* a white hand with a dark outline, in dark mode too */
   fill: #fff;
-  stroke: var(--ink);
+  stroke: #23272b;
   stroke-width: 2.2;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -69,7 +70,7 @@
 .hand .crease {
   fill: none;
   stroke-width: 1.6;
-  stroke: var(--ink-soft);
+  stroke: #5d646b;
 }
 
 @keyframes tap {

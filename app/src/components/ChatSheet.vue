@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
           </template>
           <span class="msg-body">
             <span v-if="m.author !== myAuthor && !grouped(i)" class="who">
-              <span class="who-name" :style="{ color: nameColor(m.author) }">{{ m.name }}</span>
+              <span class="who-name" :style="{ '--name': nameColor(m.author) }">{{ m.name }}</span>
               <span v-if="m.level" class="lvl">{{ t('profile.level', { level: m.level }) }}</span>
               <span
                 v-if="chatGps"
@@ -572,6 +572,7 @@ header {
   white-space: nowrap;
   font-size: 12px;
   font-weight: 700;
+  color: color-mix(in srgb, var(--name) var(--name-mix), #fff);
 }
 
 .legend {

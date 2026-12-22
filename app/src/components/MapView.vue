@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
-import { Map as MapLibreMap, setWorkerUrl, type GeoJSONSource, type MapMouseEvent, type PointLike } from 'maplibre-gl'
+import { Map as MapLibreMap, setWorkerUrl, type AddLayerObject, type GeoJSONSource, type MapMouseEvent, type PointLike } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -23,6 +23,7 @@ import { isDesktop } from '@/composables/useLayout'
 import { mapInstance, overlayInset, searchPin } from '@/composables/useMap'
 import { selectedStopId, stopInfo } from '@/composables/useStation'
 import { getStop, startStopLoading } from '@/composables/useStops'
+import { theme } from '@/composables/useTheme'
 import { toast } from '@/composables/useToast'
 import {
   following,
@@ -35,7 +36,7 @@ import {
 } from '@/composables/useTrip'
 import { getVehicle, hiddenModes, startVehicleLoading, vehicleFeatures } from '@/composables/useVehicles'
 import { t } from '@/i18n'
-import { BASE_STYLE_URL, brightenBaseStyle, LABEL_FONT } from '@/lib/mapStyle'
+import { applyBaseStyle, BASE_STYLE_URL, LABEL_FONT, MAP_COLORS, recolorLayer, type MapColors } from '@/lib/mapStyle'
 import { pickHit, type MapHit } from '@/lib/mapHit'
 import { drawPill, parsePillImageId, pillImageId } from '@/lib/pills'
 import { MODE_STYLE } from '@/lib/theme'
@@ -90,7 +91,6 @@ let journeyFocusPending = false
 const REFOCUS_MS = 3000
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-const INK = '#23272b'
 const LIVE = '#2f9e44'
 /** own position, the app's blue */
 const ME = '#2577c8'
@@ -127,13 +127,16 @@ function liveRadius(scale: number): ExpressionSpecification {
 const LIVE_FILTER = ['==', ['get', 'live'], true] as unknown as ExpressionSpecification
 const NO_JOURNEY_VEHICLE = ['==', ['get', 'id'], ''] as unknown as ExpressionSpecification
 
-function addLayers(m: MapLibreMap) {
+function addSources(m: MapLibreMap) {
   for (const id of ['stops', 'selected-stop', 'route', 'route-stops', 'journey-lines', 'journey-points', 'vehicles', 'search-pin', 'me', 'selected']) {
     m.addSource(id, { type: 'geojson', data: EMPTY })
   }
+}
 
+/** Everything the app draws on the map, bottom to top; again with other colors when the theme changes. */
+function eachLayer(c: MapColors, add: (layer: AddLayerObject) => void) {
   // --- stations: rail stations from MIN_STOP_ZOOM, bus & tram stops only further in ---
-  m.addLayer({
+  add({
     id: 'stops-local',
     type: 'circle',
     source: 'stops',
@@ -141,12 +144,12 @@ function addLayers(m: MapLibreMap) {
     filter: ['!', ['get', 'rail']],
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.5, 2.5, 17, 5],
-      'circle-color': '#ffffff',
-      'circle-stroke-color': '#9a9a9a',
+      'circle-color': c.casing,
+      'circle-stroke-color': c.stop,
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 14.5, 1.5, 17, 2],
     },
   })
-  m.addLayer({
+  add({
     id: 'stops-rail',
     type: 'circle',
     source: 'stops',
@@ -154,12 +157,12 @@ function addLayers(m: MapLibreMap) {
     layout: { 'circle-sort-key': ['get', 'importance'] },
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3, 14, 4.5, 17, 7],
-      'circle-color': '#ffffff',
-      'circle-stroke-color': INK,
+      'circle-color': c.casing,
+      'circle-stroke-color': c.ink,
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 15, 2.5],
     },
   })
-  m.addLayer({
+  add({
     id: 'stop-labels-local',
     type: 'symbol',
     source: 'stops',
@@ -174,9 +177,9 @@ function addLayers(m: MapLibreMap) {
       'text-max-width': 10,
       'symbol-sort-key': BY_IMPORTANCE,
     },
-    paint: { 'text-color': '#8a8a8a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+    paint: { 'text-color': c.stopText, 'text-halo-color': c.casing, 'text-halo-width': 1.5 },
   })
-  m.addLayer({
+  add({
     id: 'stop-labels-rail',
     type: 'symbol',
     source: 'stops',
@@ -191,39 +194,39 @@ function addLayers(m: MapLibreMap) {
       'text-max-width': 11,
       'symbol-sort-key': BY_IMPORTANCE,
     },
-    paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+    paint: { 'text-color': c.ink, 'text-halo-color': c.casing, 'text-halo-width': 2 },
   })
 
   // --- route of the selected vehicle ---
-  m.addLayer({
+  add({
     id: 'route-casing',
     type: 'line',
     source: 'route',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 5, 14, 12] },
+    paint: { 'line-color': c.casing, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 5, 14, 12] },
   })
-  m.addLayer({
+  add({
     id: 'route-line',
     type: 'line',
     source: 'route',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
-      'line-color': ['case', ['get', 'past'], '#d4d4d4', ['get', 'color']],
+      'line-color': ['case', ['get', 'past'], c.pastLine, ['get', 'color']],
       'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.5, 14, 6.5],
     },
   })
-  m.addLayer({
+  add({
     id: 'route-stops',
     type: 'circle',
     source: 'route-stops',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 5.5],
-      'circle-color': '#ffffff',
-      'circle-stroke-color': ['case', ['get', 'past'], '#c4c4c4', ['get', 'color']],
+      'circle-color': c.casing,
+      'circle-stroke-color': ['case', ['get', 'past'], c.pastRing, ['get', 'color']],
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 14, 3],
     },
   })
-  m.addLayer({
+  add({
     id: 'route-stop-labels',
     type: 'symbol',
     source: 'route-stops',
@@ -238,8 +241,8 @@ function addLayers(m: MapLibreMap) {
       'text-max-width': 12,
     },
     paint: {
-      'text-color': ['case', ['get', 'past'], '#979ea5', INK],
-      'text-halo-color': '#ffffff',
+      'text-color': ['case', ['get', 'past'], c.pastText, c.ink],
+      'text-halo-color': c.casing,
       'text-halo-width': 2,
     },
   })
@@ -247,52 +250,52 @@ function addLayers(m: MapLibreMap) {
   // --- the journey you are on ("Fahrt" › "Karte"): rides, walks between stations, stations; below the vehicles ---
   const JOURNEY_PAST = ['get', 'past'] as unknown as ExpressionSpecification
   const kindIs = (...kinds: string[]) => ['in', ['get', 'kind'], ['literal', kinds]] as unknown as ExpressionSpecification
-  m.addLayer({
+  add({
     id: 'journey-casing',
     type: 'line',
     source: 'journey-lines',
     filter: kindIs('ride'),
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 6, 14, 13] },
+    paint: { 'line-color': c.casing, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 6, 14, 13] },
   })
-  m.addLayer({
+  add({
     id: 'journey-walk',
     type: 'line',
     source: 'journey-lines',
     filter: kindIs('walk'),
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
-      'line-color': ['case', JOURNEY_PAST, '#c4c4c4', INK],
+      'line-color': ['case', JOURNEY_PAST, c.pastRing, c.ink],
       'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 4],
       // dots
       'line-dasharray': [0.1, 2],
     },
   })
-  m.addLayer({
+  add({
     id: 'journey-line',
     type: 'line',
     source: 'journey-lines',
     filter: kindIs('ride'),
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
-      'line-color': ['case', JOURNEY_PAST, '#d4d4d4', ['get', 'color']],
+      'line-color': ['case', JOURNEY_PAST, c.pastLine, ['get', 'color']],
       'line-width': ['interpolate', ['linear'], ['zoom'], 6, 3, 14, 7],
     },
   })
-  m.addLayer({
+  add({
     id: 'journey-stops',
     type: 'circle',
     source: 'journey-points',
     filter: kindIs('stop'),
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 5],
-      'circle-color': '#ffffff',
-      'circle-stroke-color': ['case', JOURNEY_PAST, '#c4c4c4', ['get', 'color']],
+      'circle-color': c.casing,
+      'circle-stroke-color': ['case', JOURNEY_PAST, c.pastRing, ['get', 'color']],
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 14, 3],
     },
   })
   // start and goal filled, changes as a ring
-  m.addLayer({
+  add({
     id: 'journey-stations',
     type: 'circle',
     source: 'journey-points',
@@ -300,12 +303,12 @@ function addLayers(m: MapLibreMap) {
     layout: { 'circle-sort-key': ['-', 0, ['get', 'rank']] },
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 6, 14, 9],
-      'circle-color': ['case', kindIs('change'), '#ffffff', JOURNEY_PAST, '#9aa0a6', INK],
-      'circle-stroke-color': ['case', kindIs('change'), ['case', JOURNEY_PAST, '#b4b4b4', INK], '#ffffff'],
+      'circle-color': ['case', kindIs('change'), c.casing, JOURNEY_PAST, c.pastDot, c.ink],
+      'circle-stroke-color': ['case', kindIs('change'), ['case', JOURNEY_PAST, c.pastChange, c.ink], c.casing],
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 6, 3, 14, ['case', kindIs('change'), 4, 3]],
     },
   })
-  m.addLayer({
+  add({
     id: 'journey-stop-labels',
     type: 'symbol',
     source: 'journey-points',
@@ -321,12 +324,12 @@ function addLayers(m: MapLibreMap) {
       'text-max-width': 12,
     },
     paint: {
-      'text-color': ['case', JOURNEY_PAST, '#979ea5', '#5f6870'],
-      'text-halo-color': '#ffffff',
+      'text-color': ['case', JOURNEY_PAST, c.pastText, c.note],
+      'text-halo-color': c.casing,
       'text-halo-width': 2,
     },
   })
-  m.addLayer({
+  add({
     id: 'journey-station-labels',
     type: 'symbol',
     source: 'journey-points',
@@ -339,7 +342,7 @@ function addLayers(m: MapLibreMap) {
         '\n',
         {},
         ['get', 'note'],
-        { 'font-scale': 0.85, 'text-color': ['case', JOURNEY_PAST, '#979ea5', '#5f6870'] },
+        { 'font-scale': 0.85, 'text-color': ['case', JOURNEY_PAST, c.pastText, c.note] },
       ] as unknown as ExpressionSpecification,
       'text-font': LABEL_FONT,
       'text-size': 13,
@@ -350,31 +353,31 @@ function addLayers(m: MapLibreMap) {
       'symbol-sort-key': ['get', 'rank'],
     },
     paint: {
-      'text-color': ['case', JOURNEY_PAST, '#979ea5', INK],
-      'text-halo-color': '#ffffff',
+      'text-color': ['case', JOURNEY_PAST, c.pastText, c.ink],
+      'text-halo-color': c.casing,
       'text-halo-width': 2,
     },
   })
 
   // --- selected station: below the vehicles, so trains can be watched pulling in ---
-  m.addLayer({
+  add({
     id: 'selected-stop-halo',
     type: 'circle',
     source: 'selected-stop',
-    paint: { 'circle-radius': 18, 'circle-color': INK, 'circle-opacity': 0.12 },
+    paint: { 'circle-radius': 18, 'circle-color': c.ink, 'circle-opacity': 0.12 },
   })
-  m.addLayer({
+  add({
     id: 'selected-stop',
     type: 'circle',
     source: 'selected-stop',
     paint: {
       'circle-radius': 8,
-      'circle-color': '#ffffff',
-      'circle-stroke-color': INK,
+      'circle-color': c.casing,
+      'circle-stroke-color': c.ink,
       'circle-stroke-width': 4,
     },
   })
-  m.addLayer({
+  add({
     id: 'selected-stop-label',
     type: 'symbol',
     source: 'selected-stop',
@@ -387,18 +390,18 @@ function addLayers(m: MapLibreMap) {
       'text-max-width': 14,
       'text-allow-overlap': true,
     },
-    paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2.5 },
+    paint: { 'text-color': c.ink, 'text-halo-color': c.casing, 'text-halo-width': 2.5 },
   })
 
   // --- vehicles with GPS from people on board: a pulsing live ring behind them ---
-  m.addLayer({
+  add({
     id: 'vehicle-live-pulse',
     type: 'circle',
     source: 'vehicles',
     filter: LIVE_FILTER,
     paint: { 'circle-radius': liveRadius(1), 'circle-color': LIVE, 'circle-opacity': 0 },
   })
-  m.addLayer({
+  add({
     id: 'vehicle-live',
     type: 'circle',
     source: 'vehicles',
@@ -413,7 +416,7 @@ function addLayers(m: MapLibreMap) {
   })
 
   // --- vehicles: dots with a thin darker ring when zoomed out ---
-  m.addLayer({
+  add({
     id: 'vehicle-edge',
     type: 'circle',
     source: 'vehicles',
@@ -423,10 +426,10 @@ function addLayers(m: MapLibreMap) {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3.6, 9, 5.2, 12.5, 7.5],
       'circle-color': byMode((s) => s.dark),
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5, 1, 10, 2],
-      'circle-stroke-color': '#ffffff',
+      'circle-stroke-color': c.casing,
     },
   })
-  m.addLayer({
+  add({
     id: 'vehicle-dot',
     type: 'circle',
     source: 'vehicles',
@@ -438,7 +441,7 @@ function addLayers(m: MapLibreMap) {
     },
   })
   // --- vehicles: line badges when zoomed in ---
-  m.addLayer({
+  add({
     id: 'vehicle-pill',
     type: 'symbol',
     source: 'vehicles',
@@ -453,7 +456,7 @@ function addLayers(m: MapLibreMap) {
   })
 
   // --- the vehicles of the journey ("Fahrt" › "Karte"): badges at every zoom, so you see where yours is ---
-  m.addLayer({
+  add({
     id: 'journey-vehicle',
     type: 'symbol',
     source: 'vehicles',
@@ -467,18 +470,18 @@ function addLayers(m: MapLibreMap) {
   })
 
   // --- search result pin ---
-  m.addLayer({
+  add({
     id: 'search-pin',
     type: 'circle',
     source: 'search-pin',
     paint: {
       'circle-radius': 9,
-      'circle-color': INK,
-      'circle-stroke-color': '#ffffff',
+      'circle-color': c.ink,
+      'circle-stroke-color': c.casing,
       'circle-stroke-width': 3,
     },
   })
-  m.addLayer({
+  add({
     id: 'search-pin-label',
     type: 'symbol',
     source: 'search-pin',
@@ -490,11 +493,11 @@ function addLayers(m: MapLibreMap) {
       'text-offset': [0, 1.1],
       'text-max-width': 14,
     },
-    paint: { 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+    paint: { 'text-color': c.ink, 'text-halo-color': c.casing, 'text-halo-width': 2 },
   })
 
   // --- own position ---
-  m.addLayer({
+  add({
     id: 'me-accuracy',
     type: 'circle',
     source: 'me',
@@ -508,7 +511,7 @@ function addLayers(m: MapLibreMap) {
       'circle-pitch-alignment': 'map',
     },
   })
-  m.addLayer({
+  add({
     id: 'me-dot',
     type: 'circle',
     source: 'me',
@@ -521,7 +524,7 @@ function addLayers(m: MapLibreMap) {
   })
 
   // --- selected vehicle on top of everything ---
-  m.addLayer({
+  add({
     id: 'selected-live',
     type: 'circle',
     source: 'selected',
@@ -534,7 +537,7 @@ function addLayers(m: MapLibreMap) {
       'circle-stroke-width': 2,
     },
   })
-  m.addLayer({
+  add({
     id: 'selected-pulse',
     type: 'circle',
     source: 'selected',
@@ -544,7 +547,7 @@ function addLayers(m: MapLibreMap) {
       'circle-opacity': ['interpolate', ['linear'], ['get', 'pulse'], 0, 0.4, 1, 0],
     },
   })
-  m.addLayer({
+  add({
     id: 'selected-pill',
     type: 'symbol',
     source: 'selected',
@@ -554,6 +557,20 @@ function addLayers(m: MapLibreMap) {
       'icon-ignore-placement': true,
     },
   })
+}
+
+/** Other colors for the base map, the app's layers and the badges drawn so far; the data on the map stays. */
+function applyTheme() {
+  // the style is still loading: its handlers take the theme of then
+  if (!map?.getLayer('background')) return
+  const m = map
+  const colors = MAP_COLORS[theme.value]
+  applyBaseStyle(m, theme.value)
+  eachLayer(colors, (layer) => recolorLayer(m, layer))
+  for (const id of m.listImages()) {
+    const pill = parsePillImageId(id)
+    if (pill) m.updateImage(id, drawPill(pill.mode, pill.line, pill.size, colors.casing).image)
+  }
 }
 
 function renderVehicles(ts: number) {
@@ -847,7 +864,7 @@ onMounted(() => {
   m.setMissingStyleImageResolver((id) => {
     const pill = parsePillImageId(id)
     if (!pill || m.hasImage(id)) return
-    const { image, pixelRatio } = drawPill(pill.mode, pill.line, pill.size)
+    const { image, pixelRatio } = drawPill(pill.mode, pill.line, pill.size, MAP_COLORS[theme.value].casing)
     m.addImage(id, image, { pixelRatio })
   })
 
@@ -860,11 +877,13 @@ onMounted(() => {
     }
   })
 
+  // before the first tiles are drawn, so a dark map does not start light
+  m.once('style.load', () => applyBaseStyle(m, theme.value))
   m.on('load', () => {
     // the compact attribution starts expanded and would cover the status pill on phones
     container.value?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
-    brightenBaseStyle(m)
-    addLayers(m)
+    addSources(m)
+    eachLayer(MAP_COLORS[theme.value], (layer) => m.addLayer(layer))
     applyPadding(false)
     mapInstance.value = m
     stopLoading = startVehicleLoading(m, () => (forceVehicleRender = true))
@@ -905,6 +924,7 @@ onMounted(() => {
   routeTimer = setInterval(updateRoute, 10_000)
 })
 
+watch(theme, applyTheme)
 watch(userPosition, setUserPosition)
 watch(
   () => checkin.value?.tripId,

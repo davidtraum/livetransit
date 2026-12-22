@@ -186,7 +186,7 @@ const searching = computed(() => hits.value.length === 0 && (warmingUp.value || 
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--scrim);
 }
 
 .sheet {

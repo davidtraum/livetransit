@@ -342,6 +342,12 @@ const pl: Messages = {
   },
   settings: {
     title: 'Ustawienia',
+    theme: 'Wygląd',
+    themes: {
+      auto: 'Domyślny systemu',
+      light: 'Jasny',
+      dark: 'Ciemny',
+    },
     account: 'Konto',
   },
   stats: {
@@ -868,7 +874,7 @@ const pl: Messages = {
   },
   privacy: {
     title: 'Polityka prywatności',
-    updated: 'Stan na: 16 grudnia 2026',
+    updated: 'Stan na: 22 grudnia 2026',
     intro: 'Bahnpilot pokazuje autobusy i pociągi na żywo na mapie. Tutaj opisujemy, jakie dane przy tym powstają, w jakim celu i jak długo są przechowywane. Nie ma reklam, śledzenia ani narzędzi analitycznych.',
     controllerTitle: 'Administrator',
     controller: 'David Traum, e-mail: {email}',
@@ -885,7 +891,7 @@ const pl: Messages = {
     accountTitle: 'Logowanie przez Google (dobrowolne)',
     account: 'Gdy logujesz się przez Google, Google przekazuje nam identyfikator konta, imię, adres e-mail i zdjęcie profilowe. Przechowujemy: identyfikator konta, adres e-mail (widoczny tylko dla Ciebie), Twoją nazwę i zdjęcie, Twoje sesje logowania (tylko jako sumę kontrolną, wygasają po 180 dniach nieużywania), Twoje przejazdy z ostatnich pięciu lat z linią, przystankiem wsiadania i wysiadania, czasem, opóźnieniem i przejechanym dystansem (tylko jako liczba), Twoje punkty oraz zapamiętane połączenia (do dnia po przyjeździe, aby były widoczne na wszystkich Twoich urządzeniach) – nigdy Twoją lokalizację. W przeglądarce strona ładuje w tym celu usługę logowania Google, która może ustawiać własne pliki cookie.',
     deviceTitle: 'Na Twoim urządzeniu',
-    device: 'W pamięci urządzenia zapisane są: ustawienie języka, widok mapy, filtry, Twoja nazwa na czacie, losowy identyfikator urządzenia, trwający check-in, zapamiętane połączenia, śledzona podróż, wybrane powiadomienia oraz – jeśli jesteś zalogowany – Twój token logowania.',
+    device: 'W pamięci urządzenia zapisane są: ustawienia języka i wyglądu, widok mapy, filtry, Twoja nazwa na czacie, losowy identyfikator urządzenia, trwający check-in, zapamiętane połączenia, śledzona podróż, wybrane powiadomienia oraz – jeśli jesteś zalogowany – Twój token logowania.',
     legalTitle: 'Podstawa prawna i odbiorcy',
     legal: 'Przetwarzamy dane, aby udostępniać funkcje, z których korzystasz (art. 6 ust. 1 lit. b RODO), oraz w celu bezpiecznego działania i zapobiegania nadużyciom (art. 6 ust. 1 lit. f RODO). Cloudflare, Google i TypeSafe mogą przetwarzać dane także poza UE. Twoje dane nie są sprzedawane ani wykorzystywane do reklam.',
     rightsTitle: 'Usuwanie i Twoje prawa',

@@ -761,7 +761,7 @@ h1 {
 
 .tab.active .tab-count {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 /* ---- search form ---- */

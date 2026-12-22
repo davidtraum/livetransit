@@ -824,7 +824,7 @@ h3 {
   .backdrop {
     align-items: flex-start;
     padding: 8vh 24px 24px;
-    background: rgba(0, 0, 0, 0.35);
+    background: var(--scrim);
   }
 
   .dialog {
