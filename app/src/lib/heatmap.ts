@@ -9,10 +9,16 @@ import { cellCenter, type HeatCell } from '@shared/stats'
 /** Average delays (minutes) the colors stand for, evenly spaced on the scale. */
 export const HEAT_STOPS = [0, 1, 2, 4, 8, 15] as const
 
-/** One hue from faint to strong: dark on the light map, bright on the dark one. */
+/** From faint to strong, later is always redder: dark on the light map, glowing on the dark one. */
 export const HEAT_COLORS: Record<Theme, readonly string[]> = {
   light: ['#f6d9bf', '#eeb78c', '#e1905c', '#cb6638', '#a8442a', '#6b1d18'],
-  dark: ['#3a2620', '#6b3524', '#9c4b2e', '#cf7145', '#f0a67d', '#ffdcc6'],
+  dark: ['#34251f', '#572e1f', '#7c341f', '#a23822', '#ca382a', '#f33537'],
+}
+
+/** At least 6, 15, 30 and 60 min late, side by side on a card: the same reds, but none so faint that it is lost there. */
+export const LATE_COLORS: Record<Theme, readonly string[]> = {
+  light: HEAT_COLORS.light.slice(1, 5),
+  dark: ['#fcc89f', '#faa36c', '#f97849', '#f33537'],
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]

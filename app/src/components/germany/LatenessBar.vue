@@ -2,10 +2,10 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { theme } from '@/composables/useTheme'
-import { HEAT_COLORS, inkOn } from '@/lib/heatmap'
+import { inkOn, LATE_COLORS } from '@/lib/heatmap'
 import { percent } from '@/lib/usualDelay'
 
-/** All measurements in one bar, split by how late they were: on time in green, later in ever stronger orange. */
+/** All measurements in one bar, split by how late they were: on time in green, later from orange to ever stronger red. */
 const props = defineProps<{ parts: readonly number[] }>()
 const { t } = useI18n()
 
@@ -15,7 +15,7 @@ const GREEN = '#2f9e44'
 const total = computed(() => props.parts.reduce((a, b) => a + b, 0))
 const segments = computed(() =>
   PARTS.map((key, i) => {
-    const color = i === 0 ? GREEN : HEAT_COLORS[theme.value][i + (theme.value === 'dark' ? 1 : 0)]
+    const color = i === 0 ? GREEN : LATE_COLORS[theme.value][i - 1]
     const share = total.value ? props.parts[i] / total.value : 0
     return { key, share, color, ink: inkOn(color), name: t(`germany.late.${key}`), text: shareText(share) }
   }),

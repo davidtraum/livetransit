@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { byHour, byWeekday, lateness, leastFor, numbers, ranked, region, regions, stateTally } from '../app/src/lib/germanyStats'
-import { HEAT_HEIGHT, HEAT_STOPS, HEAT_WIDTH, heatCenter, heatPixels, heatPosition } from '../app/src/lib/heatmap'
+import { HEAT_COLORS, HEAT_HEIGHT, HEAT_STOPS, HEAT_WIDTH, heatCenter, heatPixels, heatPosition, LATE_COLORS } from '../app/src/lib/heatmap'
 import { CITY_DISTRICTS, districtName, districtOfStop, RURAL_DISTRICTS, STATES, stateOf } from '../shared/districts'
 import {
   cellCenter,
@@ -303,6 +303,21 @@ describe('the heat map', () => {
     expect(HEAT_STOPS.map(heatPosition)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1])
     expect(heatPosition(3)).toBeCloseTo(0.5)
     expect(heatPosition(90)).toBe(1)
+  })
+
+  it('gets redder the later it is, in light and dark', () => {
+    /** share of red in a color: 1/3 = grey, 1 = pure red */
+    const redness = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+      return r / (r + g + b)
+    }
+    for (const colors of [HEAT_COLORS, LATE_COLORS].flatMap((c) => [c.light, c.dark])) {
+      const reds = colors.map(redness)
+      expect(reds).toEqual([...reds].sort((a, b) => a - b))
+    }
+    expect(HEAT_COLORS.dark).toHaveLength(HEAT_STOPS.length)
+    expect(LATE_COLORS.light).toHaveLength(4)
+    expect(LATE_COLORS.dark).toHaveLength(4)
   })
 
   it('colors the places with measurements and leaves the rest of the map alone', () => {
