@@ -20,6 +20,7 @@ import {
   type ChangeResult,
 } from '@/composables/useAccount'
 import { chatName } from '@/composables/useChat'
+import { theme } from '@/composables/useTheme'
 import { currentLocale, formatNumber } from '@/i18n'
 import { formatDuration } from '@/lib/clock'
 import { isCancelled, isNativeApp, nativeGoogleSignIn, renderGoogleButton } from '@/lib/google'
@@ -67,13 +68,17 @@ async function signInNative() {
 const gsiFailed = ref(false)
 const gsiAttempt = ref(0)
 
-// Google draws its own button on the web, in the app language
+// Google draws its own button on the web, in the app language and theme
 watch(
-  [gsiButton, clientId, () => currentLocale(), gsiAttempt],
-  async ([el, id, locale]) => {
+  [gsiButton, clientId, () => currentLocale(), theme, gsiAttempt],
+  async ([el, id, locale, look]) => {
     if (!el || !id || native) return
     try {
-      await renderGoogleButton(el, id, (credential) => void finishSignIn(credential), { locale, width: el.clientWidth || 320 })
+      await renderGoogleButton(el, id, (credential) => void finishSignIn(credential), {
+        locale,
+        width: el.clientWidth || 320,
+        dark: look === 'dark',
+      })
       gsiFailed.value = false
     } catch {
       gsiFailed.value = true
@@ -514,6 +519,8 @@ h1 {
   width: 100%;
   max-width: 340px;
   min-height: 44px;
+  /* Google's page in the frame knows no dark scheme: without this the browser puts white behind it */
+  color-scheme: light;
 }
 
 

@@ -418,7 +418,7 @@ h1 {
 .period.on {
   border-color: var(--ink);
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .period:focus-visible {

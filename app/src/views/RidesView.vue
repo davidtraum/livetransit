@@ -426,7 +426,7 @@ h1 {
 .chip.on {
   border-color: var(--ink);
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .chip svg {
@@ -536,7 +536,7 @@ h1 {
 
 .btn.danger {
   background: var(--red);
-  border-color: var(--red-dark);
+  border-color: color-mix(in srgb, var(--red) 82%, #000);
   color: #fff;
 }
 

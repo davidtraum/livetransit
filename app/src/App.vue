@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { App as CapApp } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -22,6 +22,7 @@ import { startGpsFeed } from './composables/useGps'
 import { loadOnboarding } from './composables/useOnboarding'
 import { startSavedSync } from './composables/useSavedJourneys'
 import { isStopTab, showStop } from './composables/useStation'
+import { restoreTheme, theme } from './composables/useTheme'
 import { selectedId } from './composables/useTrip'
 import { fetchServerTime } from './lib/api'
 import { restoreLanguage } from './i18n'
@@ -53,6 +54,16 @@ watch(
   { immediate: true },
 )
 
+/** Icons in the status and gesture bar that show on the app's colors: "Dark" are light icons for a dark app. */
+function styleSystemBars() {
+  if (!Capacitor.isNativePlatform()) return
+  const dark = theme.value === 'dark'
+  // both plugins set the status bar again when the system's dark mode changes, so both have to know
+  void StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => undefined)
+  void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => undefined)
+}
+watch(theme, styleSystemBars)
+
 const resync = () => void syncClock(fetchServerTime).catch(() => undefined)
 const onVisibility = () => document.visibilityState === 'visible' && resync()
 let stopGpsFeed: (() => void) | null = null
@@ -68,6 +79,7 @@ onMounted(async () => {
   // signed in, saved connections are the same on every device
   stopSavedSync = startSavedSync()
   void restoreLanguage()
+  void restoreTheme()
   // the tutorial comes once, on the first start
   void loadOnboarding()
   resumeCheckin()
@@ -77,7 +89,7 @@ onMounted(async () => {
   stopNotifications = startNotifications(router)
   document.addEventListener('visibilitychange', onVisibility)
   if (!Capacitor.isNativePlatform()) return
-  await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
+  styleSystemBars()
   await CapApp.addListener('backButton', () => {
     if (handleBack()) return
     if (route.name === 'stats' || route.name === 'rides') void router.push({ name: 'profile' })

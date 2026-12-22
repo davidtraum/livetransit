@@ -67,7 +67,7 @@ export async function renderGoogleButton(
   el: HTMLElement,
   clientId: string,
   callback: (credential: string) => void,
-  options: { locale: string; width: number },
+  options: { locale: string; width: number; dark: boolean },
 ): Promise<void> {
   const gsi = await loadGsi()
   if (initializedFor !== clientId) {
@@ -85,7 +85,7 @@ export async function renderGoogleButton(
   el.replaceChildren()
   gsi.renderButton(el, {
     type: 'standard',
-    theme: 'outline',
+    theme: options.dark ? 'filled_black' : 'outline',
     size: 'large',
     text: 'continue_with',
     shape: 'pill',

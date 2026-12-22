@@ -313,6 +313,12 @@ const de = {
   },
   settings: {
     title: 'Einstellungen',
+    theme: 'Darstellung',
+    themes: {
+      auto: 'Systemstandard',
+      light: 'Hell',
+      dark: 'Dunkel',
+    },
     account: 'Konto',
   },
   stats: {
@@ -841,7 +847,7 @@ const de = {
   },
   privacy: {
     title: 'Datenschutz',
-    updated: 'Stand: 16. Dezember 2026',
+    updated: 'Stand: 22. Dezember 2026',
     intro: 'Bahnpilot zeigt Busse und Bahnen live auf der Karte. Hier steht, welche Daten dabei anfallen, wofür und wie lange. Es gibt keine Werbung, kein Tracking und keine Analyse-Tools.',
     controllerTitle: 'Verantwortlich',
     controller: 'David Traum, E-Mail: {email}',
@@ -858,7 +864,7 @@ const de = {
     accountTitle: 'Anmeldung mit Google (freiwillig)',
     account: 'Wenn du dich mit Google anmeldest, übermittelt Google uns deine Konto-ID, deinen Namen, deine E-Mail-Adresse und dein Profilbild. Gespeichert werden: die Konto-ID, die E-Mail-Adresse (siehst nur du), dein Name und Bild, deine Anmeldungen (nur als Prüfsumme, verfallen nach 180 Tagen ohne Nutzung), deine Fahrten der letzten fünf Jahre mit Linie, Ein- und Ausstieg, Zeit, Verspätung und gefahrener Strecke (nur als Zahl), deine Punkte und deine gemerkten Verbindungen (bis einen Tag nach Ankunft, damit sie auf all deinen Geräten erscheinen) – nie dein Standort. Im Browser lädt die Seite dafür den Anmeldedienst von Google, der eigene Cookies setzen kann.',
     deviceTitle: 'Auf deinem Gerät',
-    device: 'Im Speicher deines Geräts liegen deine Spracheinstellung, der Kartenausschnitt, Filter, dein Chat-Name, die zufällige Geräte-ID, ein laufender Check-in, deine gemerkten Verbindungen, die Fahrt, die du gerade verfolgst, welche Benachrichtigungen du willst und, wenn du angemeldet bist, dein Anmelde-Token.',
+    device: 'Im Speicher deines Geräts liegen deine Einstellungen für Sprache und Darstellung, der Kartenausschnitt, Filter, dein Chat-Name, die zufällige Geräte-ID, ein laufender Check-in, deine gemerkten Verbindungen, die Fahrt, die du gerade verfolgst, welche Benachrichtigungen du willst und, wenn du angemeldet bist, dein Anmelde-Token.',
     legalTitle: 'Rechtsgrundlage und Empfänger',
     legal: 'Wir verarbeiten die Daten, um dir die Funktionen bereitzustellen, die du nutzt (Art. 6 Abs. 1 lit. b DSGVO), und für einen sicheren Betrieb ohne Missbrauch (Art. 6 Abs. 1 lit. f DSGVO). Cloudflare, Google und TypeSafe können Daten auch außerhalb der EU verarbeiten. Verkauft oder für Werbung genutzt werden deine Daten nicht.',
     rightsTitle: 'Löschen und deine Rechte',

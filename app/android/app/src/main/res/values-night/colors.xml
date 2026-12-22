@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- --surface-soft in app/src/styles/main.css, dark -->
+    <color name="app_background">#131518</color>
+</resources>

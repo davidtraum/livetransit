@@ -332,7 +332,7 @@ onBeforeUnmount(() => observer?.disconnect())
   margin-top: 20px;
   padding: 10px 14px 12px;
   border-radius: 20px;
-  background: rgb(255 255 255 / 0.96);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.22);
   color: var(--ink);
   cursor: pointer;
@@ -516,7 +516,7 @@ onBeforeUnmount(() => observer?.disconnect())
   margin: -6px 0 0 -6px;
   border-radius: 50%;
   border: 3px solid var(--line-dark);
-  background: #fff;
+  background: var(--surface);
   transition: border-color 300ms ease;
 }
 
@@ -540,7 +540,7 @@ onBeforeUnmount(() => observer?.disconnect())
   height: 18px;
   margin: -9px 0 0 -9px;
   border-radius: 50%;
-  border: 3px solid #fff;
+  border: 3px solid var(--surface);
   background: var(--accent);
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
   transition: left 2400ms linear;

@@ -56,7 +56,7 @@ onBeforeUnmount(() => releaseBack?.())
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--scrim);
 }
 
 .sheet {

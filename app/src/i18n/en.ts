@@ -309,6 +309,12 @@ const en: Messages = {
   },
   settings: {
     title: 'Settings',
+    theme: 'Appearance',
+    themes: {
+      auto: 'System default',
+      light: 'Light',
+      dark: 'Dark',
+    },
     account: 'Account',
   },
   stats: {
@@ -835,7 +841,7 @@ const en: Messages = {
   },
   privacy: {
     title: 'Privacy policy',
-    updated: 'Last updated: 16 December 2026',
+    updated: 'Last updated: 22 December 2026',
     intro: 'Bahnpilot shows buses and trains live on the map. This page explains which data that involves, what for and for how long. There are no ads, no tracking and no analytics tools.',
     controllerTitle: 'Controller',
     controller: 'David Traum, email: {email}',
@@ -852,7 +858,7 @@ const en: Messages = {
     accountTitle: 'Sign-in with Google (optional)',
     account: 'When you sign in with Google, Google gives us your account ID, name, email address and profile picture. We store the account ID, the email address (only you see it), your name and picture, your sign-ins (only as a checksum, expiring after 180 days without use), your rides of the last five years with line, boarding and alighting stop, times, delay and distance travelled (only as a number), your points and your saved connections (until a day after arrival, so they show up on all your devices) – never your location. In the browser the page loads Google’s sign-in service for this, which may set its own cookies.',
     deviceTitle: 'On your device',
-    device: 'Your device stores your language setting, the map view, filters, your chat name, the random device ID, an ongoing check-in, your saved connections, the trip you are following, which notifications you want and, when signed in, your sign-in token.',
+    device: 'Your device stores your language and appearance settings, the map view, filters, your chat name, the random device ID, an ongoing check-in, your saved connections, the trip you are following, which notifications you want and, when signed in, your sign-in token.',
     legalTitle: 'Legal basis and recipients',
     legal: 'We process data to provide the features you use (Art. 6(1)(b) GDPR) and to run the service securely and prevent abuse (Art. 6(1)(f) GDPR). Cloudflare, Google and TypeSafe may also process data outside the EU. Your data is never sold or used for advertising.',
     rightsTitle: 'Deletion and your rights',

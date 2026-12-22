@@ -6,10 +6,11 @@ import ActionSheet from '@/components/ActionSheet.vue'
 import Icon from '@/components/Icon.vue'
 import NotifySettings from '@/components/NotifySettings.vue'
 import { account, deleteAccount, signOut } from '@/composables/useAccount'
+import { setTheme, THEME_CHOICES, themeChoice } from '@/composables/useTheme'
 import { languageChoice, setLanguage, type LanguageChoice } from '@/i18n'
 import { LOCALES } from '@/i18n/detect'
 
-/** Settings, behind the gear on the profile: notifications, language and – signed in – the account itself. */
+/** Settings, behind the gear on the profile: notifications, light or dark, language and – signed in – the account itself. */
 const { t } = useI18n()
 const router = useRouter()
 
@@ -65,6 +66,23 @@ async function confirmDelete() {
 
       <!-- notifications: in the apps, signed in or not -->
       <NotifySettings />
+
+      <!-- light, dark or as the system has it -->
+      <h2 class="section">{{ t('settings.theme') }}</h2>
+      <div class="card list" role="radiogroup" :aria-label="t('settings.theme')">
+        <button
+          v-for="c in THEME_CHOICES"
+          :key="c"
+          class="option"
+          type="button"
+          role="radio"
+          :aria-checked="themeChoice === c"
+          @click="setTheme(c)"
+        >
+          <span class="option-label">{{ t(`settings.themes.${c}`) }}</span>
+          <span class="radio" :class="{ on: themeChoice === c }"><Icon v-if="themeChoice === c" name="check" /></span>
+        </button>
+      </div>
 
       <!-- language: for everybody, signed in or not -->
       <h2 class="section">{{ t('profile.language') }}</h2>
@@ -208,7 +226,7 @@ h1 {
 
 .btn.danger.solid {
   background: var(--red);
-  border-color: var(--red-dark);
+  border-color: color-mix(in srgb, var(--red) 82%, #000);
   color: #fff;
 }
 
@@ -229,7 +247,7 @@ h1 {
   gap: 12px;
 }
 
-/* ---- languages ---- */
+/* ---- theme and languages ---- */
 .list {
   padding: 0;
   overflow: hidden;
