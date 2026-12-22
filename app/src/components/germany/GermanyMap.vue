@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Map as MapLibreMap, setWorkerUrl, type AddLayerObject, type GeoJSONSource, type ImageSource, type MapMouseEvent } from 'maplibre-gl'
+import { Map as MapLibreMap, setWorkerUrl, type AddLayerObject, type CanvasSource, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { stateOf } from '@shared/districts'
 import { cellsAround, statCell } from '@shared/stats'
@@ -10,8 +10,9 @@ import { filter, germany, heat, place, useLoaded } from '@/composables/useGerman
 import { theme } from '@/composables/useTheme'
 import { formatNumber } from '@/i18n'
 import { region } from '@/lib/germanyStats'
-import { HEAT_BOUNDS, HEAT_COLORS, HEAT_STOPS, heatCenter, heatExtent, heatImage } from '@/lib/heatmap'
+import { HEAT_BOUNDS, HEAT_COLORS, HEAT_STOPS, heatCanvas, heatCenter, heatExtent } from '@/lib/heatmap'
 import { applyBaseStyle, BASE_STYLE_URL, MAP_COLORS, recolorLayer, type MapColors } from '@/lib/mapStyle'
+import { reducedMotion } from '@/lib/motion'
 import { averageMinutes, percent } from '@/lib/usualDelay'
 import Icon from '../Icon.vue'
 import StatsNote from './StatsNote.vue'
@@ -32,15 +33,17 @@ const CORNERS: [[number, number], [number, number], [number, number], [number, n
   [west, south],
 ]
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-/** One transparent pixel, until there is a picture. */
-const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 const DISTRICT_ZOOM = 8
+/** From the colors of one period or vehicle class to those of the next. */
+const BLEND_MS = 450
 /** height of the numbers and the scale over the map */
 const COVERED = 210
 
 const container = ref<HTMLDivElement>()
 const failed = ref(false)
 let map: MapLibreMap | null = null
+const picture = heatCanvas()
+let frame = 0
 
 const cells = computed(() => heat.data.value?.cells ?? [])
 const picked = computed(() => (place.value && germany.data.value ? region(germany.data.value, place.value.key, filter.value) : null))
@@ -51,9 +54,28 @@ const scale = computed(() => ({ background: `linear-gradient(to right, ${HEAT_CO
 
 /* ---- on the map ---- */
 
-function drawHeat() {
-  const url = heatImage(cells.value, theme.value)
-  if (url) (map?.getSource('heat') as ImageSource | undefined)?.updateImage({ url, coordinates: CORNERS })
+/** Draws the colors anew; animated they flow over from those before. */
+function drawHeat(animate: boolean) {
+  const m = map
+  const source = m?.getSource('heat') as CanvasSource | undefined
+  if (!m || !source || !picture) return
+  cancelAnimationFrame(frame)
+  picture.next(cells.value, theme.value)
+  // the map takes over what is on the canvas only while it plays
+  source.play()
+  let start: number | null = null
+  const step = (now: number) => {
+    start ??= now
+    const at = animate ? Math.min(1, (now - start) / BLEND_MS) : 1
+    picture.blend(at * at * (3 - 2 * at))
+    if (at < 1) {
+      frame = requestAnimationFrame(step)
+      return
+    }
+    source.pause()
+    m.triggerRepaint()
+  }
+  frame = requestAnimationFrame(step)
 }
 
 const cellsOf = (key: string) => cells.value.filter(([, district]) => (key.length === 2 ? stateOf(district) === key : district === key))
@@ -127,13 +149,13 @@ onMounted(() => {
   m.on('load', () => {
     // the compact attribution starts expanded and would cover the scale
     container.value?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
-    m.addSource('heat', { type: 'image', url: BLANK, coordinates: CORNERS })
+    if (picture) m.addSource('heat', { type: 'canvas', canvas: picture.canvas, coordinates: CORNERS, animate: false })
     m.addSource('picked', { type: 'geojson', data: EMPTY })
     // borders and names stay on top of the colors
     const above = m.getStyle().layers.find((l) => l.id.startsWith('boundary') || l.type === 'symbol')?.id
-    m.addLayer({ id: 'heat', type: 'raster', source: 'heat', paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, above)
+    if (picture) m.addLayer({ id: 'heat', type: 'raster', source: 'heat', paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, above)
     eachLayer(MAP_COLORS[theme.value], (layer) => m.addLayer(layer))
-    drawHeat()
+    drawHeat(!reducedMotion())
     drawPicked()
     reveal(false)
   })
@@ -142,13 +164,14 @@ onMounted(() => {
 
 watch(theme, (now) => {
   const m = map
-  if (!m?.getLayer('heat')) return // still loading: takes the theme of then
+  if (!m?.getLayer('picked')) return // still loading: takes the theme of then
   applyBaseStyle(m, now)
   eachLayer(MAP_COLORS[now], (layer) => recolorLayer(m, layer))
-  drawHeat()
+  // at once, like the map below
+  drawHeat(false)
 })
 watch(cells, (_, before) => {
-  drawHeat()
+  drawHeat(!reducedMotion())
   drawPicked()
   // picked in a list before the map had its data
   if (!before.length) reveal(false)
@@ -159,6 +182,7 @@ watch(place, () => {
 })
 
 onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
   map?.remove()
   map = null
   // a place that was only tapped does not come back; one from a list is picked anew there

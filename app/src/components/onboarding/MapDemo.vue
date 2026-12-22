@@ -3,6 +3,7 @@ import type { ModeGroup } from '@shared/types'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDistance } from '@/i18n'
+import { reducedMotion } from '@/lib/motion'
 import { MODE_STYLE } from '@/lib/theme'
 import DelayChip from '../DelayChip.vue'
 import Icon from '../Icon.vue'
@@ -10,7 +11,7 @@ import LineBadge from '../LineBadge.vue'
 import CoachBubble from './CoachBubble.vue'
 import TapHint from './TapHint.vue'
 import VehiclePill from './VehiclePill.vue'
-import { reducedMotion, useCelebration, type Place } from './demo'
+import { useCelebration, type Place } from './demo'
 
 /**
  * Finding your train: a small make-believe map with the search bar on top.

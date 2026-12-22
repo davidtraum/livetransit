@@ -321,6 +321,20 @@ describe('the heat map', () => {
     expect(heatCenter([[cologne, '05315', 50, 1800]])).toEqual(cellCenter(cologne))
     expect(heatCenter([])).toBeNull()
   })
+
+  it('flows from a late place to a punctual one without an edge', () => {
+    // about 30 km apart, on one line from west to east
+    const [late, punctual] = [statCell(51.05, 9.01), statCell(51.05, 9.46)]
+    const pixels = heatPixels([[late, '06633', 40, 1800], [punctual, '06633', 40, 0]], 'light')
+    let steepest = 0
+    for (let i = 4; i < pixels.length; i += 4) {
+      if (i % (HEAT_WIDTH * 4) === 0 || pixels[i + 3] < 128 || pixels[i - 1] < 128) continue
+      steepest = Math.max(steepest, Math.abs(pixels[i + 1] - pixels[i - 3]))
+    }
+    expect(steepest).toBeGreaterThan(0)
+    // green goes from 217 to 29 over the whole scale
+    expect(steepest).toBeLessThan(16)
+  })
 })
 
 describe('in the worker', () => {

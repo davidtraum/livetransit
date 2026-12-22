@@ -2,12 +2,13 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatTime } from '@/lib/clock'
+import { reducedMotion } from '@/lib/motion'
 import DelayChip from '../DelayChip.vue'
 import Icon from '../Icon.vue'
 import LineBadge from '../LineBadge.vue'
 import CoachBubble from './CoachBubble.vue'
 import TapHint from './TapHint.vue'
-import { reducedMotion, useCelebration } from './demo'
+import { useCelebration } from './demo'
 
 /**
  * The chat on board, in small: on a late train the others complain one after

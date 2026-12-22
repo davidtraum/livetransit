@@ -278,8 +278,9 @@ nächsten Halt, nur mit Echtzeitdaten, Ausfälle fehlen).
   gesehen wurde; in den ersten Stunden nach dem Start kann eine Linie deshalb noch in mehrere Teile zerfallen. Fernzüge
   zählen unter ihrer Zugnummer. Busse haben keine Rangliste nach Linie. In den Ranglisten steht nur, was oft genug
   gemessen wurde (`leastFor`, `MIN_MEASUREMENTS`).
-- **Heatmap** (`app/src/lib/heatmap.ts`): Die App zeichnet sie aus den Rasterzellen als Bild, zwischen ihnen geglättet; ohne
-  Messungen in der Nähe bleibt die Karte frei.
+- **Heatmap** (`app/src/lib/heatmap.ts`): Die App zeichnet sie aus den Rasterzellen als Bild, so weit geglättet, dass
+  benachbarte ineinander fließen (`REACH_KM`); ohne Messungen in der Nähe bleibt die Karte frei. Beim Wechsel von Zeitraum
+  oder Verkehrsmittel blendet sie über (`BLEND_MS` in `GermanyMap.vue`), außer das System will weniger Bewegung.
 - Fehlt in einem Durchlauf ein Gebiet (Transitous ausgelastet), bleibt „Jetzt“ bis zu 25 Minuten beim letzten vollständigen.
 
 Lokal läuft der Cron nicht von selbst; bei laufendem `npm run dev` stößt ihn

@@ -57,71 +57,130 @@ const WIDTH_MERC = (HEAT_BOUNDS.east - HEAT_BOUNDS.west) * RAD
 export const HEAT_WIDTH = 420
 export const HEAT_HEIGHT = Math.round((HEAT_WIDTH * HEIGHT_MERC) / WIDTH_MERC)
 
-/** How far a cell reaches, in km: neighbours melt together, a town 40 km away keeps its own color. */
-const REACH_KM = 38
+/** How far a cell colors its surroundings, in km: far enough that neighbours flow into each other instead of standing as dots. */
+const REACH_KM = 75
+/** How far the color itself goes before it has faded out: less, or it would run far over the borders. */
+const FADE_KM = 58
 /** pixels per km at the middle of Germany */
 const PX_PER_KM = HEAT_WIDTH / ((HEAT_BOUNDS.east - HEAT_BOUNDS.west) * 111.32 * Math.cos(51.2 * RAD))
-/** This much of a cell's weight (at its center it is 1) is fully covered; less fades out. */
-const FULL_AT = 0.6
-/** Weight of the average of all of Germany: takes over where the nearest cells are far, so no edges show between them. */
-const PRIOR = 0.25
+/** Weight of the average of all of Germany: a single late train somewhere does not stand out like a whole city. */
+const PRIOR = 1
+
+/** 1 in the middle, ending smoothly at the reach. */
+function bell(distance: number, reach: number): number {
+  const rest = 1 - (distance / reach) ** 2
+  return rest > 0 ? rest ** 4 : 0
+}
+
+/** A row of cells, already smoothed from west to east: one value per pixel. */
+interface Row {
+  y: number
+  sum: Float32Array
+  weight: Float32Array
+  near: Float32Array
+}
 
 /** The picture as RGBA, HEAT_WIDTH × HEAT_HEIGHT; transparent where nothing was measured. */
 export function heatPixels(cells: readonly HeatCell[], theme: Theme): Uint8ClampedArray<ArrayBuffer> {
   const w = HEAT_WIDTH
   const h = HEAT_HEIGHT
-  const sum = new Float32Array(w * h)
-  const weight = new Float32Array(w * h)
-  const near = new Float32Array(w * h)
   const reach = REACH_KM * PX_PER_KM
+  const fade = FADE_KM * PX_PER_KM
   let measured = 0
   let late = 0
-  for (const [, , count, avg] of cells) {
+  // west to east first, then north to south: thousands of cells take hardly longer than a few
+  const rows = new Map<number, Row>()
+  for (const [cell, , count, avg] of cells) {
     measured += count
     late += count * avg
-  }
-  const average = measured ? late / measured : 0
-  for (const [cell, , count, avg] of cells) {
     const { lat, lon } = cellCenter(cell)
+    let row = rows.get(lat)
+    if (!row) {
+      const y = ((TOP - mercator(lat)) / HEIGHT_MERC) * h - 0.5
+      rows.set(lat, (row = { y, sum: new Float32Array(w), weight: new Float32Array(w), near: new Float32Array(w) }))
+    }
     const x = ((lon - HEAT_BOUNDS.west) / (HEAT_BOUNDS.east - HEAT_BOUNDS.west)) * w - 0.5
-    const y = ((TOP - mercator(lat)) / HEIGHT_MERC) * h - 0.5
     // a big city counts more than the village next to it, but does not drown it
     const trust = Math.sqrt(count)
-    for (let py = Math.max(0, Math.ceil(y - reach)); py <= Math.min(h - 1, y + reach); py++) {
-      for (let px = Math.max(0, Math.ceil(x - reach)); px <= Math.min(w - 1, x + reach); px++) {
-        // a bell that ends smoothly at the reach
-        const rest = 1 - ((px - x) ** 2 + (py - y) ** 2) / (reach * reach)
-        if (rest <= 0) continue
-        const k = rest ** 4
-        const i = py * w + px
-        sum[i] += k * trust * avg
-        weight[i] += k * trust
-        near[i] += k
-      }
+    for (let px = Math.max(0, Math.ceil(x - reach)); px <= Math.min(w - 1, x + reach); px++) {
+      const k = bell(px - x, reach) * trust
+      row.sum[px] += k * avg
+      row.weight[px] += k
+      row.near[px] += bell(px - x, fade)
     }
   }
+  const average = measured ? late / measured : 0
   const colors = ramp(theme)
   const out = new Uint8ClampedArray(w * h * 4)
-  for (let i = 0; i < w * h; i++) {
-    if (!weight[i]) continue
-    const step = Math.round(heatPosition((sum[i] + PRIOR * average) / (weight[i] + PRIOR) / 60) * (STEPS - 1)) * 3
-    out[i * 4] = colors[step]
-    out[i * 4 + 1] = colors[step + 1]
-    out[i * 4 + 2] = colors[step + 2]
-    out[i * 4 + 3] = Math.min(1, near[i] / FULL_AT) * 255
+  const sum = new Float32Array(w)
+  const weight = new Float32Array(w)
+  const near = new Float32Array(w)
+  for (let py = 0; py < h; py++) {
+    sum.fill(0)
+    weight.fill(0)
+    near.fill(0)
+    for (const row of rows.values()) {
+      const k = bell(py - row.y, reach)
+      if (!k) continue
+      const f = bell(py - row.y, fade)
+      for (let px = 0; px < w; px++) {
+        sum[px] += k * row.sum[px]
+        weight[px] += k * row.weight[px]
+        near[px] += f * row.near[px]
+      }
+    }
+    for (let px = 0; px < w; px++) {
+      if (!near[px]) continue
+      const step = Math.round(heatPosition((sum[px] + PRIOR * average) / (weight[px] + PRIOR) / 60) * (STEPS - 1)) * 3
+      const i = (py * w + px) * 4
+      out[i] = colors[step]
+      out[i + 1] = colors[step + 1]
+      out[i + 2] = colors[step + 2]
+      // eases in and out, so the colors end without an edge
+      const cover = Math.min(1, near[px])
+      out[i + 3] = cover * cover * (3 - 2 * cover) * 255
+    }
   }
   return out
 }
 
-/** The picture for the map, as a data URL; null without a canvas. */
-export function heatImage(cells: readonly HeatCell[], theme: Theme): string | null {
-  const canvas = document.createElement('canvas')
-  canvas.width = HEAT_WIDTH
-  canvas.height = HEAT_HEIGHT
-  const context = canvas.getContext('2d')
-  if (!context) return null
-  context.putImageData(new ImageData(heatPixels(cells, theme), HEAT_WIDTH, HEAT_HEIGHT), 0, 0)
-  return canvas.toDataURL()
+/** The picture on a canvas for the map, going over from one to the next; null without a canvas. */
+export interface HeatCanvas {
+  canvas: HTMLCanvasElement
+  /** Sets the picture to go to, from whatever is shown right now. */
+  next(cells: readonly HeatCell[], theme: Theme): void
+  /** Shows the way there: 0 = still the picture from before, 1 = the next one. */
+  blend(progress: number): void
+}
+
+export function heatCanvas(): HeatCanvas | null {
+  const [shown, before, after] = [0, 1, 2].map(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = HEAT_WIDTH
+    canvas.height = HEAT_HEIGHT
+    return canvas.getContext('2d')
+  })
+  if (!shown || !before || !after) return null
+
+  /** Draws one picture in place of what is there, or adds it to that. */
+  function draw(to: CanvasRenderingContext2D, from: CanvasRenderingContext2D, how: 'copy' | 'lighter', alpha: number) {
+    to.globalCompositeOperation = how
+    to.globalAlpha = alpha
+    to.drawImage(from.canvas, 0, 0)
+  }
+
+  return {
+    canvas: shown.canvas,
+    next(cells, theme) {
+      draw(before, shown, 'copy', 1)
+      after.putImageData(new ImageData(heatPixels(cells, theme), HEAT_WIDTH, HEAT_HEIGHT), 0, 0)
+    },
+    blend(progress) {
+      // both shares add up to 1: places that keep their color do not flicker in between
+      draw(shown, before, 'copy', 1 - progress)
+      draw(shown, after, 'lighter', progress)
+    },
+  }
 }
 
 /** The middle of some cells, where most was measured; null without any. */

@@ -3,12 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { intlLocale } from '@/i18n'
 import { formatTime } from '@/lib/clock'
+import { reducedMotion } from '@/lib/motion'
 import { MODE_STYLE } from '@/lib/theme'
 import Icon from '../Icon.vue'
 import LineBadge from '../LineBadge.vue'
 import CoachBubble from './CoachBubble.vue'
 import TapHint from './TapHint.vue'
-import { reducedMotion, useCelebration, type Place } from './demo'
+import { useCelebration, type Place } from './demo'
 
 /**
  * Live updates for the trip you are on: the lock screen with a notification
