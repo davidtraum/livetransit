@@ -2,6 +2,7 @@ import { addSlots, delayArea, delayLine, delaySlot, PUNCTUAL_SECONDS, usualDelay
 import { toModeGroup } from '../../shared/modes'
 import type { Bounds } from '../../shared/tiles'
 import type { DelayProfile, ModeGroup, UsualDelay } from '../../shared/types'
+import type { StatsSweep } from './stats'
 import { toEpoch, UpstreamError, type UpTripSegment } from './upstream'
 
 /*
@@ -53,6 +54,9 @@ export class Sweep {
   private german = new Set<string>()
   private foreign: { area: string; line: string; due: number; delay: number }[] = []
 
+  /** `stats`: what the statistics about all of Germany are counted from (stats.ts); it gets the same vehicles. */
+  constructor(private stats?: StatsSweep) {}
+
   add(segments: readonly UpTripSegment[]) {
     for (const s of segments) {
       const trip = s.trips[0]
@@ -61,6 +65,8 @@ export class Sweep {
       const area = delayArea(lat, lon)
       const germanStop = GERMAN_STOP.test(s.to.stopId ?? '')
       if (germanStop) this.german.add(area)
+      this.stats?.see(s.from)
+      this.stats?.see(s.to)
       if (!s.realTime || this.seen.has(trip.tripId)) continue
       this.seen.add(trip.tripId)
 
@@ -73,7 +79,9 @@ export class Sweep {
       const delay = arr - due
       if (delay < MIN_DELAY || delay > (LONG_RUNS.has(mode) ? MAX_DELAY : MAX_LOCAL_DELAY)) continue
 
-      if (germanStop || GERMAN_FEED.test(trip.tripId)) this.file(area, line, due, delay)
+      const germanFeed = GERMAN_FEED.test(trip.tripId)
+      this.stats?.add({ trip: trip.tripId, mode, name, from: s.from, to: s.to, delay, due, german: germanFeed })
+      if (germanStop || germanFeed) this.file(area, line, due, delay)
       // long-distance coaches have a feed of their own (Flixbus): they count where German stops are
       else if (mode === 'coach' || mode === 'longdistance') this.foreign.push({ area, line, due, delay })
     }
@@ -111,8 +119,9 @@ function quarters(b: Bounds): Bounds[] {
  */
 export async function sweepGermany(
   load: (b: Bounds) => Promise<UpTripSegment[]>,
+  stats?: StatsSweep,
 ): Promise<{ found: Measurements; count: number; failed: number }> {
-  const sweep = new Sweep()
+  const sweep = new Sweep(stats)
   let failed = 0
   let busy = false
 

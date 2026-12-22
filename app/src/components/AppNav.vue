@@ -38,6 +38,7 @@ const tabs = computed(() => [
     here: route.name === journeyPage.value,
     to: journeyPage.value === 'journey' ? TAB_PATH.journey : '/connections',
   },
+  { id: 'germany', label: t('nav.stats'), icon: 'stats' as const, active: tab.value === 'germany', here: tab.value === 'germany', to: TAB_PATH.germany },
   {
     id: 'profile',
     label: t('nav.profile'),

@@ -27,6 +27,7 @@ function makeRouter(history: RouterHistory = createMemoryHistory()) {
       { path: '/journey', name: 'journey', component: page },
       { path: '/journey/map', name: 'journeyMap', component: page },
       { path: '/journey/stop/:id', name: 'journeyStop', component: page },
+      { path: '/stats', name: 'germany', component: page },
       { path: '/profile', name: 'profile', component: page },
       { path: '/profile/stats', name: 'stats', component: page },
       { path: '/profile/rides', name: 'rides', component: page },
@@ -52,6 +53,8 @@ describe('tabs', () => {
     expect(tabOf('journeyMap')).toBe('journey')
     expect(tabOf('journeyStop')).toBe('journey')
     expect(['profile', 'stats', 'rides', 'settings'].map(tabOf)).toEqual(['profile', 'profile', 'profile', 'profile'])
+    // the statistics about Germany have a tab of their own, those about the own rides are in the profile
+    expect(tabOf('germany')).toBe('germany')
     expect(tabOf('chat')).toBeNull()
     expect(tabOf('privacy')).toBeNull()
     expect(tabOf(undefined)).toBeNull()
@@ -77,6 +80,13 @@ describe('the tab looked at last', () => {
     const router = makeRouter()
     await restoreTab(router)
     expect(router.currentRoute.value.name).toBe('journey')
+  })
+
+  it('opens the statistics about Germany again', async () => {
+    stored.set(KEY, 'germany')
+    const router = makeRouter()
+    await restoreTab(router)
+    expect(router.currentRoute.value.fullPath).toBe('/stats')
   })
 
   it('opens the planner, which had a tab of its own before, as the journey tab', async () => {

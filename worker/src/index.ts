@@ -22,6 +22,7 @@ import { buildFacilities, DbApiError, DbStations, type StadaStation } from './db
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
 import { buildJourneyPlan, delayQuestions, parseVias, type UsualDelays } from './plan'
 import { delayLine, isDelayArea, MAX_DELAY_AREAS } from '../../shared/delays'
+import { STAT_FILTERS, STAT_PERIODS, type StatPeriod } from '../../shared/stats'
 import { ALL_MODE_GROUPS, parseModeGroups } from '../../shared/modes'
 import { MAX_TRANSFER_TIME, MAX_TRANSFERS_LIMIT, type PlanOptions } from '../../shared/planOptions'
 import { BOARD_DB_STATIONS, fillTracks, PLAN_DB_STATIONS, tripBody } from './tracks'
@@ -395,6 +396,22 @@ async function handleDelays(url: URL, env: Env, ctx: ExecutionContext): Promise<
     JSON.stringify(await delayStats(env).profile(mode, line, areas)),
   )
   return json(body, { maxAge: 300, source })
+}
+
+/* ---- statistics about the delays in all of Germany (stats.ts) ---- */
+
+/** A sweep comes every 10 minutes; what is about weeks may be a little older. */
+const STATS_TTL_SECONDS: Record<StatPeriod, number> = { now: 120, today: 180, week: 900, month: 1800 }
+
+/** GET /api/stats?period=…, /api/stats/map and /api/stats/lines, both also with filter=… */
+async function handleStats(kind: 'germany' | 'map' | 'lines', url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const period = STAT_PERIODS.find((p) => p === url.searchParams.get('period'))
+  if (!period) return error(400, 'invalid period')
+  const filter = kind === 'germany' ? null : STAT_FILTERS.find((f) => f === url.searchParams.get('filter'))
+  if (filter === undefined) return error(400, 'invalid filter')
+  const key = `v${CACHE_VERSION}:stats:${kind}:${period}${filter ? `:${filter}` : ''}`
+  const { body, source } = await cached(key, STATS_TTL_SECONDS[period], ctx, () => delayStats(env).statistics(kind, period, filter))
+  return json(body, { maxAge: 60, source })
 }
 
 /* ---- GPS check-in ---- */
@@ -809,6 +826,9 @@ export default {
       if (path === '/api/stoptimes') return await handleStopTimes(url, env, ctx)
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
       if (path === '/api/delays') return await handleDelays(url, env, ctx)
+      if (path === '/api/stats') return await handleStats('germany', url, env, ctx)
+      if (path === '/api/stats/map') return await handleStats('map', url, env, ctx)
+      if (path === '/api/stats/lines') return await handleStats('lines', url, env, ctx)
       if (path === '/api/gps') return await handleGps(env, ctx)
       if (path === '/api/chat') return await handleChatFeed(url, env, ctx)
       if (path === '/api/auth/config') return handleAuthConfig(env)

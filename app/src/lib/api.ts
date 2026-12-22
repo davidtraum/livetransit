@@ -24,6 +24,7 @@ import type {
   VehicleTile,
 } from '@shared/types'
 import type { WatchSync } from '@shared/notify'
+import type { GermanyStats, HeatStats, LineStats, StatFilter, StatPeriod } from '@shared/stats'
 
 /** The deployed worker (bahnpilot.com). The apps load from capacitor://localhost (iOS) or https://localhost (Android) and talk to it. */
 const NATIVE_API_BASE = 'https://bahnpilot.com'
@@ -166,6 +167,21 @@ export function fetchDelays(mode: ModeGroup, line: string, areas: readonly strin
   const params = new URLSearchParams({ mode, line })
   for (const area of areas) params.append('area', area)
   return getJson(`/api/delays?${params}`, signal)
+}
+
+/** The delays in all of Germany, as a whole and by district. */
+export function fetchGermanyStats(period: StatPeriod, signal?: AbortSignal): Promise<GermanyStats> {
+  return getJson(`/api/stats?period=${period}`, signal)
+}
+
+/** The same for the map: cell by cell. */
+export function fetchHeatStats(period: StatPeriod, filter: StatFilter, signal?: AbortSignal): Promise<HeatStats> {
+  return getJson(`/api/stats/map?period=${period}&filter=${filter}`, signal)
+}
+
+/** The same by line; for `now` the latest vehicles instead. */
+export function fetchLineStats(period: StatPeriod, filter: StatFilter, signal?: AbortSignal): Promise<LineStats> {
+  return getJson(`/api/stats/lines?period=${period}&filter=${filter}`, signal)
 }
 
 /** Every vehicle with someone on board sharing their GPS position. */

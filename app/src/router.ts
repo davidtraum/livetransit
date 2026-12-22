@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import ChatSheet from './components/ChatSheet.vue'
+import GermanyView from './views/GermanyView.vue'
 import JourneyMapSheet from './components/JourneyMapSheet.vue'
 import JourneyView from './views/JourneyView.vue'
 import StopSheet from './components/StopSheet.vue'
@@ -30,6 +31,8 @@ export const router = createRouter({
     { path: '/journey/map', name: 'journeyMap', component: JourneyMapSheet },
     // a station of the journey, in a sheet over it
     { path: '/journey/stop/:id', name: 'journeyStop', component: JourneyView },
+    // the delays in all of Germany
+    { path: '/stats', name: 'germany', component: GermanyView },
     { path: '/profile', name: 'profile', component: ProfileView },
     { path: '/profile/stats', name: 'stats', component: StatsView },
     { path: '/profile/rides', name: 'rides', component: RidesView },
@@ -39,6 +42,7 @@ export const router = createRouter({
     { path: '/verbindungen', redirect: '/connections' },
     { path: '/fahrt', redirect: '/journey' },
     { path: '/fahrt/karte', redirect: '/journey/map' },
+    { path: '/statistik', redirect: '/stats' },
     { path: '/profil', redirect: '/profile' },
     { path: '/profil/statistik', redirect: '/profile/stats' },
     { path: '/profil/fahrten', redirect: '/profile/rides' },

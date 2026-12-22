@@ -7,7 +7,7 @@ import { loadJson, saveJson } from './storage'
  * again on the next start.
  */
 
-export const TABS = ['map', 'journey', 'profile'] as const
+export const TABS = ['map', 'journey', 'germany', 'profile'] as const
 export type Tab = (typeof TABS)[number]
 
 /**
@@ -17,6 +17,7 @@ export type Tab = (typeof TABS)[number]
 export const TAB_PATH: Record<Tab, string> = {
   map: '/',
   journey: '/journey',
+  germany: '/stats',
   profile: '/profile',
 }
 
@@ -40,7 +41,9 @@ export function tabOf(name: RouteRecordNameGeneric): Tab | null {
     case 'journeyMap':
     case 'journeyStop':
       return 'journey'
-    // the statistics, the rides and the settings belong to the profile
+    case 'germany':
+      return 'germany'
+    // the own statistics, the rides and the settings belong to the profile
     case 'profile':
     case 'stats':
     case 'rides':

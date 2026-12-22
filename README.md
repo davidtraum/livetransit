@@ -123,7 +123,15 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   gesuchte Zeit und die Gegend des Ausstiegs. Antippen öffnet die Übersicht: Ø Verspätung und Pünktlichkeit um diese Zeit
   (mit der Angabe, woraus: dieser Wochentag, Montag bis Freitag, alle Tage) und ein Diagramm über den Tag, umschaltbar pro
   Wochentag oder für alle zusammen. Ohne genug Messungen steht nichts da
-- **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
+- **Statistik (dritter Tab):** die Verspätungen in ganz Deutschland, umschaltbar zwischen Jetzt, Heute, 7 und 30 Tagen und
+  nach Verkehrsmittel (alle Züge, Fernverkehr, Regionalzüge, S-Bahn, U-Bahn & Tram, Busse, Fernbusse), in vier Untertabs:
+  **Überblick** (Ø Verspätung, Pünktlichkeit, wie viele wie spät sind, die gerade spätesten Fahrzeuge, bestes und
+  schlechtestes Bundesland, Verspätung nach Uhrzeit, Tag und Wochentag, Verkehrsmittel im Vergleich), **Karte** (Heatmap;
+  antippen zeigt die Zahlen des Kreises), **Regionen** (Rangliste der Bundesländer, Städte und Landkreise; antippen zeigt
+  sie auf der Karte) und **Züge** (Rangliste der Linien und Fernzüge mit Suche; bei „Jetzt“ die spätesten Fahrzeuge,
+  antippen verfolgt sie live). Die Ranglisten beginnen mit den spätesten oder den pünktlichsten, sortiert nach Ø Verspätung,
+  Pünktlichkeit oder (Züge) größter Verspätung
+- **Profil (vierter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
   im Fahrzeug), die letzten eingecheckten Fahrten, Statistik, Darstellung (hell, dunkel oder wie das System) und Sprache
   wählen, Account löschen. Angemeldet zeigt der Chat an Bord Bild, Name und Level
 - **Statistik (im Profil):** Fahrten, Zeit an Bord, Strecke, Ø Verspätung bei Ankunft, Pünktlichkeit und Punkte für die
@@ -152,6 +160,7 @@ tests/    Vitest-Tests für shared/ und die Worker-Transformationen
 | Fahrzeuge, Fahrten, Haltestellen, Abfahrten/Ankünfte, Suche | [Transitous](https://transitous.org) (öffentliche MOTIS-Instanz, europaweit, GTFS + Echtzeit) |
 | Ausstattung deutscher Bahnhöfe, Status von Aufzügen und Rolltreppen | [DB StaDa](https://developers.deutschebahn.com/db-api-marketplace/apis/product/stada) und [DB FaSta](https://developers.deutschebahn.com/db-api-marketplace/apis/product/fasta) (DB API Marketplace) |
 | Gleise von Regionalzügen und S-Bahnen in Deutschland, Live-Zeiten und Ausfälle von Zügen in Deutschland | [DB OpenBoards](https://developers.deutschebahn.com/db-api-marketplace/apis/product/open-boards) (DB API Marketplace); Gleise nur wo Transitous keins hat, Zeiten wo die DB eine Prognose hat |
+| Namen und Schlüssel der Kreise und Städte | [Destatis](https://www.destatis.de), Gemeindeverzeichnis, über das npm-Paket [landkreise-deutschland](https://www.npmjs.com/package/landkreise-deutschland) (CC BY 4.0), fest in `shared/districts.ts` |
 | Kartenkacheln | [OpenFreeMap](https://openfreemap.org) (OpenStreetMap), Style „Positron“, zur Laufzeit für hell und dunkel umgefärbt |
 
 Wichtig: Die Positionen sind **aus Fahrplan- und Echtzeitdaten interpoliert** (Abfahrt/Ankunft je Halt inkl. Verspätung,
@@ -173,6 +182,9 @@ berechnete Position.
 | `GET /api/stoptimes?id=…&kind=departures\|arrivals&cursor=…` | Nächste 40 Abfahrten bzw. Ankünfte; `cursor` blättert weiter | 30-s-Zeitfenster |
 | `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…&via=…&viaStay=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`), Ein- und Ausstieg jeder Fahrt mit Haltestellen-ID (zum Weiterplanen); `cursor` blättert früher/später; `via` (bis zu 2×, nur Haltestellen-IDs) mit `viaStay` (Mindestaufenthalt in Minuten, je Zwischenhalt, Standard 0) | 60 s, minutengenau |
 | `GET /api/delays?mode=…&line=…&area=…` | Übliche Verspätung einer Linie über die Woche in den Gegenden `area` (mehrfach, `delayArea` in `shared/delays.ts`): `since` und `slots`, je vier Zahlen pro Wochenstunde (Stunde ab Montag 0 Uhr, Messungen, Summe der Verspätungen in s, davon ab 6 min) | 20 min |
+| `GET /api/stats?period=now\|today\|week\|month` | Verspätungen in ganz Deutschland: Summen, Stunden, Tage und Kreise, je Verkehrsmittel (`GermanyStats` in `shared/stats.ts`) | 2–30 min |
+| `GET /api/stats/map?period=…&filter=…` | Dasselbe für die Heatmap: Rasterzellen mit Kreis, Messungen und Ø Verspätung; `filter` = `trains` oder ein Verkehrsmittel | 2–30 min |
+| `GET /api/stats/lines?period=…&filter=…` | Verspätung je Linie bzw. Fernzug; bei `period=now` stattdessen die spätesten Fahrzeuge | 2–30 min |
 | `GET /api/health` | Serverzeit (die App korrigiert damit falsch gehende Geräteuhren) | – |
 | `GET /api/chat?trip=…&after=…` | Chat eines Fahrzeugs: Nachrichten nach Nummer `after` (höchstens die letzten 100) | – |
 | `POST /api/chat` | Nachricht senden (`trip`, `device`, `name`, `text`); 422 mit `fields`, wenn Name oder Text anstößig ist | – |
@@ -252,6 +264,23 @@ Durchlauf.
   werktags erst nach drei Wochen Messung, bis dahin (oder wenn es zu wenige sind) die Stunde von Montag bis Freitag, dann
   die Stunde an allen Tagen, dann alles. In `/api/plan` steht es als `usual` an jeder Fahrt; antwortet das Durable Object
   nicht in 1,5 s, kommt die Verbindung ohne.
+
+**Statistik für ganz Deutschland** (`worker/src/stats.ts`, `shared/stats.ts`): Derselbe Durchlauf zählt auch für den Tab
+„Statistik“, ohne zusätzliche Anfragen. Gespeichert werden nur Summen pro Tag (deutsche Zeit, 31 Tage lang), dazu der letzte
+Durchlauf für „Jetzt“ mit den 100 spätesten Fahrzeugen je Verkehrsmittel. Es zählt dasselbe wie oben (Verspätung am
+nächsten Halt, nur mit Echtzeitdaten, Ausfälle fehlen).
+
+- **Wo:** Der Kreis steckt in der DHID der Haltestelle (`de:05315:…` = Köln, die ersten zwei Ziffern sind das Bundesland).
+  Halte ohne DHID (Fernbusse, einige Verbünde) bekommen den Kreis, in dem die Haltestellen ihrer Rasterzelle (etwa
+  11 × 10 km) meistens liegen. Städte sind die kreisfreien; Hannover, Aachen, Saarbrücken und Göttingen zählen mit ihrem
+  Umland, weil sie sich den Kreis damit teilen.
+- **Linien:** Einen RE 1 gibt es in vielen Bundesländern. Kreise gehören zur selben Linie, wenn ein Fahrzeug zwischen ihnen
+  gesehen wurde; in den ersten Stunden nach dem Start kann eine Linie deshalb noch in mehrere Teile zerfallen. Fernzüge
+  zählen unter ihrer Zugnummer. Busse haben keine Rangliste nach Linie. In den Ranglisten steht nur, was oft genug
+  gemessen wurde (`leastFor`, `MIN_MEASUREMENTS`).
+- **Heatmap** (`app/src/lib/heatmap.ts`): Die App zeichnet sie aus den Rasterzellen als Bild, zwischen ihnen geglättet; ohne
+  Messungen in der Nähe bleibt die Karte frei.
+- Fehlt in einem Durchlauf ein Gebiet (Transitous ausgelastet), bleibt „Jetzt“ bis zu 25 Minuten beim letzten vollständigen.
 
 Lokal läuft der Cron nicht von selbst; bei laufendem `npm run dev` stößt ihn
 `curl http://localhost:8787/cdn-cgi/handler/scheduled` an.
@@ -372,7 +401,7 @@ bräuchte, ersetzt `app/src/lib/firebaseWebStub.ts`.
 
 ### Profil & Anmeldung mit Google
 
-Der dritte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
+Der vierte Tab „Profil“. Ohne Anmeldung gibt es dort nur die Sprachwahl.
 
 - **Anmelden:** Im Browser zeichnet Google Identity Services den „Weiter mit Google“-Button, in den Apps übernimmt das
   native Google-SDK ([`@capgo/capacitor-social-login`](https://github.com/Cap-go/capacitor-social-login), Google lässt

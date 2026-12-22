@@ -16,6 +16,7 @@ defineProps<{
     | 'map'
     | 'clock'
     | 'route'
+    | 'stats'
     | 'swap'
     | 'walk'
     | 'history'
@@ -110,6 +111,10 @@ defineProps<{
       <circle cx="6" cy="5.5" r="2.5" />
       <circle cx="18" cy="18.5" r="2.5" />
       <path d="M8.5 5.5H15a3.5 3.5 0 0 1 0 7H9a3.5 3.5 0 0 0 0 7h6.5" />
+    </template>
+    <template v-else-if="name === 'stats'">
+      <path d="M4 20h16" />
+      <path d="M7 16.5v-5M12 16.5v-12M17 16.5v-8" stroke-width="3" />
     </template>
     <template v-else-if="name === 'swap'">
       <path d="M8 20V4M4.5 7.5 8 4l3.5 3.5M16 4v16M12.5 16.5 16 20l3.5-3.5" />
