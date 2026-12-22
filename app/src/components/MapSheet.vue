@@ -14,8 +14,10 @@ const props = withDefaults(
     peek?: string
     /** the search bar is on the map above it (tablets & desktop: the panel starts below it) */
     searchBar?: boolean
+    /** on phones it can be pulled down until only its header is left (and closed from there) */
+    minimizable?: boolean
   }>(),
-  { peek: '34%', searchBar: true },
+  { peek: '34%', searchBar: true, minimizable: false },
 )
 const emit = defineEmits<{ close: [] }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
@@ -24,6 +26,13 @@ const expanded = defineModel<boolean>('expanded', { default: false })
 const EXPANDED = 1
 
 const sheet = ref<HTMLElement>()
+const grab = ref<HTMLElement>()
+/** pulled down on a phone: only the header is left */
+const minimized = ref(false)
+/** being dragged: the content below the header shows again */
+const lifted = ref(false)
+/** height of the handle and the header, in px */
+const headerHeight = ref(0)
 /** expanded on a phone and tall enough to reach the top: only then does it need room for the notch */
 const atTop = ref(false)
 
@@ -36,10 +45,17 @@ let dragOffset = 0
 let startHeight = 0
 /** below this height the sheet slides down instead of shrinking */
 let minHeight = 0
+let peekHeight = 0
 let maxHeight = 0
 
 /** soft resistance past the top: approaches 60px however far you pull */
 const rubber = (px: number) => (60 * px) / (px + 120)
+
+/** The header, the border above it and the safe area below it (same as .minimized in the styles). */
+function minimizedHeight(el: HTMLElement) {
+  // scroll-margin-bottom carries the safe area in px
+  return headerHeight.value + 1 + (parseFloat(getComputedStyle(el).scrollMarginBottom) || 0)
+}
 
 function onPointerDown(e: PointerEvent) {
   const el = sheet.value
@@ -49,8 +65,8 @@ function onPointerDown(e: PointerEvent) {
   dragStartY = e.clientY
   dragOffset = 0
   startHeight = el.offsetHeight
-  const peekPx = props.peek.endsWith('%') ? (parseFloat(props.peek) / 100) * area.clientHeight : startHeight
-  minHeight = Math.min(startHeight, peekPx)
+  peekHeight = props.peek.endsWith('%') ? (parseFloat(props.peek) / 100) * area.clientHeight : startHeight
+  minHeight = Math.min(startHeight, props.minimizable ? minimizedHeight(el) : peekHeight)
   maxHeight = Math.max(startHeight, area.clientHeight * EXPANDED)
   el.style.transition = 'none'
   // above the search bar while it may reach the top
@@ -63,6 +79,9 @@ function onPointerMove(e: PointerEvent) {
   if (!dragging || !el) return
   dragOffset = e.clientY - dragStartY
   const wanted = startHeight - dragOffset
+  lifted.value = true
+  // too low for the buttons below the header: cut them off instead of letting them stick out
+  el.style.overflow = props.minimizable && wanted > minHeight && wanted < peekHeight ? 'hidden' : ''
   if (wanted <= minHeight) {
     el.style.maxHeight = `${minHeight}px`
     el.style.transform = `translateY(${minHeight - wanted}px)`
@@ -78,16 +97,30 @@ function onPointerUp() {
   const el = sheet.value
   if (!dragging || !el) return
   dragging = false
+  lifted.value = false
   const dy = dragOffset
+  const height = startHeight - dy
   // clearing the inline styles lets the sheet ease into its resting height
   el.style.transition = ''
   el.style.maxHeight = ''
   el.style.transform = ''
   el.style.zIndex = ''
-  if (Math.abs(dy) < 6) expanded.value = !expanded.value
+  el.style.overflow = ''
+  if (minimized.value) {
+    if (dy > 40) emit('close')
+    else if (dy < -40 || Math.abs(dy) < 6) {
+      minimized.value = false
+      // pulled up most of the way: all of it, else the usual height
+      expanded.value = height > (peekHeight + maxHeight) / 2
+    }
+  } else if (Math.abs(dy) < 6) expanded.value = !expanded.value
   else if (dy < -40) expanded.value = true
   else if (dy > 40) {
-    if (expanded.value) expanded.value = false
+    // the full sheet stops at the usual height, unless it was pulled down further
+    if (props.minimizable && (!expanded.value || height < (minHeight + peekHeight) / 2)) {
+      minimized.value = true
+      expanded.value = false
+    } else if (expanded.value) expanded.value = false
     else if (dy > 110) emit('close')
   }
   reportInset()
@@ -98,6 +131,7 @@ let observer: ResizeObserver | null = null
 
 function reportInset() {
   const el = sheet.value
+  if (grab.value) headerHeight.value = grab.value.offsetHeight
   // not on every frame of a drag: the map re-pads once the sheet settles
   if (!el || dragging) return
   fitTop(el)
@@ -124,11 +158,16 @@ function fitTop(el: HTMLElement) {
 }
 
 watch(isDesktop, reportInset)
-watch(expanded, reportInset)
+watch(expanded, (v) => {
+  if (v) minimized.value = false
+  reportInset()
+})
 
 onMounted(() => {
   observer = new ResizeObserver(reportInset)
   if (sheet.value) observer.observe(sheet.value)
+  // a longer title arrives with the trip
+  if (grab.value) observer.observe(grab.value)
   reportInset()
 })
 
@@ -142,11 +181,11 @@ onBeforeUnmount(() => {
   <aside
     ref="sheet"
     class="sheet"
-    :class="{ expanded: expanded || isDesktop, 'at-top': atTop, 'no-search': !searchBar }"
-    :style="{ '--peek': peek, '--expanded': `${EXPANDED * 100}%` }"
+    :class="{ expanded: expanded || isDesktop, minimized, lifted, 'at-top': atTop, 'no-search': !searchBar }"
+    :style="{ '--peek': peek, '--expanded': `${EXPANDED * 100}%`, '--header': `${headerHeight}px` }"
     :aria-label="label"
   >
-    <div class="grab" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="onPointerUp">
+    <div ref="grab" class="grab" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="onPointerUp">
       <span class="handle" />
       <slot name="header" />
     </div>
@@ -165,8 +204,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   max-height: var(--peek);
-  /* not for scrolling: lets the script read the notch height in px */
+  /* not for scrolling: lets the script read the safe areas in px */
   scroll-margin-top: var(--safe-top);
+  scroll-margin-bottom: var(--safe-bottom);
   padding: 0 16px calc(16px + var(--safe-bottom));
   border-radius: 18px 18px 0 0;
   border: 1px solid var(--line);
@@ -193,6 +233,17 @@ onBeforeUnmount(() => {
   .sheet.expanded.at-top {
     padding-top: var(--safe-top);
   }
+
+  /* only the handle and the header (and the border above them) */
+  .sheet.minimized {
+    max-height: calc(var(--header) + 1px + var(--safe-bottom));
+  }
+
+  /* the rest is out of sight: not to be tapped or focused either */
+  .sheet.minimized:not(.lifted) > :slotted(*) {
+    visibility: hidden;
+    transition: visibility 0s linear 260ms;
+  }
 }
 
 /* sheet surface continuing below the edge, so lifting it never shows the map underneath */
@@ -218,6 +269,7 @@ onBeforeUnmount(() => {
 }
 
 .grab {
+  flex-shrink: 0;
   touch-action: none;
   cursor: grab;
 }

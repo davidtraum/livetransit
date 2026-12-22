@@ -298,7 +298,7 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- peek: header, chips, next stop, buttons and the current stop -->
-  <MapSheet v-model:expanded="expanded" :label="t('trip.label')" peek="38%" @close="close">
+  <MapSheet v-model:expanded="expanded" :label="t('trip.label')" peek="38%" minimizable @close="close">
     <template #header>
       <header>
         <LineBadge :mode="mode" :line="line" size="lg" />
