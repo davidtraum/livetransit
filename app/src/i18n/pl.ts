@@ -163,7 +163,6 @@ const pl: Messages = {
     search: 'Linia, numer pociągu lub miejsce',
     mapLabel: 'Mapa Niemiec ze średnim opóźnieniem w każdej okolicy',
     tapMap: 'Dotknij okolicy',
-    andMore: '{n}+ min',
   },
   /** the German states by their official key */
   states: {

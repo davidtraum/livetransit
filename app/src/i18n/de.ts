@@ -162,7 +162,6 @@ const de = {
     search: 'Linie, Zugnummer oder Ort',
     mapLabel: 'Karte von Deutschland mit der durchschnittlichen Verspätung je Gegend',
     tapMap: 'Tippe auf eine Gegend',
-    andMore: '{n}+ min',
   },
   /** the German states by their official key */
   states: {

@@ -1,5 +1,5 @@
 import { CITY_DISTRICTS, districtName, REGION_CITIES, RURAL_DISTRICTS, stateOf, STATES, type StateKey } from '@shared/districts'
-import { addTally, pick, TALLY_FIELDS, weekdayOf, type GermanyStats, type StatFilter } from '@shared/stats'
+import { addTally, FULL_FIELDS, pick, TALLY_FIELDS, weekdayOf, type GermanyStats, type StatFilter } from '@shared/stats'
 
 /* Adding up and ranking the statistics about all of Germany (shared/stats.ts); texts and colors are up to the views. */
 
@@ -74,6 +74,32 @@ export function region(stats: GermanyStats, key: string, filter: StatFilter): Re
   const state = key.length === 2
   const n = numbers(state ? stateTally(stats, key, filter) : pick(stats.districts[key], filter, TALLY_FIELDS))
   return n && { ...n, key, name: state ? null : districtName(key), state: stateOf(key) }
+}
+
+/**
+ * How late (seconds) each of some districts is shown on the map: as in the rankings, so the latest there is the latest
+ * here. With too few measurements for those a single train would decide; the fewer there are, the closer such a
+ * district is to the average, and always below the latest one that is ranked.
+ */
+export function districtDelays(stats: GermanyStats, filter: StatFilter, keys: Iterable<string>): Map<string, number> {
+  const found = [...new Set(keys)].flatMap((key) => {
+    const n = numbers(pick(stats.districts[key], filter, TALLY_FIELDS))
+    return n ? [{ key, ...n }] : []
+  })
+  const least = leastFor(stats)
+  const enough = found.filter((d) => d.count >= least)
+  // hardly any is ranked yet, so there is nothing to go by: takes them all as they are
+  if (enough.length < 2) return new Map(found.map((d) => [d.key, d.avg]))
+  const latest = Math.max(...enough.map((d) => d.avg))
+  // where the trains are latest there may be few of them: all of Germany can be later than the districts that are ranked
+  const known = enough.reduce((sum, d) => sum + d.avg, 0) / enough.length
+  const usual = Math.min(known, numbers(pick(stats.totals, filter, FULL_FIELDS))?.avg ?? known)
+  return new Map(
+    found.map((d) => {
+      const share = Math.min(1, d.count / least)
+      return [d.key, share < 1 ? share * Math.min(latest, d.avg) + (1 - share) * usual : d.avg]
+    }),
+  )
 }
 
 /* ---- ranking ---- */

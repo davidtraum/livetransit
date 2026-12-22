@@ -158,7 +158,6 @@ const en: Messages = {
     search: 'Line, train number or place',
     mapLabel: 'Map of Germany with the average delay in each area',
     tapMap: 'Tap an area',
-    andMore: '{n}+ min',
   },
   /** the German states by their official key */
   states: {

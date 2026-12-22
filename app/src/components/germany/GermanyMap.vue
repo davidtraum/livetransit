@@ -4,20 +4,20 @@ import { Map as MapLibreMap, setWorkerUrl, type AddLayerObject, type CanvasSourc
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { stateOf } from '@shared/districts'
 import { cellsAround, statCell } from '@shared/stats'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { filter, germany, heat, place, useLoaded } from '@/composables/useGermanyStats'
 import { theme } from '@/composables/useTheme'
 import { formatNumber } from '@/i18n'
-import { region } from '@/lib/germanyStats'
-import { HEAT_BOUNDS, HEAT_COLORS, HEAT_STOPS, heatCanvas, heatCenter, heatExtent } from '@/lib/heatmap'
+import { districtDelays, region } from '@/lib/germanyStats'
+import { HEAT_BOUNDS, HEAT_COLORS, heatCanvas, heatCenter, heatExtent, heatOf, type Heat } from '@/lib/heatmap'
 import { applyBaseStyle, BASE_STYLE_URL, MAP_COLORS, recolorLayer, type MapColors } from '@/lib/mapStyle'
 import { reducedMotion } from '@/lib/motion'
 import { averageMinutes, percent } from '@/lib/usualDelay'
 import Icon from '../Icon.vue'
 import StatsNote from './StatsNote.vue'
 
-/** Where in Germany the delays are highest: a heat map; a tap tells the numbers of the district there. */
+/** Where in Germany the delays are highest: a heat map, the latest district in the strongest red; a tap tells the numbers of the district there. */
 const { t } = useI18n()
 
 useLoaded(germany, heat)
@@ -45,12 +45,33 @@ let map: MapLibreMap | null = null
 const picture = heatCanvas()
 let frame = 0
 
-const cells = computed(() => heat.data.value?.cells ?? [])
+/** The map as last loaded in full: the cells and how late the districts are come on their own, but belong together. */
+const shown = shallowRef<Heat>(heatOf([], new Map()))
+watch(
+  [heat.data, heat.stale, germany.data, germany.stale],
+  () => {
+    if (!heat.data.value || heat.stale.value || !germany.data.value || germany.stale.value) return
+    const { cells } = heat.data.value
+    shown.value = heatOf(cells, districtDelays(germany.data.value, filter.value, cells.map(([, district]) => district)))
+  },
+  { immediate: true },
+)
+const cells = computed(() => shown.value.cells)
+/** What there is to say about loading: of the one that is still missing. */
+const source = computed(() => (germany.failed.value || (heat.data.value && !germany.data.value) ? germany : heat))
 const picked = computed(() => (place.value && germany.data.value ? region(germany.data.value, place.value.key, filter.value) : null))
 const pickedName = computed(() => (picked.value ? (picked.value.name ?? t(`states.${picked.value.key}`)) : ''))
 const live = computed(() => germany.data.value?.period === 'now')
 
 const scale = computed(() => ({ background: `linear-gradient(to right, ${HEAT_COLORS[theme.value].join(', ')})` }))
+/** The delays below the scale, one below each color; a single one where all are the same. */
+const ticks = computed(() => {
+  const { stops } = shown.value
+  const last = stops.length - 1
+  return stops
+    .map((s, i) => (i === last ? averageMinutes(s) : formatNumber(s / 60, s / 60 < 9.95 ? 1 : 0)))
+    .filter((_, i) => i === last || stops[0] < stops[last])
+})
 
 /* ---- on the map ---- */
 
@@ -60,7 +81,7 @@ function drawHeat(animate: boolean) {
   const source = m?.getSource('heat') as CanvasSource | undefined
   if (!m || !source || !picture) return
   cancelAnimationFrame(frame)
-  picture.next(cells.value, theme.value)
+  picture.next(shown.value, theme.value)
   // the map takes over what is on the canvas only while it plays
   source.play()
   let start: number | null = null
@@ -170,11 +191,11 @@ watch(theme, (now) => {
   // at once, like the map below
   drawHeat(false)
 })
-watch(cells, (_, before) => {
+watch(shown, (_, before) => {
   drawHeat(!reducedMotion())
   drawPicked()
   // picked in a list before the map had its data
-  if (!before.length) reveal(false)
+  if (!before.cells.length) reveal(false)
 })
 watch(place, () => {
   drawPicked()
@@ -196,7 +217,7 @@ onBeforeUnmount(() => {
     <p v-if="failed" class="failed">{{ t('map.loadFailed') }}</p>
 
     <div class="over">
-      <div class="note"><StatsNote :source="heat" :empty="!cells.length">{{ t('germany.nothing') }}</StatsNote></div>
+      <div class="note"><StatsNote :source="source" :empty="!cells.length">{{ t('germany.nothing') }}</StatsNote></div>
 
       <div v-if="place" class="card" aria-live="polite">
         <div class="card-head">
@@ -222,14 +243,14 @@ onBeforeUnmount(() => {
         </dl>
       </div>
 
-      <div class="legend">
+      <div v-if="ticks.length" class="legend">
         <div class="legend-head">
           <span>{{ t('stats.delay') }}</span>
           <span v-if="!place" class="hint">{{ t('germany.tapMap') }}</span>
         </div>
         <span class="scale" :style="scale" />
         <span class="ticks">
-          <span v-for="(m, i) in HEAT_STOPS" :key="m">{{ i === HEAT_STOPS.length - 1 ? t('germany.andMore', { n: m }) : m }}</span>
+          <span v-for="(tick, i) in ticks" :key="i">{{ tick }}</span>
         </span>
       </div>
     </div>
@@ -391,5 +412,9 @@ dd {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
+}
+
+.ticks :only-child {
+  margin-left: auto;
 }
 </style>

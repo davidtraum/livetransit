@@ -163,7 +163,6 @@ const it: Messages = {
     search: 'Linea, numero del treno o luogo',
     mapLabel: 'Mappa della Germania con il ritardo medio di ogni zona',
     tapMap: 'Tocca una zona',
-    andMore: '{n}+ min',
   },
   /** the German states by their official key */
   states: {

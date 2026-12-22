@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { byHour, byWeekday, lateness, leastFor, numbers, ranked, region, regions, stateTally } from '../app/src/lib/germanyStats'
-import { HEAT_COLORS, HEAT_HEIGHT, HEAT_STOPS, HEAT_WIDTH, heatCenter, heatPixels, heatPosition, LATE_COLORS } from '../app/src/lib/heatmap'
+import { byHour, byWeekday, districtDelays, lateness, leastFor, numbers, ranked, region, regions, stateTally } from '../app/src/lib/germanyStats'
+import { HEAT_BOUNDS, HEAT_COLORS, HEAT_HEIGHT, HEAT_WIDTH, heatCenter, heatOf, heatPixels, heatPosition, LATE_COLORS } from '../app/src/lib/heatmap'
 import { CITY_DISTRICTS, districtName, districtOfStop, RURAL_DISTRICTS, STATES, stateOf } from '../shared/districts'
 import {
   cellCenter,
@@ -285,6 +285,21 @@ describe('in the app', () => {
     expect(region(stats, '05', 'bus')).toMatchObject({ name: null, count: 500, avg: 0 })
   })
 
+  it('shows the districts on the map as late as they are ranked, those hardly measured close to the average', () => {
+    const totals = [0, 0, 0, 0, 0, 0, 500, 50_000, 60, 0, 0, 0]
+    const shown = districtDelays({ ...stats, totals }, 'trains', ['05315', '05334', '05358', '05334', '09162', ''])
+    // Düren: 3 of the 40 it needs, each 10 s late, the rest as everywhere (100 s)
+    expect(Object.fromEntries(shown)).toEqual({ '05315': 120, '05334': 240, '05358': expect.closeTo((3 * 10 + 37 * 100) / 40) })
+    // a single train an hour late does not make it the latest
+    const one = { ...stats, totals, districts: { ...stats.districts, '05358': tallies([1, 3600, 1]) } }
+    expect(districtDelays(one, 'trains', ['05315', '05334', '05358']).get('05358')).toBeLessThan(110)
+    // not even where all of Germany is later than the districts with enough of them
+    const late = { ...one, totals: totals.map((n, i) => (i === 7 ? n * 10 : n)) }
+    expect(districtDelays(late, 'trains', ['05315', '05334', '05358']).get('05358')).toBeLessThan(200)
+    // unless hardly any has enough
+    expect(districtDelays(one, 'trains', ['05334', '05358']).get('05358')).toBe(3600)
+  })
+
   it('puts whoever has more measurements first where all else is the same', () => {
     const row = (count: number) => ({ count, avg: 0, punctual: 1, max: 0 })
     expect(ranked([row(5), row(50), row(9)], 'delay', 'punctual').map((r) => r.count)).toEqual([50, 9, 5])
@@ -299,10 +314,62 @@ describe('in the app', () => {
 })
 
 describe('the heat map', () => {
-  it('spreads the delays over the scale', () => {
-    expect(HEAT_STOPS.map(heatPosition)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1])
-    expect(heatPosition(3)).toBeCloseTo(0.5)
-    expect(heatPosition(90)).toBe(1)
+  /** What the map shows if every cell is a district of its own. */
+  const heatWith = (...cells: [cell: string, district: string, count: number, delay: number][]) =>
+    heatOf(cells, new Map(cells.map(([, district, , delay]) => [district, delay])))
+  /** Red, green and blue in the middle of a cell. */
+  const colorAt = (pixels: Uint8ClampedArray, cell: string) => {
+    const { lat, lon } = cellCenter(cell)
+    const y = (at: number) => Math.log(Math.tan(Math.PI / 4 + (at * Math.PI) / 360))
+    const { west, east, south, north } = HEAT_BOUNDS
+    const row = Math.floor(((y(north) - y(lat)) / (y(north) - y(south))) * HEAT_HEIGHT)
+    const i = (row * HEAT_WIDTH + Math.floor(((lon - west) / (east - west)) * HEAT_WIDTH)) * 4
+    return [...pixels.slice(i, i + 3)]
+  }
+
+  it('spreads the districts over the scale, up to the latest', () => {
+    const delays = new Map(Array.from({ length: 21 }, (_, i) => [String(i), i * i]))
+    const { stops } = heatOf([], delays)
+    // between what 0, 25, 50, 75, 90 and 100 % of them are below (0, 25, 100, 225, 324, 400) and even steps (0, 80, 160 …)
+    expect(stops.map(Math.round)).toEqual([0, 45, 126, 232, 322, 400])
+    expect(stops[5]).toBe(400)
+    expect(stops.map((s) => heatPosition(s, stops))).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => expect.closeTo(v)))
+    expect(heatPosition((stops[1] + stops[2]) / 2, stops)).toBeCloseTo(0.3)
+    expect(heatPosition(9999, stops)).toBe(1)
+    expect(heatPosition(399, stops)).toBeLessThan(1)
+    // the same delay is weaker where others are later
+    expect(heatPosition(120, [0, 60, 120, 180, 240, 300])).toBeLessThan(heatPosition(120, [0, 20, 40, 60, 90, 120]))
+  })
+
+  it('copes with a scale that hardly goes anywhere', () => {
+    expect(heatOf([], new Map()).stops).toEqual([])
+    // a single district is the latest one
+    expect(heatPosition(90, heatOf([], new Map([['05315', 90]])).stops)).toBe(1)
+    // no one is late
+    expect(heatPosition(0, [0, 0, 0, 0, 0, 0])).toBe(0)
+    // most are on time
+    expect(heatPosition(0, [0, 0, 0, 0, 60, 120])).toBe(0)
+    expect(heatPosition(30, [0, 0, 0, 0, 60, 120])).toBeCloseTo(0.7)
+  })
+
+  it('has the strongest red for the latest district only, however small it is', () => {
+    const [row, column] = [510, 60]
+    // a city of one cell in the middle of others that are nearly as late or punctual
+    const cells = Array.from({ length: 49 }, (_, i): [string, string, number, number] => {
+      const [y, x] = [Math.floor(i / 7), i % 7]
+      const middle = y === 3 && x === 3
+      return [`${row + y}_${column + x}`, middle ? 'latest' : String(i), middle ? 20 : 400, middle ? 600 : (i * 37) % 420]
+    })
+    const heat = heatWith(...cells)
+    for (const theme of ['light', 'dark'] as const) {
+      const pixels = heatPixels(heat, theme)
+      const strongest = HEAT_COLORS[theme].at(-1)!
+      /** how far each cell is from the strongest red, at most in one of red, green and blue */
+      const off = cells.map(([cell]) => Math.max(...colorAt(pixels, cell).map((v, c) => Math.abs(v - Number.parseInt(strongest.slice(1 + 2 * c, 3 + 2 * c), 16)))))
+      // not to be told apart, unlike all others
+      expect(off[24]).toBeLessThan(8)
+      expect(Math.min(...off.filter((_, i) => i !== 24))).toBeGreaterThan(24)
+    }
   })
 
   it('gets redder the later it is, in light and dark', () => {
@@ -315,14 +382,15 @@ describe('the heat map', () => {
       const reds = colors.map(redness)
       expect(reds).toEqual([...reds].sort((a, b) => a - b))
     }
-    expect(HEAT_COLORS.dark).toHaveLength(HEAT_STOPS.length)
+    expect(HEAT_COLORS.light).toHaveLength(6)
+    expect(HEAT_COLORS.dark).toHaveLength(6)
     expect(LATE_COLORS.light).toHaveLength(4)
     expect(LATE_COLORS.dark).toHaveLength(4)
   })
 
   it('colors the places with measurements and leaves the rest of the map alone', () => {
     const cologne = statCell(50.943, 6.958)
-    const pixels = heatPixels([[cologne, '05315', 50, 1800]], 'light')
+    const pixels = heatPixels(heatWith([cologne, '05315', 50, 1800]), 'light')
     expect(pixels).toHaveLength(HEAT_WIDTH * HEAT_HEIGHT * 4)
     let [covered, strongest] = [0, 0]
     for (let i = 3; i < pixels.length; i += 4) {
@@ -332,7 +400,7 @@ describe('the heat map', () => {
     expect(strongest).toBe(255)
     expect(covered).toBeGreaterThan(500)
     expect(covered).toBeLessThan((HEAT_WIDTH * HEAT_HEIGHT) / 20)
-    expect(heatPixels([], 'dark').some((v) => v > 0)).toBe(false)
+    expect(heatPixels(heatWith(), 'dark').some((v) => v > 0)).toBe(false)
     expect(heatCenter([[cologne, '05315', 50, 1800]])).toEqual(cellCenter(cologne))
     expect(heatCenter([])).toBeNull()
   })
@@ -340,15 +408,15 @@ describe('the heat map', () => {
   it('flows from a late place to a punctual one without an edge', () => {
     // about 30 km apart, on one line from west to east
     const [late, punctual] = [statCell(51.05, 9.01), statCell(51.05, 9.46)]
-    const pixels = heatPixels([[late, '06633', 40, 1800], [punctual, '06633', 40, 0]], 'light')
+    const pixels = heatPixels(heatWith([late, '06633', 40, 1800], [punctual, '06634', 40, 0]), 'light')
     let steepest = 0
     for (let i = 4; i < pixels.length; i += 4) {
       if (i % (HEAT_WIDTH * 4) === 0 || pixels[i + 3] < 128 || pixels[i - 1] < 128) continue
       steepest = Math.max(steepest, Math.abs(pixels[i + 1] - pixels[i - 3]))
     }
     expect(steepest).toBeGreaterThan(0)
-    // green goes from 217 to 29 over the whole scale
-    expect(steepest).toBeLessThan(16)
+    // green goes from 217 to 29 over the whole scale: that takes at least ten pixels
+    expect(steepest).toBeLessThan((217 - 29) / 10)
   })
 })
 
