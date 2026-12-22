@@ -31,13 +31,7 @@ const daysSoFar = computed(() => {
 })
 
 const page = ref<HTMLElement>()
-const chips = ref<HTMLElement>()
 watch(section, () => page.value?.scrollTo({ top: 0 }))
-// a chip picked at the edge comes fully into view
-watch(filter, async () => {
-  await nextTick()
-  chips.value?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
-})
 
 const tabs = ref<HTMLElement>()
 /** Arrow keys go from tab to tab. */
@@ -78,34 +72,12 @@ function step(by: number) {
           </button>
         </div>
         <div class="filters">
-          <div class="periods" role="radiogroup" :aria-label="t('germany.period')">
-            <button
-              v-for="p in STAT_PERIODS"
-              :key="p"
-              class="period"
-              :class="{ on: period === p }"
-              type="button"
-              role="radio"
-              :aria-checked="period === p"
-              @click="period = p"
-            >
-              {{ t(`germany.periods.${p}`) }}
-            </button>
-          </div>
-          <div ref="chips" class="chips" role="radiogroup" :aria-label="t('germany.filter')">
-            <button
-              v-for="f in filters"
-              :key="f"
-              class="chip"
-              :class="{ on: filter === f }"
-              type="button"
-              role="radio"
-              :aria-checked="filter === f"
-              @click="filter = f"
-            >
-              {{ t(`germany.filters.${f}`) }}
-            </button>
-          </div>
+          <select v-model="period" :aria-label="t('germany.period')">
+            <option v-for="p in STAT_PERIODS" :key="p" :value="p">{{ t(`germany.periods.${p}`) }}</option>
+          </select>
+          <select v-model="filter" :aria-label="t('germany.filter')">
+            <option v-for="f in filters" :key="f" :value="f">{{ t(`germany.filters.${f}`) }}</option>
+          </select>
         </div>
       </div>
     </div>
@@ -216,71 +188,27 @@ h1 {
 
 .filters {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-top: 6px;
 }
 
-.periods {
-  display: flex;
-  padding: 3px;
-  border-radius: var(--radius);
-  background: var(--line);
-}
-
-.period {
-  flex: 1 1 0;
+select {
   min-width: 0;
-  min-height: 34px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 9px;
-  background: none;
-  color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.period.on {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
-}
-
-.chips {
-  display: flex;
-  gap: 6px;
-  margin: 0 calc(-1 * (var(--safe-right) + 12px)) 0 calc(-1 * (var(--safe-left) + 12px));
-  padding: 0 calc(var(--safe-right) + 12px) 0 calc(var(--safe-left) + 12px);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.chips::-webkit-scrollbar {
-  display: none;
-}
-
-.chip {
-  flex-shrink: 0;
-  min-height: 36px;
-  padding: 0 13px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink-soft);
+  font: inherit;
   font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.chip.on {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--on-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
 }
 
 .tab:focus-visible,
-.period:focus-visible,
-.chip:focus-visible {
+select:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent);
   outline-offset: -2px;
 }
@@ -298,6 +226,13 @@ h1 {
   padding: 0;
 }
 
+/* narrow phones: the vehicles have the longer names */
+@media (max-width: 379px) {
+  .filters {
+    grid-template-columns: 2fr 3fr;
+  }
+}
+
 @media (min-width: 768px) {
   .head {
     padding-top: 24px;
@@ -307,14 +242,8 @@ h1 {
     font-size: 26px;
   }
 
-  .periods {
+  .filters {
     max-width: 420px;
-  }
-
-  .chips {
-    flex-wrap: wrap;
-    margin: 0;
-    padding: 0;
   }
 }
 </style>
