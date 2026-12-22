@@ -1,7 +1,7 @@
+import { PUNCTUAL_SECONDS } from '@shared/delays'
 import { ALL_MODE_GROUPS } from '@shared/modes'
 import type { ModeGroup, RideRecord } from '@shared/types'
 import { normalize } from '@shared/normalize'
-import { PUNCTUAL_SECONDS } from './rideStats'
 
 /*
  * Filters for the list of all rides ("Fahrten" in the profile): free text,

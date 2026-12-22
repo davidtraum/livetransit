@@ -1,3 +1,4 @@
+import { PUNCTUAL_SECONDS } from '@shared/delays'
 import type { ModeGroup, RideRecord } from '@shared/types'
 
 /*
@@ -5,9 +6,6 @@ import type { ModeGroup, RideRecord } from '@shared/types'
  * vehicle classes, lines, routes and records. Pure functions on the ride list
  * (GET /api/me/rides); months and weekdays are those of the device's time zone.
  */
-
-/** Arriving less than this late counts as on time (the same 6 minutes the railways count with). */
-export const PUNCTUAL_SECONDS = 6 * 60
 
 /** Which rides the statistics look at: the last 12 months up to now, all of them, or one calendar year. */
 export type StatsPeriod = { kind: 'recent' } | { kind: 'all' } | { kind: 'year'; year: number }

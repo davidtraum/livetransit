@@ -7,6 +7,7 @@ import type {
   ChatField,
   ChatMessage,
   CheckinReport,
+  DelayProfile,
   GpsFeed,
   JourneyPlan,
   ModeGroup,
@@ -158,6 +159,13 @@ export function fetchStopBoard(id: string, kind: StopEventKind, cursor?: string 
 /** Facilities, step-free access and elevators of a (German) station, from DB. */
 export function fetchStationFacilities(id: string, signal?: AbortSignal): Promise<StationFacilities> {
   return getJson(`/api/station?id=${encodeURIComponent(id)}`, signal)
+}
+
+/** How late a line usually is over the week, in the areas (`delayArea`) it runs through. */
+export function fetchDelays(mode: ModeGroup, line: string, areas: readonly string[], signal?: AbortSignal): Promise<DelayProfile> {
+  const params = new URLSearchParams({ mode, line })
+  for (const area of areas) params.append('area', area)
+  return getJson(`/api/delays?${params}`, signal)
 }
 
 /** Every vehicle with someone on board sharing their GPS position. */

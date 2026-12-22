@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PUNCTUAL_SECONDS } from '@shared/delays'
 import type { ModeGroup, RideRecord } from '@shared/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -10,7 +11,7 @@ import { useRideHistory } from '@/composables/useRideHistory'
 import { formatNumber, intlLocale, modeLabel } from '@/i18n'
 import { formatDuration } from '@/lib/clock'
 import { NO_FILTER, filterRides, isFiltered, rideModes, type RideFilter } from '@/lib/rideFilter'
-import { PUNCTUAL_SECONDS, rideYears, ridesByMonth } from '@/lib/rideStats'
+import { rideYears, ridesByMonth } from '@/lib/rideStats'
 
 /** Every ride of the account, by month, to search and filter: text, year, vehicle class, late arrivals. */
 const { t } = useI18n()

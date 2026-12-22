@@ -1,8 +1,10 @@
+import { delayArea } from '../../shared/delays'
 import { distance } from '../../shared/geo'
 import { toModeGroup } from '../../shared/modes'
 import { decodePolyline } from '../../shared/polyline'
-import type { Journey, JourneyLeg, JourneyPlan, JourneyStop } from '../../shared/types'
+import type { Journey, JourneyLeg, JourneyPlan, JourneyStop, UsualDelay } from '../../shared/types'
 import { MAX_VIA_STAY, MAX_VIAS } from '../../shared/via'
+import type { DelayQuestion } from './delays'
 import { toEpoch, type UpPlace, type UpPlan, type UpPlanItinerary, type UpPlanLeg } from './upstream'
 
 /** Names MOTIS gives to coordinate start/end points. */
@@ -50,15 +52,33 @@ function walkDistance(leg: UpPlanLeg): number | null {
   return Math.round(m) || null
 }
 
+const lineOf = (leg: UpPlanLeg) => (leg.displayName || leg.routeShortName || '').trim()
+
+/** How late the vehicles of a plan usually are where one gets off, by leg. */
+export type UsualDelays = ReadonlyMap<UpPlanLeg, UsualDelay>
+
+/** What to ask the delay statistics about a plan: every ride, at the stop and time one gets off. */
+export function delayQuestions(plan: UpPlan): { leg: UpPlanLeg; question: DelayQuestion }[] {
+  return plan.itineraries.flatMap((it) =>
+    it.legs.flatMap((leg) => {
+      const line = lineOf(leg)
+      const mode = toModeGroup(leg.mode, line)
+      const at = toEpoch(leg.to.scheduledArrival ?? leg.to.arrival)
+      return leg.tripId && mode && at !== null ? [{ leg, question: { mode, line, area: delayArea(leg.to.lat, leg.to.lon), at } }] : []
+    }),
+  )
+}
+
 /** null = a vehicle we cannot show (e.g. a ferry), so the whole connection is dropped. */
-function toLeg(leg: UpPlanLeg): JourneyLeg | null {
-  const line = (leg.displayName || leg.routeShortName || '').trim()
+function toLeg(leg: UpPlanLeg, usualDelays?: UsualDelays): JourneyLeg | null {
+  const line = lineOf(leg)
   const group = toModeGroup(leg.mode, line)
   if (group && leg.tripId) {
     const from = toJourneyStop(leg.from, 'dep', true)
     const to = toJourneyStop(leg.to, 'arr', true)
     const runStart = leg.tripFrom ? toJourneyStop(leg.tripFrom, 'dep').time : null
     const runEnd = leg.tripTo ? toJourneyStop(leg.tripTo, 'arr').time : null
+    const usual = usualDelays?.get(leg)
     return {
       kind: 'transit',
       tripId: leg.tripId,
@@ -73,6 +93,7 @@ function toLeg(leg: UpPlanLeg): JourneyLeg | null {
       intermediate: (leg.intermediateStops ?? []).map((p) => toJourneyStop(p, 'arr', true)),
       runStart: runStart ?? from.time,
       runEnd: runEnd ?? to.time,
+      ...(usual ? { usual } : {}),
     }
   }
   if (leg.tripId) return null
@@ -114,10 +135,10 @@ function scheduledEnds(legs: JourneyLeg[], dep: number, arr: number): { schedule
   }
 }
 
-function toJourney(it: UpPlanItinerary): Journey | null {
+function toJourney(it: UpPlanItinerary, usualDelays?: UsualDelays): Journey | null {
   const legs: JourneyLeg[] = []
   for (const raw of it.legs) {
-    const leg = toLeg(raw)
+    const leg = toLeg(raw, usualDelays)
     if (!leg) return null
     // zero-length walks (same stop) carry no information
     if (leg.kind === 'walk' && leg.arr <= leg.dep) continue
@@ -135,10 +156,10 @@ function toJourney(it: UpPlanItinerary): Journey | null {
   }
 }
 
-export function buildJourneyPlan(plan: UpPlan): JourneyPlan {
-  let journeys = plan.itineraries.map(toJourney).filter((j): j is Journey => j !== null)
+export function buildJourneyPlan(plan: UpPlan, usualDelays?: UsualDelays): JourneyPlan {
+  let journeys = plan.itineraries.map((it) => toJourney(it, usualDelays)).filter((j): j is Journey => j !== null)
   // places within walking distance: no ride at all, but the walk is still an answer
-  if (journeys.length === 0) journeys = (plan.direct ?? []).map(toJourney).filter((j): j is Journey => j !== null)
+  if (journeys.length === 0) journeys = (plan.direct ?? []).map((it) => toJourney(it)).filter((j): j is Journey => j !== null)
   journeys.sort((a, b) => a.dep - b.dep || a.arr - b.arr)
   return {
     journeys,

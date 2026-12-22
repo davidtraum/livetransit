@@ -6,7 +6,7 @@ import { stopPlaceDhid } from '../../shared/dhid'
 import { bahnBookingUrl, parseTicketQuery, type TicketPlace } from '../../shared/tickets'
 import { cleanSavedState, SAVED } from '../../shared/saved'
 import { APNS_TOKEN, cleanWatchSync, DEVICE_ID, NOTIFY } from '../../shared/notify'
-import type { AccountView, AuthConfig, ChatFeed, RideHistory, SignInResult } from '../../shared/types'
+import type { AccountView, AuthConfig, ChatFeed, RideHistory, SignInResult, UsualDelay } from '../../shared/types'
 import { parseRideInfo, parseToken, pictureType } from './account'
 import type { AccountResult } from './accountObject'
 import { authorTag, parseAfter, parseChatPost, parseNameCheck, RateLimiter } from './chat'
@@ -17,20 +17,23 @@ import { googleAudiences, GoogleTokenError, verifyGoogleIdToken } from './google
 import { parseServiceAccount } from './fcm'
 import { watchOf } from './journeyWatch'
 import { boardRequests, planRequests, syncPlanTimes } from './dbTracks'
+import { delayStats } from './delayStats'
 import { buildFacilities, DbApiError, DbStations, type StadaStation } from './dbStations'
 import { buildStopBoard, buildStopInfo, buildStopMarkers } from './stops'
-import { buildJourneyPlan, parseVias } from './plan'
+import { buildJourneyPlan, delayQuestions, parseVias, type UsualDelays } from './plan'
+import { delayLine, isDelayArea, MAX_DELAY_AREAS } from '../../shared/delays'
 import { ALL_MODE_GROUPS, parseModeGroups } from '../../shared/modes'
 import { MAX_TRANSFER_TIME, MAX_TRANSFERS_LIMIT, type PlanOptions } from '../../shared/planOptions'
 import { BOARD_DB_STATIONS, fillTracks, PLAN_DB_STATIONS, tripBody } from './tracks'
 import { jevAsk, moderate } from './moderation'
 import { OpenBoards, openBoardsAuth, OpenBoardsError } from './openBoards'
-import { Upstream, upstreamCooldown, UpstreamError } from './upstream'
+import { Upstream, upstreamCooldown, UpstreamError, type UpPlan, type UpPlanLeg } from './upstream'
 import { loadTile } from './vehicles'
 
 export { Account } from './accountObject'
 export { ChatRoom } from './chatRoom'
 export { CheckinHub } from './checkinHub'
+export { DelayStats } from './delayStats'
 export { JourneyWatch } from './journeyWatch'
 
 const CORS: Record<string, string> = {
@@ -343,9 +346,9 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
   try {
     const { body, source } = await cached(key, 60, ctx, async () => {
       const plan = await new Upstream(env).plan({ from, to, time, arriveBy, cursor, via, modes, ...options })
-      await fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)
+      const [usual] = await Promise.all([usualDelays(env, plan), fillTracks(env, ctx, () => planRequests(plan), PLAN_DB_STATIONS)])
       syncPlanTimes(plan)
-      return JSON.stringify(buildJourneyPlan(plan))
+      return JSON.stringify(buildJourneyPlan(plan, usual))
     })
     return json(body, { maxAge: 30, source })
   } catch (e) {
@@ -355,6 +358,43 @@ async function handlePlan(url: URL, env: Env, ctx: ExecutionContext): Promise<Re
     }
     throw e
   }
+}
+
+/* ---- how late lines usually are (measured by DelayStats, see delays.ts) ---- */
+
+/** A connection search does not wait longer than this for the statistics. */
+const USUAL_DELAYS_TIMEOUT_MS = 1500
+
+/** How late the rides of a plan usually are; the plan goes out without when the statistics do not answer. */
+async function usualDelays(env: Env, plan: UpPlan): Promise<UsualDelays> {
+  const asked = delayQuestions(plan)
+  const out = new Map<UpPlanLeg, UsualDelay>()
+  if (asked.length === 0) return out
+  try {
+    const timeout = new Promise<null>((resolve) => setTimeout(resolve, USUAL_DELAYS_TIMEOUT_MS, null))
+    const answers = await Promise.race([delayStats(env).usual(asked.map((a) => a.question)), timeout])
+    answers?.forEach((usual, i) => usual && out.set(asked[i].leg, usual))
+  } catch (e) {
+    console.error('usual delays', e)
+  }
+  return out
+}
+
+/** Measurements come in every few minutes, but averages over weeks hardly move. */
+const DELAYS_TTL_SECONDS = 20 * 60
+
+/** GET /api/delays?mode=…&line=…&area=…&area=…: how late a line is over the week, in the areas it runs through. */
+async function handleDelays(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const mode = ALL_MODE_GROUPS.find((m) => m === url.searchParams.get('mode'))
+  const line = url.searchParams.get('line') ?? ''
+  const key = mode && line.length <= 100 ? delayLine(mode, line) : null
+  if (!mode || !key) return error(400, 'invalid line')
+  const areas = [...new Set(url.searchParams.getAll('area'))].sort()
+  if (areas.length === 0 || areas.length > MAX_DELAY_AREAS || !areas.every(isDelayArea)) return error(400, 'invalid areas')
+  const { body, source } = await cached(`v${CACHE_VERSION}:delays:${key}|${areas.join(',')}`, DELAYS_TTL_SECONDS, ctx, async () =>
+    JSON.stringify(await delayStats(env).profile(mode, line, areas)),
+  )
+  return json(body, { maxAge: 300, source })
 }
 
 /* ---- GPS check-in ---- */
@@ -768,6 +808,7 @@ export default {
       if (path === '/api/tickets') return await handleTickets(url, env, ctx)
       if (path === '/api/stoptimes') return await handleStopTimes(url, env, ctx)
       if (path === '/api/plan') return await handlePlan(url, env, ctx)
+      if (path === '/api/delays') return await handleDelays(url, env, ctx)
       if (path === '/api/gps') return await handleGps(env, ctx)
       if (path === '/api/chat') return await handleChatFeed(url, env, ctx)
       if (path === '/api/auth/config') return handleAuthConfig(env)
@@ -791,5 +832,10 @@ export default {
       console.error(e)
       return error(500, 'internal error')
     }
+  },
+
+  /** Cron trigger (wrangler.jsonc): time to measure the delays in Germany again. */
+  async scheduled(_event, env): Promise<void> {
+    await delayStats(env).sweep()
   },
 } satisfies ExportedHandler<Env>

@@ -51,6 +51,29 @@ const pl: Messages = {
     onTime: 'Punktualnie',
     late: '+{n} min',
   },
+  /** how late a line usually is, measured all over Germany */
+  usual: {
+    title: 'Typowe opóźnienie',
+    line: 'Typowe opóźnienie tej linii o tej porze: średnio {delay}. Zobacz przebieg',
+    arrival: 'Zwykle przyjeżdża tam ze średnim opóźnieniem {delay}',
+    ride: '{delay} · {punctual} punktualnie',
+    around: 'Przyjazd w rejonie {stop}',
+    wholeRun: 'Na całej trasie',
+    basis: {
+      weekday: '{day}, {time}',
+      workdays: 'Od poniedziałku do piątku, {time}',
+      hour: 'Wszystkie dni, {time}',
+      all: 'Wszystkie dni i godziny',
+    },
+    allDays: 'Razem',
+    byHour: 'Średnie opóźnienie w ciągu dnia',
+    loading: 'Ładowanie opóźnień …',
+    failed: 'Nie udało się załadować opóźnień.',
+    none: 'Dla tej linii jest jeszcze za mało pomiarów. Mierzymy od {date}.',
+    noneYet: 'Nie ma jeszcze żadnych pomiarów.',
+    source:
+      'Na podstawie {n} pomiaru z danymi na żywo od {date}, najwyżej z ostatnich czterech miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia. | Na podstawie {n} pomiarów z danymi na żywo od {date}, najwyżej z ostatnich czterech miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia. | Na podstawie {n} pomiarów z danymi na żywo od {date}, najwyżej z ostatnich czterech miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia.',
+  },
   live: {
     loadingMap: 'Ładowanie mapy …',
     tooFar: 'Za daleko, by pokazać pojazdy',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { firstAlightIndex } from '@shared/checkin'
-import type { TripStop } from '@shared/types'
+import { delayAreas, usualDelay } from '@shared/delays'
+import type { DelayProfile, TripStop } from '@shared/types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -22,15 +23,18 @@ import {
 } from '@/composables/useTrip'
 import { getVehicle } from '@/composables/useVehicles'
 import { modeLabel } from '@/i18n'
+import { fetchDelays } from '@/lib/api'
 import { delayMinutes, formatTime, serverNow } from '@/lib/clock'
 import { journeyCurrent, suggestedAlights } from '@shared/journey'
 import { splitLineName } from '@shared/lineName'
 import { MODE_STYLE } from '@/lib/theme'
+import { usualClass, usualMinutes } from '@/lib/usualDelay'
 import AlightSheet from './AlightSheet.vue'
 import DelayChip from './DelayChip.vue'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
 import MapSheet from './MapSheet.vue'
+import UsualDelaySheet from './UsualDelaySheet.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -208,6 +212,35 @@ const nextStop = computed<TripStop | null>(() => {
   return t.stops[p.index] ?? null
 })
 
+// ---- how late the line usually is ----
+const delays = ref<DelayProfile | null>(null)
+const usualOpen = ref(false)
+const areas = computed(() => (trip.value ? delayAreas(trip.value.stops) : []))
+/** When the vehicle is due at its next stop (before and after the run: at the first or last one). */
+const dueAt = computed(() => {
+  const s = trip.value?.stops
+  const next = nextStop.value ?? s?.[progress.value?.finished ? s.length - 1 : 0]
+  return next?.scheduledArr ?? next?.scheduledDep ?? now.value
+})
+const usual = computed(() => (delays.value ? usualDelay(delays.value, dueAt.value) : null))
+const usualLabel = computed(() => (usual.value ? t('usual.line', { delay: usualMinutes(usual.value.avg) }) : ''))
+
+watch(
+  () => trip.value?.id,
+  async (id) => {
+    delays.value = null
+    usualOpen.value = false
+    if (!id || !trip.value) return
+    try {
+      const found = await fetchDelays(trip.value.mode, trip.value.line, areas.value)
+      if (trip.value?.id === id) delays.value = found
+    } catch {
+      /* an extra: the sheet does without */
+    }
+  },
+  { immediate: true },
+)
+
 function stopTimes(s: TripStop, i: number, last: number) {
   // show departure everywhere except at the final stop
   const useArr = i === last || s.dep == null
@@ -305,11 +338,26 @@ onBeforeUnmount(() => {
         <Icon name="speed" class="position-icon" />
         {{ speed }} km/h
       </span>
-      <span v-if="nextStop" class="next">
-        {{ progress?.atStop ? t('trip.stopsAt') : t('trip.nextStop') }}
-        <b>{{ nextStop.name }}</b>
-      </span>
-      <span v-else-if="progress?.finished" class="next">{{ t('trip.finished') }}</span>
+      <div v-if="nextStop || progress?.finished || usual" class="next-row">
+        <span v-if="nextStop" class="next">
+          {{ progress?.atStop ? t('trip.stopsAt') : t('trip.nextStop') }}
+          <b>{{ nextStop.name }}</b>
+        </span>
+        <span v-else class="next">{{ progress?.finished ? t('trip.finished') : '' }}</span>
+        <button
+          v-if="usual"
+          class="usual"
+          :class="usualClass(usual.avg)"
+          type="button"
+          aria-haspopup="dialog"
+          :title="usualLabel"
+          :aria-label="usualLabel"
+          @click="usualOpen = true"
+        >
+          <Icon name="chart" />
+          {{ t('stats.average', { value: usualMinutes(usual.avg) }) }}
+        </button>
+      </div>
     </div>
 
     <div class="actions">
@@ -411,6 +459,7 @@ onBeforeUnmount(() => {
       @pick="pickAlight"
       @close="closePicker"
     />
+    <UsualDelaySheet v-if="trip && delays" :open="usualOpen" :mode="mode" :line="line" :areas="areas" :at="dueAt" @close="usualOpen = false" />
   </MapSheet>
 </template>
 
@@ -483,8 +532,16 @@ header {
 }
 
 /* a line of its own below the chips, so it does not jump when a chip comes or goes */
-.next {
+.next-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   flex-basis: 100%;
+  min-width: 0;
+}
+
+.next {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -497,6 +554,38 @@ header {
 .next b {
   color: var(--ink);
   font-weight: 600;
+}
+
+/* how late the line usually is: opens the chart */
+.usual {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.usual svg {
+  width: 15px;
+  height: 15px;
+}
+
+.usual.ontime {
+  color: var(--green-dark);
+}
+
+.usual.some {
+  color: var(--orange-dark);
+}
+
+.usual.late {
+  color: var(--red-dark);
 }
 
 .actions {

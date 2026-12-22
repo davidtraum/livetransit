@@ -51,6 +51,29 @@ const it: Messages = {
     onTime: 'In orario',
     late: '+{n} min',
   },
+  /** how late a line usually is, measured all over Germany */
+  usual: {
+    title: 'Ritardo abituale',
+    line: 'Ritardo abituale di questa linea a quest’ora: {delay} in media. Vedi l’andamento',
+    arrival: 'Di solito arriva lì con un ritardo medio di {delay}',
+    ride: '{delay} · {punctual} in orario',
+    around: 'Arrivo nella zona di {stop}',
+    wholeRun: 'Lungo tutto il percorso',
+    basis: {
+      weekday: '{day}, {time}',
+      workdays: 'Da lunedì a venerdì, {time}',
+      hour: 'Tutti i giorni, {time}',
+      all: 'Tutti i giorni e gli orari',
+    },
+    allDays: 'Tutti',
+    byHour: 'Ritardo medio durante la giornata',
+    loading: 'Caricamento dei ritardi …',
+    failed: 'Impossibile caricare i ritardi.',
+    none: 'Per questa linea ci sono ancora troppo poche misurazioni. Misuriamo dal {date}.',
+    noneYet: 'Non ci sono ancora misurazioni.',
+    source:
+      'Da {n} misurazione con dati in tempo reale dal {date}, al massimo degli ultimi quattro mesi. L’anticipo conta come 0 min, in orario significa meno di 6 min di ritardo. | Da {n} misurazioni con dati in tempo reale dal {date}, al massimo degli ultimi quattro mesi. L’anticipo conta come 0 min, in orario significa meno di 6 min di ritardo.',
+  },
   live: {
     loadingMap: 'Caricamento mappa …',
     tooFar: 'Troppo lontano per mostrare i veicoli',

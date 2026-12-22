@@ -50,6 +50,29 @@ const de = {
     onTime: 'Pünktlich',
     late: '+{n} min',
   },
+  /** how late a line usually is, measured all over Germany */
+  usual: {
+    title: 'Übliche Verspätung',
+    line: 'Übliche Verspätung dieser Linie um diese Zeit: {delay} im Schnitt. Verlauf ansehen',
+    arrival: 'Kommt dort im Schnitt mit {delay} Verspätung an',
+    ride: '{delay} · {punctual} pünktlich',
+    around: 'Ankunft im Raum {stop}',
+    wholeRun: 'Entlang der ganzen Strecke',
+    basis: {
+      weekday: '{day}, {time}',
+      workdays: 'Montag bis Freitag, {time}',
+      hour: 'Alle Tage, {time}',
+      all: 'Alle Tage und Uhrzeiten',
+    },
+    allDays: 'Alle',
+    byHour: 'Ø Verspätung über den Tag',
+    loading: 'Lade Verspätungen …',
+    failed: 'Die Verspätungen konnten nicht geladen werden.',
+    none: 'Zu dieser Linie gibt es noch zu wenige Messungen. Gemessen wird seit dem {date}.',
+    noneYet: 'Es gibt noch keine Messungen.',
+    source:
+      'Aus {n} Messung mit Echtzeitdaten seit dem {date}, höchstens der letzten vier Monate. Zu früh zählt als 0 min, pünktlich heißt weniger als 6 min zu spät. | Aus {n} Messungen mit Echtzeitdaten seit dem {date}, höchstens der letzten vier Monate. Zu früh zählt als 0 min, pünktlich heißt weniger als 6 min zu spät.',
+  },
   live: {
     loadingMap: 'Lade Karte …',
     tooFar: 'Zu weit weg für Fahrzeuge',

@@ -20,20 +20,25 @@
   // Chat: one object per vehicle (trip id) keeps the last messages of the people checked in on it.
   // Accounts: one object per Google account keeps profile, picture, sessions, rides and points.
   // Notifications: one object per device keeps its push token, journey and check-in and sends what is due.
+  // Delays: one object measures how late every line in Germany is and keeps the averages (src/delays.ts).
   "durable_objects": {
     "bindings": [
       { "name": "CHECKIN_HUB", "class_name": "CheckinHub" },
       { "name": "CHAT_ROOMS", "class_name": "ChatRoom" },
       { "name": "ACCOUNTS", "class_name": "Account" },
-      { "name": "JOURNEY_WATCHES", "class_name": "JourneyWatch" }
+      { "name": "JOURNEY_WATCHES", "class_name": "JourneyWatch" },
+      { "name": "DELAY_STATS", "class_name": "DelayStats" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["CheckinHub"] },
     { "tag": "v2", "new_sqlite_classes": ["ChatRoom"] },
     { "tag": "v3", "new_sqlite_classes": ["Account"] },
-    { "tag": "v4", "new_sqlite_classes": ["JourneyWatch"] }
+    { "tag": "v4", "new_sqlite_classes": ["JourneyWatch"] },
+    { "tag": "v5", "new_sqlite_classes": ["DelayStats"] }
   ],
+  // Every 10 minutes (SWEEP_MINUTES in src/delays.ts): measure the delays. Off the full minutes other jobs start at.
+  "triggers": { "crons": ["3,13,23,33,43,53 * * * *"] },
   "vars": {
     // Public MOTIS instance with Europe-wide timetable + realtime data.
     "UPSTREAM_BASE": "https://api.transitous.org",

@@ -5,6 +5,7 @@
 
 import { ALL_MODE_GROUPS, upstreamModesFor } from '../../shared/modes'
 import type { PlanOptions } from '../../shared/planOptions'
+import { DATA_ZOOMS, type Bounds } from '../../shared/tiles'
 import type { ModeGroup } from '../../shared/types'
 
 export interface UpPlace {
@@ -241,6 +242,7 @@ export class Upstream {
     precision: number
     start: number
     end: number
+    timeoutMs?: number
   }): Promise<UpTripSegment[]> {
     return this.get(
       '/api/v6/map/trips',
@@ -254,8 +256,14 @@ export class Upstream {
         language: 'de',
       },
       // give up early: the caller then serves the last good tile instead
-      8_000,
+      opts.timeoutMs ?? 8_000,
     )
+  }
+
+  /** Every vehicle of any kind under way at one moment, each with the hop it is on (its shape is of no use). */
+  vehiclesAt(b: Bounds, at: number): Promise<UpTripSegment[]> {
+    const start = Math.floor(at)
+    return this.tripSegments({ ...b, zoom: DATA_ZOOMS[10].upstreamZoom, precision: 0, start, end: start, timeoutMs: 20_000 })
   }
 
   trip(tripId: string): Promise<UpItinerary> {

@@ -259,6 +259,30 @@ export interface JourneyTransitLeg {
   runStart: number | null
   /** when the vehicle reaches the last stop of its whole run */
   runEnd: number | null
+  /** how late the line usually is at the alighting stop around that time (missing where nothing is known) */
+  usual?: UsualDelay
+}
+
+/** How late a line usually is around a time (see shared/delays.ts). */
+export interface UsualDelay {
+  /** average delay in seconds, early counts as 0 */
+  avg: number
+  /** share of the measurements less than 6 minutes late, 0–1 */
+  punctual: number
+  /** how many measurements it is from */
+  count: number
+  /** which ones: this weekday and hour, this hour on working days, this hour on any day, or all */
+  basis: 'weekday' | 'workdays' | 'hour' | 'all'
+  /** where they are from (`delayArea`), to ask for the whole profile */
+  area?: string
+}
+
+/** GET /api/delays: how late a line is over the week in some areas. */
+export interface DelayProfile {
+  /** epoch seconds of the first measurement of all, null = nothing measured yet */
+  since: number | null
+  /** four numbers per hour of the week with measurements: see SLOT_FIELDS in shared/delays.ts */
+  slots: number[]
 }
 
 /** Walking between stops, or from/to an address. */

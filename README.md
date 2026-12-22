@@ -117,6 +117,12 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   gefragt wird beim ersten Start einer Fahrt oder einem Check-in. Ein Tipp öffnet die Fahrt bzw. den Chat
 - **Chat an Bord:** Wer eingecheckt ist, chattet mit den anderen im selben Fahrzeug. Anstößige Namen und Nachrichten
   lehnt der Server ab (geprüft mit Jev von TypeSafe)
+- **Übliche Verspätung:** Der Server misst alle 10 Minuten die Verspätung aller Fahrzeuge in Deutschland (Züge, S-/U-Bahnen,
+  Trams, Busse, Fernbusse). Das Fahrzeug-Sheet zeigt neben dem nächsten Halt, wie spät die Linie um diese Zeit im Schnitt
+  ist („Ø +4 min“); in den Verbindungen steht es zur Ankunft am Ziel und aufgeklappt bei jeder Fahrt, jeweils für die
+  gesuchte Zeit und die Gegend des Ausstiegs. Antippen öffnet die Übersicht: Ø Verspätung und Pünktlichkeit um diese Zeit
+  (mit der Angabe, woraus: dieser Wochentag, Montag bis Freitag, alle Tage) und ein Diagramm über den Tag, umschaltbar pro
+  Wochentag oder für alle zusammen. Ohne genug Messungen steht nichts da
 - **Profil (dritter Tab):** Anmelden mit Google, Name und Bild bearbeiten, Level sammeln (1 Punkt pro Minute eingecheckt
   im Fahrzeug), die letzten eingecheckten Fahrten, Statistik, Sprache wählen, Account löschen. Angemeldet zeigt der Chat
   an Bord Bild, Name und Level
@@ -166,6 +172,7 @@ berechnete Position.
 | `GET /api/station?id=…` | Ausstattung, stufenfreier Zugang, Aufzüge und Rolltreppen eines deutschen Bahnhofs (DB); `available: false`, wenn die DB nichts dazu hat | 5 min |
 | `GET /api/stoptimes?id=…&kind=departures\|arrivals&cursor=…` | Nächste 40 Abfahrten bzw. Ankünfte; `cursor` blättert weiter | 30-s-Zeitfenster |
 | `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…&via=…&viaStay=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`), Ein- und Ausstieg jeder Fahrt mit Haltestellen-ID (zum Weiterplanen); `cursor` blättert früher/später; `via` (bis zu 2×, nur Haltestellen-IDs) mit `viaStay` (Mindestaufenthalt in Minuten, je Zwischenhalt, Standard 0) | 60 s, minutengenau |
+| `GET /api/delays?mode=…&line=…&area=…` | Übliche Verspätung einer Linie über die Woche in den Gegenden `area` (mehrfach, `delayArea` in `shared/delays.ts`): `since` und `slots`, je vier Zahlen pro Wochenstunde (Stunde ab Montag 0 Uhr, Messungen, Summe der Verspätungen in s, davon ab 6 min) | 20 min |
 | `GET /api/health` | Serverzeit (die App korrigiert damit falsch gehende Geräteuhren) | – |
 | `GET /api/chat?trip=…&after=…` | Chat eines Fahrzeugs: Nachrichten nach Nummer `after` (höchstens die letzten 100) | – |
 | `POST /api/chat` | Nachricht senden (`trip`, `device`, `name`, `text`); 422 mit `fields`, wenn Name oder Text anstößig ist | – |
@@ -225,6 +232,29 @@ andere Fehler (z. B. falsche Zugangsdaten) loggt er als `db open boards …`. Oh
 ```bash
 cd worker && npx wrangler secret put DB_CLIENT_ID && npx wrangler secret put DB_API_KEY
 ```
+
+**Verspätungen aller Linien:** Ein Cron-Trigger (`triggers` in `wrangler.jsonc`) stößt alle 10 Minuten das Durable Object
+`DelayStats` an (`worker/src/delays.ts`, `delayStats.ts`). Es fragt Transitous nach allen Fahrzeugen, die in diesem Moment
+in Deutschland unterwegs sind – 9 Anfragen nacheinander, eine pro Gebiet; ist eins zu voll (422), wird es geviertelt, bei
+einem 429 bricht der Durchlauf ab. Das sind rund 1300 Anfragen am Tag und am frühen Abend gut 18.000 Messungen pro
+Durchlauf.
+
+- **Was zählt:** die erwartete Verspätung am nächsten Halt, nur mit Echtzeitdaten, jede Fahrt einmal pro Durchlauf. Zu früh
+  zählt als 0 min, pünktlich heißt weniger als 6 min zu spät (wie in der Statistik). Unmögliches fällt heraus (mehr als
+  20 min zu früh, Busse, Trams und U-Bahnen über 1 h, Züge über 6 h zu spät). Ausfälle kennt Transitous hier nicht, sie
+  fehlen also in den Zahlen; Fernzüge haben ihre Nummer als Linie, ihre Werte gelten für genau diesen Zug.
+- **Wie es abgelegt wird:** nur Summen, keine einzelnen Fahrten: pro Gegend (Raster von etwa 22 × 20 km), Verkehrsmittel und
+  Linie je Wochenstunde (deutsche Zeit, nach der planmäßigen Ankunft). Die Gegend trennt gleichnamige Linien verschiedener
+  Städte; zwei Linien mit demselben Namen in derselben Gegend fallen zusammen. Der erste Durchlauf ist sofort sichtbar,
+  danach gehen die Messungen stündlich gesammelt in die Gegenden. Es zählen der laufende und der letzte Block von zwei
+  Monaten, ältere werden gelöscht.
+- **Was angezeigt wird** (`usualDelay` in `shared/delays.ts`): ab 5 Messungen die gleiche Stunde am gleichen Wochentag;
+  werktags erst nach drei Wochen Messung, bis dahin (oder wenn es zu wenige sind) die Stunde von Montag bis Freitag, dann
+  die Stunde an allen Tagen, dann alles. In `/api/plan` steht es als `usual` an jeder Fahrt; antwortet das Durable Object
+  nicht in 1,5 s, kommt die Verbindung ohne.
+
+Lokal läuft der Cron nicht von selbst; bei laufendem `npm run dev` stößt ihn
+`curl http://localhost:8787/cdn-cgi/handler/scheduled` an.
 
 **Bahnhofsinfos von der DB:** Transitous kennt keine Ausstattung. Den Tab „Info“ füllt der Worker aus zwei weiteren
 APIs des DB API Marketplace (`worker/src/dbStations.ts`), mit denselben Zugangsdaten wie OpenBoards – die Anwendung

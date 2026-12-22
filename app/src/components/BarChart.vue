@@ -29,6 +29,8 @@ const props = defineProps<{
   summary: string
   /** counts: the axis only shows whole numbers */
   whole?: boolean
+  /** index of a column that is picked from the start */
+  picked?: number | null
 }>()
 
 const { t } = useI18n()
@@ -42,14 +44,14 @@ const ticks = computed(() => {
   return [top, mid].filter((v) => !props.whole || Number.isInteger(v))
 })
 
-const pinned = ref<number | null>(null)
+const pinned = ref<number | null>(props.picked ?? null)
 const hovered = ref<number | null>(null)
 const shown = computed(() => hovered.value ?? pinned.value)
-// other bars (another period): nothing stays picked
+// other bars (another period): what was picked does not stay
 watch(
   () => props.bars.map((b) => b.key).join(),
   () => {
-    pinned.value = null
+    pinned.value = props.picked ?? null
     hovered.value = null
   },
 )
@@ -248,8 +250,9 @@ h3 {
 .label {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
-  text-align: center;
+  display: flex;
+  /* many narrow columns with a label under every third: it may reach over its neighbours */
+  justify-content: center;
   font-size: 11px;
   font-weight: 600;
   color: var(--ink-mute);

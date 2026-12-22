@@ -9,8 +9,10 @@ import { formatDuration, formatTime } from '@/lib/clock'
 import { normalize } from '@shared/normalize'
 import { splitLineName } from '@shared/lineName'
 import { MODE_STYLE } from '@/lib/theme'
+import { percent, usualClass, usualMinutes } from '@/lib/usualDelay'
 import Icon from './Icon.vue'
 import LineBadge from './LineBadge.vue'
+import UsualDelaySheet from './UsualDelaySheet.vue'
 
 const props = defineProps<{
   journey: Journey
@@ -103,6 +105,17 @@ const realtime = computed(() => rides.value.some((r) => r.realtime))
 const cancelled = computed(() => rides.value.some((r) => r.cancelled || r.from.cancelled || r.to.cancelled))
 const broken = computed(() => steps.value.some((s) => s.kind === 'transfer' && s.tight))
 const firstRide = computed(() => rides.value[0] ?? null)
+/** How late the last ride usually is: what to expect at the destination. */
+const usualArrival = computed(() => rides.value.at(-1)?.usual ?? null)
+const usualText = (seconds: number) => t('stats.average', { value: usualMinutes(seconds) })
+
+/** The ride whose usual delays are open. */
+const usualOf = ref<JourneyTransitLeg | null>(null)
+const usualOpen = ref(false)
+function showUsual(leg: JourneyTransitLeg) {
+  usualOf.value = leg
+  usualOpen.value = true
+}
 
 /** Prices and tickets on bahn.de (by way of the worker, which knows DB's station numbers); null if there is nothing to buy there. */
 const ticketHref = computed(() => {
@@ -194,6 +207,16 @@ const walkText = (w: JourneyWalkLeg) => {
           </template>
           {{ firstRide.from.name }}
         </span>
+        <span
+          v-if="usualArrival && !cancelled"
+          class="usual"
+          :class="usualClass(usualArrival.avg)"
+          :title="t('usual.arrival', { delay: usualMinutes(usualArrival.avg) })"
+          :aria-label="t('usual.arrival', { delay: usualMinutes(usualArrival.avg) })"
+        >
+          <Icon name="chart" />
+          {{ usualText(usualArrival.avg) }}
+        </span>
       </div>
     </button>
 
@@ -254,6 +277,10 @@ const walkText = (w: JourneyWalkLeg) => {
               {{ formatDuration((s.leg.to.time ?? 0) - (s.leg.from.time ?? 0)) }}
             </div>
             <p v-if="s.leg.cancelled" class="warn-line">{{ t('journey.rideCancelled') }}</p>
+            <button v-if="s.leg.usual?.area" class="stops-toggle usual-btn" type="button" aria-haspopup="dialog" :title="t('usual.title')" @click="showUsual(s.leg)">
+              <Icon name="chart" />
+              {{ t('usual.ride', { delay: usualText(s.leg.usual.avg), punctual: percent(s.leg.usual.punctual) }) }}
+            </button>
 
             <button v-if="s.leg.intermediate.length" class="stops-toggle" type="button" :aria-expanded="openStops.has(si)" @click="toggleStops(si)">
               <Icon name="chevron" :class="{ open: openStops.has(si) }" />
@@ -299,6 +326,17 @@ const walkText = (w: JourneyWalkLeg) => {
         </li>
       </template>
     </ol>
+
+    <UsualDelaySheet
+      v-if="usualOf?.usual?.area"
+      :open="usualOpen"
+      :mode="usualOf.mode"
+      :line="usualOf.line"
+      :areas="[usualOf.usual.area]"
+      :at="usualOf.to.scheduled ?? usualOf.to.time ?? now"
+      :stop="usualOf.to.name"
+      @close="usualOpen = false"
+    />
   </article>
 </template>
 
@@ -461,6 +499,35 @@ const walkText = (w: JourneyWalkLeg) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* how late it usually gets there, at the end of the row */
+.usual {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.usual svg {
+  width: 15px;
+  height: 15px;
+}
+
+.usual.ontime {
+  color: var(--green-dark);
+}
+
+.usual.some {
+  color: var(--orange-dark);
+}
+
+.usual.late {
+  color: var(--red-dark);
 }
 
 .warn {
@@ -654,6 +721,16 @@ const walkText = (w: JourneyWalkLeg) => {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-soft);
+}
+
+/* a line of its own above the stops */
+.usual-btn {
+  display: flex;
+  text-align: left;
+}
+
+.usual-btn svg {
+  flex-shrink: 0;
 }
 
 .stops-toggle:hover {

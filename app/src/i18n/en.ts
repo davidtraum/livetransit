@@ -46,6 +46,29 @@ const en: Messages = {
     onTime: 'On time',
     late: '+{n} min',
   },
+  /** how late a line usually is, measured all over Germany */
+  usual: {
+    title: 'Usual delay',
+    line: 'Usual delay of this line around this time: {delay} on average. See how it changes',
+    arrival: 'Usually arrives there with a delay of {delay} on average',
+    ride: '{delay} · {punctual} on time',
+    around: 'Arriving around {stop}',
+    wholeRun: 'Along the whole route',
+    basis: {
+      weekday: '{day}, {time}',
+      workdays: 'Monday to Friday, {time}',
+      hour: 'Every day, {time}',
+      all: 'All days and times',
+    },
+    allDays: 'All',
+    byHour: 'Average delay through the day',
+    loading: 'Loading delays …',
+    failed: 'The delays could not be loaded.',
+    none: 'There are not enough measurements of this line yet. Measuring since {date}.',
+    noneYet: 'There are no measurements yet.',
+    source:
+      'From {n} measurement with live data since {date}, at most the last four months. Early counts as 0 min, on time means less than 6 min late. | From {n} measurements with live data since {date}, at most the last four months. Early counts as 0 min, on time means less than 6 min late.',
+  },
   live: {
     loadingMap: 'Loading map …',
     tooFar: 'Too far out for vehicles',
