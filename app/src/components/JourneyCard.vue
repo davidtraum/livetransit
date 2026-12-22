@@ -227,9 +227,16 @@ const walkText = (w: JourneyWalkLeg) => {
           {{ pickLabel }}
         </button>
         <template v-if="!hideSave">
-          <button class="save-btn" :class="{ on: saved }" type="button" :aria-pressed="!!saved" @click="emit('save')">
+          <button
+            class="save-btn"
+            :class="{ on: saved }"
+            type="button"
+            :aria-pressed="!!saved"
+            :title="saved ? t('journey.unsave') : t('journey.save')"
+            :aria-label="saved ? t('journey.unsave') : t('journey.save')"
+            @click="emit('save')"
+          >
             <Icon name="bookmark" />
-            {{ saved ? t('journey.unsave') : t('journey.save') }}
           </button>
         </template>
         <a
@@ -860,14 +867,13 @@ const walkText = (w: JourneyWalkLeg) => {
 .save-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 14px;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 14px;
-  font-weight: 600;
   color: var(--blue-dark);
 }
 
@@ -886,9 +892,6 @@ const walkText = (w: JourneyWalkLeg) => {
 }
 
 .ticket-btn {
-  justify-content: center;
-  width: 42px;
-  padding: 0;
   text-decoration: none;
 }
 

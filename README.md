@@ -27,7 +27,7 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   gewählt). Der zuletzt gewählte Tab bleibt für die Sitzung. Bis zu zwei Zwischenhalte (nur Haltestellen, keine Adressen), je mit
   Mindestaufenthalt („Ohne Aufenthalt“ = Durchfahren im selben Zug reicht); „Tauschen“ dreht dann die ganze Route um.
   In den Ergebnissen heißt der Umstieg am Zwischenhalt „Aufenthalt in …“, durchfahrene Zwischenhalte sind markiert.
-  „Verbindung merken“ legt eine Verbindung unter „Gemerkt“ ab, bis 24 Stunden nach Ankunft. Das Ticket-Symbol an einer
+  Das Lesezeichen-Symbol legt eine Verbindung unter „Gemerkt“ ab, bis 24 Stunden nach Ankunft. Das Ticket-Symbol an einer
   aufgeklappten Verbindung öffnet die Suche von bahn.de, ausgefüllt mit dem Einstieg der ersten Fahrt, dem Ausstieg der
   letzten und der geplanten Abfahrt: dort stehen die Preise, gebucht wird bei der DB (eine öffentliche Schnittstelle für
   Preise gibt es nicht). Bahnhöfe der DB kommen mit ihrer EVA-Nummer (aus StaDa) hin, andere Halte mit ihren Koordinaten,

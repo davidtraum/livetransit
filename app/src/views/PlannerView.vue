@@ -620,7 +620,7 @@ const showSkeleton = computed(() => searching.value && journeys.value.length ===
                 <b>{{ t('planner.refresh') }}</b>
               </template>
               <template #action>
-                <b>{{ t('journey.save') }}</b>
+                <b><Icon name="bookmark" class="inline-icon" /> {{ t('journey.save') }}</b>
               </template>
             </i18n-t>
             <button type="button" class="link" @click="selectTab('search')">
@@ -1400,5 +1400,12 @@ h1 {
   .inner {
     padding-top: 24px;
   }
+}
+
+/* the bookmark button of a connection has no text: show what to look for */
+.inline-icon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
 }
 </style>
