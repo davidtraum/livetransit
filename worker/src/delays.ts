@@ -176,9 +176,12 @@ const FOLD_SWEEPS = 60 / SWEEP_MINUTES
 const KEYS = { since: 'since', pending: 'pending:', delays: 'delays:' }
 
 /**
- * Two months go into one block, and the current and the last block count: what
- * is shown is from the last 2 to 4 months, so it follows a new timetable.
+ * Two months go into one block, and this many blocks count, the current one
+ * included: what is shown is from the last 10 to 12 months.
  */
+const PERIODS_KEPT = 6
+
+/** The block a moment belongs to. */
 export function delayPeriod(epochSeconds: number): number {
   const d = new Date(epochSeconds * 1000)
   return Math.floor((d.getUTCFullYear() * 12 + d.getUTCMonth()) / 2)
@@ -229,7 +232,7 @@ export class DelayStore {
       }
       for (const keys of batches([...pending.keys()])) await this.storage.delete(keys)
     })
-    await this.forget(period - 2)
+    await this.forget(period - PERIODS_KEPT)
   }
 
   /** Drops a block that no longer counts. */
@@ -241,16 +244,19 @@ export class DelayStore {
     }
   }
 
-  /** The lines of some areas, from both blocks that count. */
-  private async load(areas: readonly string[], now: number): Promise<Map<string, AreaDelays>> {
+  /** Some lines (`delayLine`) in some areas, all blocks that count together. */
+  private async load(areas: readonly string[], wanted: ReadonlySet<string>, now: number): Promise<Map<string, AreaDelays>> {
     const period = delayPeriod(now)
     const out = new Map<string, AreaDelays>()
-    for (const p of [period - 1, period]) {
+    for (let p = period - PERIODS_KEPT + 1; p <= period; p++) {
       for (const batch of batches(areas)) {
         const found = await this.storage.get<AreaDelays>(batch.map((a) => areaKey(p, a)))
         for (const area of batch) {
-          const lines = found.get(areaKey(p, area))
-          if (!lines) continue
+          const all = found.get(areaKey(p, area))
+          if (!all) continue
+          // an area has hundreds of lines: only those asked for are worth adding up
+          const lines: AreaDelays = {}
+          for (const line of wanted) if (Object.hasOwn(all, line)) lines[line] = all[line]
           const known = out.get(area)
           if (known) addLines(known, lines)
           else out.set(area, lines)
@@ -268,7 +274,7 @@ export class DelayStore {
   async profile(mode: ModeGroup, line: string, areas: readonly string[], now: number): Promise<DelayProfile> {
     const key = delayLine(mode, line)
     let slots: number[] = []
-    if (key) for (const lines of (await this.load(areas, now)).values()) if (Object.hasOwn(lines, key)) slots = addSlots(slots, lines[key])
+    if (key) for (const lines of (await this.load(areas, new Set([key]), now)).values()) if (Object.hasOwn(lines, key)) slots = addSlots(slots, lines[key])
     return { since: await this.since(), slots }
   }
 
@@ -276,7 +282,8 @@ export class DelayStore {
   async usual(questions: readonly DelayQuestion[], now: number): Promise<(UsualDelay | null)[]> {
     const since = await this.since()
     if (since === null) return questions.map(() => null)
-    const areas = await this.load([...new Set(questions.map((q) => q.area))], now)
+    const wanted = new Set(questions.flatMap((q) => delayLine(q.mode, q.line) ?? []))
+    const areas = await this.load([...new Set(questions.map((q) => q.area))], wanted, now)
     return questions.map((q) => {
       const key = delayLine(q.mode, q.line)
       const lines = areas.get(q.area)

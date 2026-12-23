@@ -73,7 +73,7 @@ const it: Messages = {
     none: 'Per questa linea ci sono ancora troppo poche misurazioni. Misuriamo dal {date}.',
     noneYet: 'Non ci sono ancora misurazioni.',
     source:
-      'Da {n} misurazione con dati in tempo reale dal {date}, al massimo degli ultimi quattro mesi. L’anticipo conta come 0 min, in orario significa meno di 6 min di ritardo. | Da {n} misurazioni con dati in tempo reale dal {date}, al massimo degli ultimi quattro mesi. L’anticipo conta come 0 min, in orario significa meno di 6 min di ritardo.',
+      'Da {n} misurazione con dati in tempo reale dal {date}, al massimo degli ultimi dodici mesi. L’anticipo conta come 0 min, in orario significa meno di 6 min di ritardo. | Da {n} misurazioni con dati in tempo reale dal {date}, al massimo degli ultimi dodici mesi. L’anticipo conta come 0 min, in orario significa meno di 6 min di ritardo.',
   },
   /** the delays in all of Germany (statistics tab) */
   germany: {

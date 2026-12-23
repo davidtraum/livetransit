@@ -234,7 +234,7 @@ describe('DelayStore', () => {
     expect(storage.writes).toBe(0)
   })
 
-  it('counts this block of two months and the last one, and forgets older ones', async () => {
+  it('counts six blocks of two months, a year at most, and forgets older ones', async () => {
     expect(delayPeriod(at('2026-12-31T12:00:00Z'))).toBe(delayPeriod(at('2026-11-01T12:00:00Z')))
     expect(delayPeriod(at('2027-01-01T12:00:00Z'))).toBe(delayPeriod(TUESDAY) + 1)
 
@@ -243,16 +243,19 @@ describe('DelayStore', () => {
     const hourOf = async (start: number, n: number) => {
       for (let i = 0; i < 6; i++) await store.add(found(n, 0), start + i * 600)
     }
+    const measured = async (now: number) => (await store.profile('regional', 'RE5', [area], now)).slots[1]
     await store.add(found(1, 0), TUESDAY)
     await hourOf(TUESDAY + 600, 1)
-    const february = at('2027-02-02T12:00:00Z')
-    expect((await store.profile('regional', 'RE5', [area], february)).slots[1]).toBe(7)
-    await hourOf(february, 1)
-    expect((await store.profile('regional', 'RE5', [area], february)).slots[1]).toBe(13)
-    const april = at('2027-04-06T12:00:00Z')
-    await hourOf(april, 1)
-    expect((await store.profile('regional', 'RE5', [area], april)).slots[1]).toBe(12)
-    expect([...storage.data.keys()].filter((k) => k.startsWith('delays:'))).toHaveLength(2)
+    for (const month of ['02', '04', '06', '08']) await hourOf(at(`2027-${month}-02T12:00:00Z`), 1)
+    const october = at('2027-10-31T12:00:00Z')
+    await hourOf(october, 1)
+    expect(await measured(october)).toBe(7 + 5 * 6)
+    // the first block no longer counts, even before it is deleted
+    const november = at('2027-11-02T12:00:00Z')
+    expect(await measured(november)).toBe(5 * 6)
+    await hourOf(november, 1)
+    expect(await measured(november)).toBe(6 * 6)
+    expect([...storage.data.keys()].filter((k) => k.startsWith('delays:'))).toHaveLength(6)
   })
 
   it('answers many questions at once', async () => {

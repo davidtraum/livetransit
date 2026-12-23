@@ -68,7 +68,7 @@ const en: Messages = {
     none: 'There are not enough measurements of this line yet. Measuring since {date}.',
     noneYet: 'There are no measurements yet.',
     source:
-      'From {n} measurement with live data since {date}, at most the last four months. Early counts as 0 min, on time means less than 6 min late. | From {n} measurements with live data since {date}, at most the last four months. Early counts as 0 min, on time means less than 6 min late.',
+      'From {n} measurement with live data since {date}, at most the last twelve months. Early counts as 0 min, on time means less than 6 min late. | From {n} measurements with live data since {date}, at most the last twelve months. Early counts as 0 min, on time means less than 6 min late.',
   },
   /** the delays in all of Germany (statistics tab) */
   germany: {

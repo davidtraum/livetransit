@@ -258,8 +258,8 @@ Durchlauf.
 - **Wie es abgelegt wird:** nur Summen, keine einzelnen Fahrten: pro Gegend (Raster von etwa 22 × 20 km), Verkehrsmittel und
   Linie je Wochenstunde (deutsche Zeit, nach der planmäßigen Ankunft). Die Gegend trennt gleichnamige Linien verschiedener
   Städte; zwei Linien mit demselben Namen in derselben Gegend fallen zusammen. Der erste Durchlauf ist sofort sichtbar,
-  danach gehen die Messungen stündlich gesammelt in die Gegenden. Es zählen der laufende und der letzte Block von zwei
-  Monaten, ältere werden gelöscht.
+  danach gehen die Messungen stündlich gesammelt in die Gegenden. Abgelegt wird in Blöcken von
+  zwei Monaten; es zählen der laufende und die fünf davor, also die letzten 10 bis 12 Monate, ältere werden gelöscht.
 - **Was angezeigt wird** (`usualDelay` in `shared/delays.ts`): ab 5 Messungen die gleiche Stunde am gleichen Wochentag;
   werktags erst nach drei Wochen Messung, bis dahin (oder wenn es zu wenige sind) die Stunde von Montag bis Freitag, dann
   die Stunde an allen Tagen, dann alles. In `/api/plan` steht es als `usual` an jeder Fahrt; antwortet das Durable Object
