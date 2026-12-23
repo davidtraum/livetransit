@@ -73,7 +73,9 @@ function memoryStorage() {
 /** One sweep that found these rides. */
 async function count(store: StatsStore, rides: UpTripSegment[], when = TUESDAY, complete = true) {
   const stats = new StatsSweep()
-  new Sweep(stats).add(rides)
+  const sweep = new Sweep(stats)
+  sweep.add(rides)
+  sweep.finish()
   await store.add(stats, when, complete)
 }
 

@@ -24,11 +24,12 @@ export class DelayStats extends DurableObject<Env> {
     const upstream = new Upstream(this.env)
     const at = now()
     const stats = new StatsSweep()
-    const { found, records, count, failed } = await sweepGermany((b) => upstream.vehiclesAt(b, at), stats)
+    const { found, records, mixups, count, failed } = await sweepGermany((b) => upstream.vehiclesAt(b, at), stats, await this.store.mixups(at))
+    await this.store.addMixups(mixups, at)
     await this.store.add(found, at, records)
     await this.stats.add(stats, at, failed === 0)
     this.answers.clear()
-    console.log(`delay sweep: ${count} vehicles, ${failed} boxes failed, ${Math.round(now() - at)} s`)
+    console.log(`delay sweep: ${count} vehicles, ${failed} boxes failed, ${Math.round(now() - at)} s${mixups.length ? `, data of another run: ${mixups.join(', ')}` : ''}`)
   }
 
   profile(mode: ModeGroup, line: string, areas: string[]): Promise<DelayProfile> {

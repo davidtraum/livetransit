@@ -15,6 +15,7 @@ import type { JourneyPlan } from '../shared/types'
 import { DelayStats } from '../worker/src/delayStats'
 import { DelayStore, delayPeriod, GERMANY, Sweep, sweepGermany, type DelayStorage, type Measurements } from '../worker/src/delays'
 import worker from '../worker/src/index'
+import { StatsSweep } from '../worker/src/stats'
 import { resetUpstreamState, UpstreamError, type UpTripSegment } from '../worker/src/upstream'
 
 const at = (iso: string) => Date.parse(iso) / 1000
@@ -160,6 +161,60 @@ describe('a sweep', () => {
     expect(sweep.finish()).toEqual({ [area]: { 'coach|FLIXBUS109': [TUESDAY_17, 1, 600, 1], 'bus|27': [TUESDAY_17, 1, 60, 0] } })
   })
 
+  describe('with the data of a later run filed under an earlier one', () => {
+    const NECKARSULM = { name: 'Neckarsulm', stopId: 'de-DELFI_de:08125:912:4:2', lat: 49.19, lon: 9.22 }
+    const FRIEDRICHSHALL = { name: 'Bad Friedrichshall Hbf', stopId: 'de-DELFI_de:08125:1913:3:2', lat: 49.23, lon: 9.21 }
+    const here = delayArea(FRIEDRICHSHALL.lat, FRIEDRICHSHALL.lon)
+    /** Due at Bad Friedrichshall `early` seconds before TUESDAY, but like all of them on the way there from -240 to +60 s. */
+    const re8 = (id: string, early: number, over: Partial<UpTripSegment> = {}): UpTripSegment => ({
+      ...hop({ id, line: `RE8 (${id})` }),
+      from: NECKARSULM,
+      to: FRIEDRICHSHALL,
+      departure: iso(TUESDAY - 240),
+      arrival: iso(TUESDAY + 60),
+      scheduledDeparture: iso(TUESDAY - 300 - early),
+      scheduledArrival: iso(TUESDAY - early),
+      ...over,
+    })
+    const sweepOf = (rides: UpTripSegment[], known?: ReadonlySet<string>) => {
+      const stats = new StatsSweep()
+      const sweep = new Sweep(stats, known)
+      sweep.add(rides)
+      const found = sweep.finish()
+      const latest = stats.finish(TUESDAY, stats.where).latest.regional?.map((v) => v.id) ?? []
+      return { found, latest, records: sweep.records, mixups: sweep.mixups }
+    }
+
+    it('counts only the run it belongs to', () => {
+      const { found, latest, records, mixups } = sweepOf([re8('19068', 7140), re8('19072', 0)])
+      expect(mixups).toEqual(['19068'])
+      expect(latest).toEqual(['19072'])
+      expect(found).toEqual({ [here]: { 'regional|RE8': [TUESDAY_17, 1, 60, 0] } })
+      expect(records[here]['regional|RE8'].delay).toBe(60)
+    })
+
+    it('leaves it out for the rest of its run, also where the times differ', () => {
+      const held = re8('19068', 7140, { departure: iso(TUESDAY - 1200) })
+      expect(sweepOf([held, re8('19072', 0)]).latest).toEqual(['19068', '19072'])
+      expect(sweepOf([held, re8('19072', 0)], new Set(['19068']))).toMatchObject({ latest: ['19072'], mixups: [] })
+    })
+
+    it('still believes trains that are late, coupled or meet another one', () => {
+      // right ahead of the next one
+      expect(sweepOf([re8('1', 3600, { arrival: iso(TUESDAY) }), re8('2', 0)]).mixups).toEqual([])
+      // one train in the feed twice
+      expect(sweepOf([re8('1', 3600), re8('2', 3600)]).latest).toHaveLength(2)
+      // the other direction
+      expect(sweepOf([re8('1', 3600), re8('2', 0, { from: { ...NECKARSULM, name: 'Möckmühl', stopId: 'de-DELFI_de:08125:620' } })]).mixups).toEqual([])
+      // another line
+      expect(sweepOf([re8('1', 3600), re8('2', 0, { trips: [{ tripId: '2', displayName: 'RE80 (2)' }] })]).mixups).toEqual([])
+      // the timetable only: no data that could have been mixed up
+      expect(sweepOf([re8('1', 3600), re8('2', 0, { realTime: false })]).mixups).toEqual([])
+      // buses do catch up with each other
+      expect(sweepOf([re8('1', 1800, { mode: 'BUS' }), re8('2', 0, { mode: 'BUS' })]).mixups).toEqual([])
+    })
+  })
+
   it('splits a box with too many vehicles', async () => {
     const load = vi.fn(async (b: { north: number; south: number }) => {
       if (load.mock.calls.length === 1) throw new UpstreamError(422, 'too many trips')
@@ -227,6 +282,20 @@ describe('DelayStore', () => {
     expect([...storage.data.keys()].filter((k) => k.startsWith('pending'))).toEqual([])
     expect(await store.profile('regional', 'RE5', [area], TUESDAY)).toMatchObject({ since: TUESDAY })
     expect(await store.profile('bus', 'RE5', [area], TUESDAY)).toMatchObject({ slots: [] })
+  })
+
+  it('remembers for a day which trips have the data of another run', async () => {
+    const storage = memoryStorage()
+    const store = new DelayStore(storage)
+    expect(await store.mixups(TUESDAY)).toEqual(new Set())
+    await store.addMixups([], TUESDAY)
+    expect(storage.writes).toBe(0)
+    await store.addMixups(['19068'], TUESDAY)
+    await store.addMixups(['19070'], TUESDAY + 3600)
+    expect(await store.mixups(TUESDAY + 3600)).toEqual(new Set(['19068', '19070']))
+    expect(await store.mixups(TUESDAY + DAY)).toEqual(new Set(['19070']))
+    await store.addMixups(['19072'], TUESDAY + DAY)
+    expect(Object.keys(storage.data.get('mixups') as object)).toEqual(['19070', '19072'])
   })
 
   it('writes nothing when a sweep found nothing', async () => {

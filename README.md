@@ -256,6 +256,11 @@ Durchlauf.
   zählt als 0 min, pünktlich heißt weniger als 6 min zu spät (wie in der Statistik). Unmögliches fällt heraus (mehr als
   20 min zu früh, Busse, Trams und U-Bahnen über 1 h, Züge über 6 h zu spät). Ausfälle kennt Transitous hier nicht, sie
   fehlen also in den Zahlen; Fernzüge haben ihre Nummer als Linie, ihre Werte gelten für genau diesen Zug.
+- **Vertauschte Echtzeitdaten:** Manchmal stehen die Daten eines Zuges zusätzlich bei einer früheren Fahrt seiner Linie, die
+  dann scheinbar ein, zwei Stunden zu spät ist, obwohl sie längst angekommen ist. Zu erkennen daran, dass zwei Züge einer
+  Linie auf demselben Abschnitt sekundengenau gleich abfahren und ankommen, planmäßig aber mindestens 15 min auseinander
+  liegen: Die frühere Fahrt zählt dann nicht mehr (`findMixups`), auch in den nächsten Durchläufen (`mixups`, 24 h), weil
+  die Zeiten nicht an jedem Halt übereinstimmen. Busse, Trams und U-Bahnen sind ausgenommen, sie fahren wirklich dicht auf.
 - **Wie es abgelegt wird:** nur Summen, keine einzelnen Fahrten (bis auf die Rekorde): pro Gegend (Raster von etwa 22 × 20 km), Verkehrsmittel und
   Linie je Wochenstunde (deutsche Zeit, nach der planmäßigen Ankunft). Die Gegend trennt gleichnamige Linien verschiedener
   Städte; zwei Linien mit demselben Namen in derselben Gegend fallen zusammen. Der erste Durchlauf ist sofort sichtbar,

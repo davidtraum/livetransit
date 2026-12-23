@@ -1,9 +1,10 @@
 import { addSlots, delayArea, delayLine, delaySlot, PUNCTUAL_SECONDS, usualDelay } from '../../shared/delays'
+import { stopPlaceDhid } from '../../shared/dhid'
 import { toModeGroup } from '../../shared/modes'
 import type { Bounds } from '../../shared/tiles'
 import type { DelayProfile, DelayRecord, ModeGroup, UsualDelay } from '../../shared/types'
 import type { StatsSweep } from './stats'
-import { toEpoch, UpstreamError, type UpTripSegment } from './upstream'
+import { toEpoch, UpstreamError, type UpPlace, type UpTripSegment } from './upstream'
 
 /*
  * Tracking the delays of every line in Germany. Every SWEEP_MINUTES (cron in
@@ -52,18 +53,76 @@ const GERMAN_STOP = /_de:\d{5}:/
 /** trip ids are "20261222_17:28_de-DELFI_3528349851": date, time, feed, id */
 const GERMAN_FEED = /^\d{8}_\d{2}:\d{2}_de-/
 
+/**
+ * Now and then the realtime feed files the data of a train under an earlier run
+ * of its line as well: that one then seems to be an hour or two late while it
+ * has long arrived. It gives itself away by leaving a stop and reaching the next
+ * one at the very second a train due much later does. Only for trains: they
+ * cannot be on one track at once, while late buses do catch up with each other.
+ */
+const MIXUP_MODES: ReadonlySet<ModeGroup> = new Set(['longdistance', 'regional', 'suburban'])
+/** Due less than this apart they may be one train that is in the feed twice, or just close to each other. */
+const MIXUP_SECONDS = 15 * 60
+
+/** A vehicle of the sweep on its way to its next stop. */
+interface Ride {
+  trip: string
+  mode: ModeGroup
+  name: string
+  line: string
+  from: UpPlace
+  to: UpPlace
+  area: string
+  dep: number | null
+  arr: number
+  due: number
+  delay: number
+  /** in the German timetable, by its stop or by its feed */
+  germanStop: boolean
+  germanFeed: boolean
+}
+
+const placeOf = (p: UpPlace) => stopPlaceDhid(p.stopId) ?? p.name
+
+/** The trips that carry the data of a later run of their line. */
+function findMixups(rides: readonly Ride[]): string[] {
+  const together = new Map<string, Ride[]>()
+  for (const r of rides) {
+    if (!MIXUP_MODES.has(r.mode) || r.dep === null) continue
+    const key = `${r.line}|${placeOf(r.from)}>${placeOf(r.to)}|${r.dep}>${r.arr}`
+    const group = together.get(key)
+    if (group) group.push(r)
+    else together.set(key, [r])
+  }
+  const out: string[] = []
+  for (const group of together.values()) {
+    const due = Math.max(...group.map((r) => r.due))
+    for (const r of group) if (due - r.due >= MIXUP_SECONDS) out.push(r.trip)
+  }
+  return out
+}
+
 /** Takes in the vehicles of a sweep box by box (a trip on the edge comes with both boxes, but counts once). */
 export class Sweep {
   readonly found: Measurements = {}
   readonly records: Records = {}
+  /** trips with the data of another run found in this sweep, not known before */
+  readonly mixups: string[] = []
   count = 0
   private seen = new Set<string>()
-  /** areas with a stop of the German timetable, and what waits to see if its area is one */
+  /** areas with a stop of the German timetable */
   private german = new Set<string>()
-  private foreign: { area: string; line: string; due: number; delay: number; stop: string }[] = []
+  private rides: Ride[] = []
 
-  /** `stats`: what the statistics about all of Germany are counted from (stats.ts); it gets the same vehicles. */
-  constructor(private stats?: StatsSweep) {}
+  /**
+   * `stats`: what the statistics about all of Germany are counted from (stats.ts); it gets the same vehicles.
+   * `knownMixups`: trips found to have the data of another run before. They are left out for good, as
+   * their times do not match the other run's at every stop.
+   */
+  constructor(
+    private stats?: StatsSweep,
+    private knownMixups: ReadonlySet<string> = new Set(),
+  ) {}
 
   add(segments: readonly UpTripSegment[]) {
     for (const s of segments) {
@@ -88,17 +147,23 @@ export class Sweep {
       if (delay < MIN_DELAY || delay > (LONG_RUNS.has(mode) ? MAX_DELAY : MAX_LOCAL_DELAY)) continue
 
       const germanFeed = GERMAN_FEED.test(trip.tripId)
-      this.stats?.add({ trip: trip.tripId, mode, name, from: s.from, to: s.to, delay, due, german: germanFeed })
-      if (germanStop || germanFeed) this.file(area, line, due, delay, s.to.name)
-      // long-distance coaches have a feed of their own (Flixbus): they count where German stops are
-      else if (mode === 'coach' || mode === 'longdistance') this.foreign.push({ area, line, due, delay, stop: s.to.name })
+      const dep = toEpoch(s.departure)
+      this.rides.push({ trip: trip.tripId, mode, name, line, from: s.from, to: s.to, area, dep, arr, due, delay, germanStop, germanFeed })
     }
   }
 
-  /** Call once after the last box. */
+  /** Call once after the last box: only with all vehicles at hand it shows which ones have the data of another run. */
   finish(): Measurements {
-    for (const f of this.foreign) if (this.german.has(f.area)) this.file(f.area, f.line, f.due, f.delay, f.stop)
-    this.foreign = []
+    for (const trip of findMixups(this.rides)) if (!this.knownMixups.has(trip)) this.mixups.push(trip)
+    const wrong = new Set(this.mixups)
+    for (const r of this.rides) {
+      if (wrong.has(r.trip) || this.knownMixups.has(r.trip)) continue
+      this.stats?.add({ trip: r.trip, mode: r.mode, name: r.name, from: r.from, to: r.to, delay: r.delay, due: r.due, german: r.germanFeed })
+      // long-distance coaches have a feed of their own (Flixbus): they count where German stops are
+      const visitor = (r.mode === 'coach' || r.mode === 'longdistance') && this.german.has(r.area)
+      if (r.germanStop || r.germanFeed || visitor) this.file(r.area, r.line, r.due, r.delay, r.to.name)
+    }
+    this.rides = []
     return this.found
   }
 
@@ -129,8 +194,9 @@ function quarters(b: Bounds): Bounds[] {
 export async function sweepGermany(
   load: (b: Bounds) => Promise<UpTripSegment[]>,
   stats?: StatsSweep,
-): Promise<{ found: Measurements; records: Records; count: number; failed: number }> {
-  const sweep = new Sweep(stats)
+  knownMixups?: ReadonlySet<string>,
+): Promise<{ found: Measurements; records: Records; mixups: string[]; count: number; failed: number }> {
+  const sweep = new Sweep(stats, knownMixups)
   let failed = 0
   let busy = false
 
@@ -152,7 +218,7 @@ export async function sweepGermany(
     }
   }
   for (const b of GERMANY) await visit(b, 0)
-  return { found: sweep.finish(), records: sweep.records, count: sweep.count, failed }
+  return { found: sweep.finish(), records: sweep.records, mixups: sweep.mixups, count: sweep.count, failed }
 }
 
 /** Adds `more` to `into` (which is changed). */
@@ -193,7 +259,9 @@ const BATCH = 128
 /** Sweeps are collected and added to the areas in one go: once an hour rewrites every area 24 times a day, not 144. */
 const FOLD_SWEEPS = 60 / SWEEP_MINUTES
 
-const KEYS = { since: 'since', pending: 'pending:', delays: 'delays:', pendingRecords: 'pending-records:', records: 'records:' }
+const KEYS = { since: 'since', pending: 'pending:', delays: 'delays:', pendingRecords: 'pending-records:', records: 'records:', mixups: 'mixups' }
+/** A trip with the data of another run is remembered this long: until it has surely ended. */
+const MIXUP_KEPT_SECONDS = 24 * 3600
 
 /**
  * Two months go into one block, and this many blocks count, the current one
@@ -235,6 +303,24 @@ export class DelayStore {
     if (Object.keys(records).length) await this.storage.put(`${KEYS.pendingRecords}${Math.floor(now)}`, records)
     const pending = await this.storage.list<Measurements>({ prefix: KEYS.pending })
     if (first || pending.size >= FOLD_SWEEPS) await this.fold(pending, delayPeriod(now))
+  }
+
+  /** Trips that were found to have the data of another run (see `findMixups`). */
+  async mixups(now: number): Promise<ReadonlySet<string>> {
+    return new Set(Object.keys(await this.recentMixups(now)))
+  }
+
+  async addMixups(trips: readonly string[], now: number): Promise<void> {
+    if (trips.length === 0) return
+    const known = await this.recentMixups(now)
+    for (const trip of trips) known[trip] = Math.floor(now)
+    await this.storage.put(KEYS.mixups, known)
+  }
+
+  /** By trip, when it was found. */
+  private async recentMixups(now: number): Promise<Record<string, number>> {
+    const known = (await this.storage.get<Record<string, number>>(KEYS.mixups)) ?? {}
+    return Object.fromEntries(Object.entries(known).filter(([, at]) => now - at < MIXUP_KEPT_SECONDS))
   }
 
   private async fold(pending: Map<string, Measurements>, period: number) {
