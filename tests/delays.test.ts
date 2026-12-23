@@ -122,6 +122,7 @@ describe('a sweep', () => {
     ])
     expect(sweep.finish()).toEqual({ [area]: { 'regional|RE5': [TUESDAY_17, 3, 480, 1] } })
     expect(sweep.count).toBe(3)
+    expect(sweep.records).toEqual({ [area]: { 'regional|RE5': { delay: 420, at: TUESDAY, stop: 'Köln Hbf' } } })
   })
 
   it('counts a trip once, and only with realtime data, a name and a kind we show', () => {
@@ -215,7 +216,7 @@ describe('DelayStore', () => {
     const storage = memoryStorage()
     const store = new DelayStore(storage)
     const sum = async () => (await store.profile('regional', 'RE 5 (1)', [area], TUESDAY)).slots
-    expect(await store.profile('regional', 'RE5', [area], TUESDAY)).toEqual({ since: null, slots: [] })
+    expect(await store.profile('regional', 'RE5', [area], TUESDAY)).toEqual({ since: null, slots: [], record: null })
 
     await store.add(found(5, 500), TUESDAY)
     expect(await sum()).toEqual([TUESDAY_17, 5, 500, 0])
@@ -256,6 +257,25 @@ describe('DelayStore', () => {
     await hourOf(november, 1)
     expect(await measured(november)).toBe(6 * 6)
     expect([...storage.data.keys()].filter((k) => k.startsWith('delays:'))).toHaveLength(6)
+  })
+
+  it('remembers the latest a line ever was, longer than the averages', async () => {
+    const storage = memoryStorage()
+    const store = new DelayStore(storage)
+    const late = (delay: number, at: number, stop = 'Köln Hbf', where = area) => ({ [where]: { 'regional|RE5': { delay, at, stop } } })
+    const record = async (areas: string[], now: number) => (await store.profile('regional', 'RE5', areas, now)).record
+    await store.add(found(1, 3000), TUESDAY, late(3000, TUESDAY))
+    expect(await record([area], TUESDAY)).toEqual({ delay: 3000, at: TUESDAY, stop: 'Köln Hbf' })
+
+    // two years on: less late, just as late, and later somewhere else on the run
+    const later = TUESDAY + 730 * DAY
+    await store.add(found(1, 60), later, late(60, later))
+    await store.add(found(1, 3000), later + 600, late(3000, later + 600))
+    for (let i = 2; i < 6; i++) await store.add(found(1, 0), later + i * 600, late(4000, later + i * 600, 'Aachen Hbf', '1_1'))
+    expect(await record([area], later)).toEqual({ delay: 3000, at: TUESDAY, stop: 'Köln Hbf' })
+    expect(await record([area, '1_1'], later)).toEqual({ delay: 4000, at: later + 1200, stop: 'Aachen Hbf' })
+    expect(await record(['2_2'], later)).toBeNull()
+    expect([...storage.data.keys()].filter((k) => k.startsWith('pending'))).toEqual([])
   })
 
   it('answers many questions at once', async () => {
@@ -318,7 +338,7 @@ describe('in the worker', () => {
     expect(calls[0].searchParams.get('startTime')).toBe(calls[0].searchParams.get('endTime'))
 
     const profile = await get(env, `/api/delays?mode=regional&line=RE5&area=${area}`)
-    expect(await profile.json()).toMatchObject({ slots: [TUESDAY_17, 6, 6 * 240, 0] })
+    expect(await profile.json()).toMatchObject({ slots: [TUESDAY_17, 6, 6 * 240, 0], record: { delay: 240, at: TUESDAY, stop: 'Köln Hbf' } })
 
     const plan = (await (await get(env, '/api/plan?from=delays-a&to=delays-b')).json()) as JourneyPlan
     expect(plan.journeys[0].legs[0]).toMatchObject({ usual: { avg: 240, punctual: 1, count: 6, area } })

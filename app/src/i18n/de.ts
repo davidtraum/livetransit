@@ -71,6 +71,8 @@ const de = {
     failed: 'Die Verspätungen konnten nicht geladen werden.',
     none: 'Zu dieser Linie gibt es noch zu wenige Messungen. Gemessen wird seit dem {date}.',
     noneYet: 'Es gibt noch keine Messungen.',
+    record: 'Größte Verspätung aller Zeiten',
+    recordWhen: '{date}, {time} Uhr (planmäßig) · {stop}',
     source:
       'Aus {n} Messung mit Echtzeitdaten seit dem {date}, höchstens der letzten zwölf Monate. Zu früh zählt als 0 min, pünktlich heißt weniger als 6 min zu spät. | Aus {n} Messungen mit Echtzeitdaten seit dem {date}, höchstens der letzten zwölf Monate. Zu früh zählt als 0 min, pünktlich heißt weniger als 6 min zu spät.',
   },

@@ -277,12 +277,23 @@ export interface UsualDelay {
   area?: string
 }
 
+/** The most a line was ever late. */
+export interface DelayRecord {
+  /** seconds late */
+  delay: number
+  /** epoch seconds it was due at `stop` */
+  at: number
+  stop: string
+}
+
 /** GET /api/delays: how late a line is over the week in some areas. */
 export interface DelayProfile {
   /** epoch seconds of the first measurement of all, null = nothing measured yet */
   since: number | null
   /** four numbers per hour of the week with measurements: see SLOT_FIELDS in shared/delays.ts */
   slots: number[]
+  /** the most it was late there since records are kept, however long ago; null = never late so far */
+  record: DelayRecord | null
 }
 
 /** Walking between stops, or from/to an address. */

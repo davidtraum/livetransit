@@ -67,6 +67,8 @@ const en: Messages = {
     failed: 'The delays could not be loaded.',
     none: 'There are not enough measurements of this line yet. Measuring since {date}.',
     noneYet: 'There are no measurements yet.',
+    record: 'Longest delay of all time',
+    recordWhen: '{date}, {time} (scheduled) · {stop}',
     source:
       'From {n} measurement with live data since {date}, at most the last twelve months. Early counts as 0 min, on time means less than 6 min late. | From {n} measurements with live data since {date}, at most the last twelve months. Early counts as 0 min, on time means less than 6 min late.',
   },

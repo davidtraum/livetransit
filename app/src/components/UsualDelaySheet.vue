@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber, intlLocale } from '@/i18n'
 import { fetchDelays } from '@/lib/api'
+import { formatDuration, formatTime } from '@/lib/clock'
 import { averageMinutes, basisText, dayDelay, dayHours, hourRange, percent, weekdayName } from '@/lib/usualDelay'
 import ActionSheet from './ActionSheet.vue'
 import BarChart, { type Bar } from './BarChart.vue'
@@ -88,11 +89,13 @@ const daySummary = computed(() => {
 })
 
 const count = computed(() => (profile.value && summarize(profile.value.slots)?.count) ?? 0)
-const since = computed(() =>
-  profile.value?.since
-    ? new Date(profile.value.since * 1000).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
-    : null,
-)
+const fullDate = (at: number) =>
+  new Date(at * 1000).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
+const since = computed(() => (profile.value?.since ? fullDate(profile.value.since) : null))
+const recordWhen = computed(() => {
+  const record = profile.value?.record
+  return record ? t('usual.recordWhen', { date: fullDate(record.at), time: formatTime(record.at), stop: record.stop }) : ''
+})
 </script>
 
 <template>
@@ -144,8 +147,15 @@ const since = computed(() =>
         :summary="daySummary"
         :picked="rideBar"
       />
-      <p class="source">{{ t('usual.source', { n: formatNumber(count), date: since ?? '' }, count) }}</p>
     </template>
+
+    <div v-if="profile?.record" class="record">
+      <span class="tile-label">{{ t('usual.record') }}</span>
+      <span class="tile-value">{{ formatDuration(profile.record.delay) }}</span>
+      <span class="basis">{{ recordWhen }}</span>
+    </div>
+
+    <p v-if="usual" class="source">{{ t('usual.source', { n: formatNumber(count), date: since ?? '' }, count) }}</p>
   </ActionSheet>
 </template>
 
@@ -195,6 +205,14 @@ const since = computed(() =>
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-soft);
+}
+
+.record {
+  display: flex;
+  flex-direction: column;
   padding: 12px 14px;
   border-radius: var(--radius-lg);
   background: var(--surface-soft);

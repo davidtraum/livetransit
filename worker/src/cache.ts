@@ -9,7 +9,7 @@
 export type CacheSource = 'memory' | 'edge' | 'upstream' | 'stale'
 
 /** Bump when the response format changes, so edge-cached entries of the old format are ignored. */
-export const CACHE_VERSION = 3
+export const CACHE_VERSION = 4
 
 /** What the cache needs of a request (or a Durable Object): finishing work after the answer is out. */
 export type Waiter = Pick<ExecutionContext, 'waitUntil'>

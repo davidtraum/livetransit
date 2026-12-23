@@ -122,7 +122,8 @@ Züge, S-/U-Bahnen, Trams und Busse live auf der Karte – und jedes Fahrzeug ei
   ist („Ø +4 min“); in den Verbindungen steht es zur Ankunft am Ziel und aufgeklappt bei jeder Fahrt, jeweils für die
   gesuchte Zeit und die Gegend des Ausstiegs. Antippen öffnet die Übersicht: Ø Verspätung und Pünktlichkeit um diese Zeit
   (mit der Angabe, woraus: dieser Wochentag, Montag bis Freitag, alle Tage) und ein Diagramm über den Tag, umschaltbar pro
-  Wochentag oder für alle zusammen. Ohne genug Messungen steht nichts da
+  Wochentag oder für alle zusammen, dazu die größte Verspätung aller Zeiten mit Datum, planmäßiger Uhrzeit und Halt.
+  Ohne genug Messungen steht nichts da
 - **Statistik (dritter Tab):** die Verspätungen in ganz Deutschland, umschaltbar zwischen Jetzt, Heute, 7 und 30 Tagen und
   nach Verkehrsmittel (alle Züge, Fernverkehr, Regionalzüge, S-Bahn, U-Bahn & Tram, Busse, Fernbusse), in vier Untertabs:
   **Überblick** (Ø Verspätung, Pünktlichkeit, wie viele wie spät sind, die gerade spätesten Fahrzeuge, bestes und
@@ -181,7 +182,7 @@ berechnete Position.
 | `GET /api/station?id=…` | Ausstattung, stufenfreier Zugang, Aufzüge und Rolltreppen eines deutschen Bahnhofs (DB); `available: false`, wenn die DB nichts dazu hat | 5 min |
 | `GET /api/stoptimes?id=…&kind=departures\|arrivals&cursor=…` | Nächste 40 Abfahrten bzw. Ankünfte; `cursor` blättert weiter | 30-s-Zeitfenster |
 | `GET /api/plan?from=…&to=…&time=…&arriveBy=1&cursor=…&via=…&viaStay=…` | Verbindungen von A nach B (Haltestellen-ID oder `lat,lon`), Ein- und Ausstieg jeder Fahrt mit Haltestellen-ID (zum Weiterplanen); `cursor` blättert früher/später; `via` (bis zu 2×, nur Haltestellen-IDs) mit `viaStay` (Mindestaufenthalt in Minuten, je Zwischenhalt, Standard 0) | 60 s, minutengenau |
-| `GET /api/delays?mode=…&line=…&area=…` | Übliche Verspätung einer Linie über die Woche in den Gegenden `area` (mehrfach, `delayArea` in `shared/delays.ts`): `since` und `slots`, je vier Zahlen pro Wochenstunde (Stunde ab Montag 0 Uhr, Messungen, Summe der Verspätungen in s, davon ab 6 min) | 20 min |
+| `GET /api/delays?mode=…&line=…&area=…` | Übliche Verspätung einer Linie über die Woche in den Gegenden `area` (mehrfach, `delayArea` in `shared/delays.ts`): `since` und `slots`, je vier Zahlen pro Wochenstunde (Stunde ab Montag 0 Uhr, Messungen, Summe der Verspätungen in s, davon ab 6 min), dazu `record`: die größte Verspätung aller Zeiten (`delay` in s, `at`, `stop`) | 20 min |
 | `GET /api/stats?period=now\|today\|week\|month` | Verspätungen in ganz Deutschland: Summen, Stunden, Tage und Kreise, je Verkehrsmittel (`GermanyStats` in `shared/stats.ts`) | 2–30 min |
 | `GET /api/stats/map?period=…&filter=…` | Dasselbe für die Heatmap: Rasterzellen mit Kreis, Messungen und Ø Verspätung; `filter` = `trains` oder ein Verkehrsmittel | 2–30 min |
 | `GET /api/stats/lines?period=…&filter=…` | Verspätung je Linie bzw. Fernzug; bei `period=now` stattdessen die spätesten Fahrzeuge | 2–30 min |
@@ -255,11 +256,13 @@ Durchlauf.
   zählt als 0 min, pünktlich heißt weniger als 6 min zu spät (wie in der Statistik). Unmögliches fällt heraus (mehr als
   20 min zu früh, Busse, Trams und U-Bahnen über 1 h, Züge über 6 h zu spät). Ausfälle kennt Transitous hier nicht, sie
   fehlen also in den Zahlen; Fernzüge haben ihre Nummer als Linie, ihre Werte gelten für genau diesen Zug.
-- **Wie es abgelegt wird:** nur Summen, keine einzelnen Fahrten: pro Gegend (Raster von etwa 22 × 20 km), Verkehrsmittel und
+- **Wie es abgelegt wird:** nur Summen, keine einzelnen Fahrten (bis auf die Rekorde): pro Gegend (Raster von etwa 22 × 20 km), Verkehrsmittel und
   Linie je Wochenstunde (deutsche Zeit, nach der planmäßigen Ankunft). Die Gegend trennt gleichnamige Linien verschiedener
   Städte; zwei Linien mit demselben Namen in derselben Gegend fallen zusammen. Der erste Durchlauf ist sofort sichtbar,
   danach gehen die Messungen stündlich gesammelt in die Gegenden. Abgelegt wird in Blöcken von
   zwei Monaten; es zählen der laufende und die fünf davor, also die letzten 10 bis 12 Monate, ältere werden gelöscht.
+- **Rekorde:** Pro Gegend und Linie bleibt außerdem die größte Verspätung (ab 1 min) mit planmäßiger Ankunft und Halt
+  dauerhaft gespeichert (`records:…`); sie wird nie gelöscht.
 - **Was angezeigt wird** (`usualDelay` in `shared/delays.ts`): ab 5 Messungen die gleiche Stunde am gleichen Wochentag;
   werktags erst nach drei Wochen Messung, bis dahin (oder wenn es zu wenige sind) die Stunde von Montag bis Freitag, dann
   die Stunde an allen Tagen, dann alles. In `/api/plan` steht es als `usual` an jeder Fahrt; antwortet das Durable Object

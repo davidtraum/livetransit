@@ -72,6 +72,8 @@ const pl: Messages = {
     failed: 'Nie udało się załadować opóźnień.',
     none: 'Dla tej linii jest jeszcze za mało pomiarów. Mierzymy od {date}.',
     noneYet: 'Nie ma jeszcze żadnych pomiarów.',
+    record: 'Największe opóźnienie w historii',
+    recordWhen: '{date}, godz. {time} (wg rozkładu) · {stop}',
     source:
       'Na podstawie {n} pomiaru z danymi na żywo od {date}, najwyżej z ostatnich dwunastu miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia. | Na podstawie {n} pomiarów z danymi na żywo od {date}, najwyżej z ostatnich dwunastu miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia. | Na podstawie {n} pomiarów z danymi na żywo od {date}, najwyżej z ostatnich dwunastu miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia.',
   },
