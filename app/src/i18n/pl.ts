@@ -125,6 +125,7 @@ const pl: Messages = {
     },
     lessThan: 'poniżej {value}',
     latestNow: 'Teraz najbardziej opóźnione',
+    towards: 'kierunek {stop}',
     nextStop: 'Następny przystanek: {stop}',
     allLines: 'Ranking pociągów',
     states: 'Kraje związkowe',

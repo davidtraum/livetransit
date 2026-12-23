@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { filter, lineOrder, lines, lineSort, period, useLoaded } from '@/composables/useGermanyStats'
+import { useLateVehicles } from '@/composables/useLateVehicles'
 import { ranked, SORTS } from '@/lib/germanyStats'
 import { averageMinutes, percent } from '@/lib/usualDelay'
 import Icon from '../Icon.vue'
@@ -37,8 +38,10 @@ const rows = computed(() => {
 const vehicles = computed(() => {
   const wanted = plain(query.value)
   const found = lines.data.value?.vehicles ?? []
-  return wanted ? found.filter((v) => plain(v.line).includes(wanted) || plain(v.next).includes(wanted)) : found
+  return wanted ? found.filter((v) => [v.line, v.next, headsign(v.id) ?? ''].some((text) => plain(text).includes(wanted))) : found
 })
+const shownVehicles = computed(() => vehicles.value.slice(0, shown.value))
+const { direction, headsign } = useLateVehicles(() => shownVehicles.value)
 const nothing = computed(() => !(lines.data.value?.vehicles ? vehicles.value.length : rows.value.length))
 
 const most = computed(() => Math.max(1, ...all.value.map((l) => (lineSort.value === 'max' ? l.max : l.avg))))
@@ -75,10 +78,10 @@ function sub(l: LineDelay) {
   <ol v-if="!nothing" class="list" :class="{ stale: lines.stale.value }">
     <template v-if="lines.data.value?.vehicles">
       <RankRow
-        v-for="v in vehicles.slice(0, shown)"
+        v-for="v in shownVehicles"
         :key="v.id"
         :value="lateText(v.delay)"
-        :sub="t('germany.nextStop', { stop: v.next })"
+        :sub="direction(v)"
         link
         @open="router.push({ name: 'trip', params: { id: v.id } })"
       >

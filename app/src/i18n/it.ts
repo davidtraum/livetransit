@@ -125,6 +125,7 @@ const it: Messages = {
     },
     lessThan: 'meno di {value}',
     latestNow: 'I più in ritardo adesso',
+    towards: 'per {stop}',
     nextStop: 'Prossima fermata: {stop}',
     allLines: 'Classifica dei treni',
     states: 'Länder',

@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { filter, germany, latest, period, section, showPlace, useLoaded } from '@/composables/useGermanyStats'
+import { useLateVehicles } from '@/composables/useLateVehicles'
 import { formatNumber, intlLocale } from '@/i18n'
 import { byDay, byHour, byWeekday, lateness, numbers, ranked, regions, type DelayNumbers } from '@/lib/germanyStats'
 import { MODE_STYLE } from '@/lib/theme'
@@ -31,6 +32,7 @@ const hourLate = computed(() => (all.value ? parts.value[4] / all.value.count : 
 
 const LATEST = 5
 const vehicles = computed(() => (latest.stale.value ? [] : (latest.data.value?.vehicles ?? []).slice(0, LATEST)))
+const { direction } = useLateVehicles(() => vehicles.value)
 const lateText = (seconds: number) => t('delay.late', { n: Math.round(seconds / 60) })
 
 /* ---- charts ---- */
@@ -122,7 +124,7 @@ const since = computed(() =>
           v-for="v in vehicles"
           :key="v.id"
           :value="lateText(v.delay)"
-          :sub="t('germany.nextStop', { stop: v.next })"
+          :sub="direction(v)"
           link
           @open="router.push({ name: 'trip', params: { id: v.id } })"
         >

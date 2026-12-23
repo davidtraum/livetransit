@@ -124,6 +124,7 @@ const de = {
     },
     lessThan: 'unter {value}',
     latestNow: 'Gerade am spätesten',
+    towards: 'nach {stop}',
     nextStop: 'Nächster Halt: {stop}',
     allLines: 'Rangliste der Züge',
     states: 'Bundesländer',

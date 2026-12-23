@@ -120,6 +120,7 @@ const en: Messages = {
     },
     lessThan: 'under {value}',
     latestNow: 'Latest right now',
+    towards: 'to {stop}',
     nextStop: 'Next stop: {stop}',
     allLines: 'Ranking of the trains',
     states: 'Federal states',
