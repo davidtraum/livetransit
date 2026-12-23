@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { delaySlot, summarize, usualDelay } from '@shared/delays'
+import { delaySlot, usualDelay } from '@shared/delays'
 import type { DelayProfile, ModeGroup } from '@shared/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -88,7 +88,6 @@ const daySummary = computed(() => {
   return day ? t('stats.average', { value: averageMinutes(day.avg) }) : t('stats.noData')
 })
 
-const count = computed(() => (profile.value && summarize(profile.value.slots)?.count) ?? 0)
 const fullDate = (at: number) =>
   new Date(at * 1000).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
 const since = computed(() => (profile.value?.since ? fullDate(profile.value.since) : null))
@@ -154,8 +153,6 @@ const recordWhen = computed(() => {
       <span class="tile-value">{{ formatDuration(profile.record.delay) }}</span>
       <span class="basis">{{ recordWhen }}</span>
     </div>
-
-    <p v-if="usual" class="source">{{ t('usual.source', { n: formatNumber(count), date: since ?? '' }, count) }}</p>
   </ActionSheet>
 </template>
 
@@ -268,13 +265,5 @@ const recordWhen = computed(() => {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(16, 24, 32, 0.12);
-}
-
-.source {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--ink-soft);
 }
 </style>

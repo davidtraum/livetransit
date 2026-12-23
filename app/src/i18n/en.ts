@@ -69,8 +69,6 @@ const en: Messages = {
     noneYet: 'There are no measurements yet.',
     record: 'Longest delay of all time',
     recordWhen: '{date}, {time} (scheduled) · {stop}',
-    source:
-      'From {n} measurement with live data since {date}, at most the last twelve months. Early counts as 0 min, on time means less than 6 min late. | From {n} measurements with live data since {date}, at most the last twelve months. Early counts as 0 min, on time means less than 6 min late.',
   },
   /** the delays in all of Germany (statistics tab) */
   germany: {

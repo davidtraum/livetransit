@@ -74,8 +74,6 @@ const it: Messages = {
     noneYet: 'Non ci sono ancora misurazioni.',
     record: 'Ritardo massimo di sempre',
     recordWhen: '{date}, ore {time} (orario previsto) · {stop}',
-    source:
-      'Da {n} misurazione con dati in tempo reale dal {date}, al massimo degli ultimi dodici mesi. L’anticipo conta come 0 min, in orario significa meno di 6 min di ritardo. | Da {n} misurazioni con dati in tempo reale dal {date}, al massimo degli ultimi dodici mesi. L’anticipo conta come 0 min, in orario significa meno di 6 min di ritardo.',
   },
   /** the delays in all of Germany (statistics tab) */
   germany: {

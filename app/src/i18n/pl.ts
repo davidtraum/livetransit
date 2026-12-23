@@ -74,8 +74,6 @@ const pl: Messages = {
     noneYet: 'Nie ma jeszcze żadnych pomiarów.',
     record: 'Największe opóźnienie w historii',
     recordWhen: '{date}, godz. {time} (wg rozkładu) · {stop}',
-    source:
-      'Na podstawie {n} pomiaru z danymi na żywo od {date}, najwyżej z ostatnich dwunastu miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia. | Na podstawie {n} pomiarów z danymi na żywo od {date}, najwyżej z ostatnich dwunastu miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia. | Na podstawie {n} pomiarów z danymi na żywo od {date}, najwyżej z ostatnich dwunastu miesięcy. Przed czasem liczy się jako 0 min, punktualnie oznacza mniej niż 6 min opóźnienia.',
   },
   /** the delays in all of Germany (statistics tab) */
   germany: {
